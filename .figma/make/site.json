@@ -1,0 +1,10 @@
+{
+  "description": "Shop Bellsluxury’s premium fashion collections, explore interactive product showcases, and manage your bag, wishlist, and orders in one editorial shopping experience.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
