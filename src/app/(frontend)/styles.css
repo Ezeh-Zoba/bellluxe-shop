@@ -43,3 +43,6 @@
 .figma-bypass-link:focus {
   transform: translateY(0);
 }
+
+@keyframes reveal-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+main > section { animation: reveal-up .7s ease-out both; }

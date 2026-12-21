@@ -90,7 +90,7 @@ function ProductDetail({ selection, add, wishlist, saved, related, open, full }:
         {p.description && <p className="mt-5 leading-relaxed text-muted">{p.description}</p>}
         {p.variants.some(x => x.color) && <div className="mt-6"><p className={kicker}>Colorway</p><div className="mt-2 flex flex-wrap gap-2">{p.variants.map((x, i) => <button key={i} aria-pressed={v === i} onClick={() => { variant(i); setFrame(0); setSize(''); setZoom(false); setAdded(false) }} className={`min-h-11 border px-3 text-sm ${v === i ? 'border-ink bg-panel' : 'border-line'}`}>{x.color ?? 'Original'}</button>)}</div></div>}
         {available && <div className="mt-5"><p className={kicker}>Size</p>{sizes.length ? <div className="mt-2 flex flex-wrap gap-2">{sizes.map(s => <button key={s} onClick={() => setSize(s)} aria-pressed={s === size} className={`min-h-11 min-w-11 border px-2 text-sm ${s === size ? 'border-ink bg-panel' : 'border-line'}`}>{s}</button>)}</div> : <p className="mt-2 text-sm text-muted">Size information is not listed.</p>}</div>}
-        {available && <div className="mt-5 flex flex-wrap gap-2"><label className="flex h-12 items-center gap-2 border border-line px-2 text-sm">Qty <input type="number" min={1} max={Math.min(p.stock ?? 10, 10)} value={qty} onChange={e => quantity(Math.max(1, Math.min(p.stock ?? 10, 10, Number(e.target.value))))} className="w-11 bg-transparent" /></label><button disabled={Boolean(sizes.length && !size)} onClick={() => { add(p, v, size, qty); setAdded(true) }} className={`${primary} flex-1 disabled:cursor-not-allowed disabled:bg-panel disabled:text-muted`}>{added ? 'Add another' : 'Add to Bag'}</button></div>}
+        {available && <div className="sticky bottom-0 z-10 mt-5 flex flex-wrap gap-2 bg-paper py-3 max-sm:-mx-5 max-sm:border-t max-sm:border-line max-sm:px-5 sm:static sm:py-0"><label className="flex h-12 items-center gap-2 border border-line px-2 text-sm">Qty <input type="number" min={1} max={Math.min(p.stock ?? 10, 10)} value={qty} onChange={e => quantity(Math.max(1, Math.min(p.stock ?? 10, 10, Number(e.target.value))))} className="w-11 bg-transparent" /></label><button disabled={Boolean(sizes.length && !size)} onClick={() => { add(p, v, size, qty); setAdded(true) }} className={`${primary} flex-1 disabled:cursor-not-allowed disabled:bg-panel disabled:text-muted`}>{added ? 'Add another' : 'Add to Bag'}</button></div>}
         {!available && <p className="mt-5 text-sm text-muted">Sold out · Not available to purchase.</p>}
         {available && merchant && <a className={`${outline} mt-2 w-full`} href={merchant}>Buy on original site <Icon name="right"/></a>}
         <button className={`${outline} mt-2 w-full`} aria-pressed={saved} onClick={() => wishlist(p)}><Icon name="heart" fill={saved}/>{saved ? 'Saved to wishlist' : 'Save to wishlist'}</button>
@@ -106,6 +106,7 @@ export default function Storefront({ products, edits, route, item, edit }: { pro
   const [dark, setDark] = useState(false)
   const [bag, setBag] = useState<Line[]>([])
   const [saved, setSaved] = useState<string[]>([])
+  const [recent, setRecent] = useState<string[]>([])
   const [ready, setReady] = useState(false)
   const [panel, setPanel] = useState('')
   const [selected, choose] = useState<Selection | null>(null)
@@ -116,6 +117,8 @@ export default function Storefront({ products, edits, route, item, edit }: { pro
   const [toast, setToast] = useState('')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const rail = useRef<HTMLDivElement>(null)
+  const ptr = useRef('mouse')
+  const [prog, setProg] = useState(0)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All Products')
   const [status, setStatus] = useState(route === 'archive' ? 'archive' : 'available')
@@ -130,6 +133,7 @@ export default function Storefront({ products, edits, route, item, edit }: { pro
       setDark(localStorage.getItem('belluxe-theme') === 'dark')
       setBag(JSON.parse(localStorage.getItem('belluxe-bag') ?? '[]'))
       setSaved(JSON.parse(localStorage.getItem('belluxe-saved') ?? '[]'))
+      setRecent(JSON.parse(localStorage.getItem('belluxe-recent') ?? '[]'))
     } catch { /* A restricted browser can still use this session. */ }
     const sync = () => setCategory(new URLSearchParams(location.search).get('category') ?? 'All Products')
     sync(); setReady(true)
@@ -140,13 +144,15 @@ export default function Storefront({ products, edits, route, item, edit }: { pro
     localStorage.setItem('belluxe-theme', dark ? 'dark' : 'light')
     localStorage.setItem('belluxe-bag', JSON.stringify(bag))
     localStorage.setItem('belluxe-saved', JSON.stringify(saved))
-  } catch { /* Session state remains usable. */ } } }, [ready, dark, bag, saved])
+    localStorage.setItem('belluxe-recent', JSON.stringify(recent))
+  } catch { /* Session state remains usable. */ } } }, [ready, dark, bag, saved, recent])
   function notify(text: string) { setToast(text); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(''), 2800) }
   const available = products.filter(p => p.availability === 'available' && p.stock !== 0)
   const railItems = [...available].sort((a, b) => Number(b.variants.length > 1) - Number(a.variants.length > 1)).flatMap(p => (p.variants.length ? p.variants : [null]).map((_, variant) => ({ item: p, variant })))
   const campaigns = edits.filter(e => e.hero)
   const campaign = campaigns[slide] ?? edits[0]
   const lines = bag.flatMap(l => { const p = available.find(p => p.slug === l.slug); return p ? [{ ...l, p }] : [] })
+  const recentItems = recent.filter(x => x !== item?.slug).flatMap(x => products.find(p => p.slug === x) ?? []).slice(0, 4)
   const count = lines.reduce((n, l) => n + l.qty, 0)
   const subtotal = lines.reduce((n, l) => n + l.qty * Math.round(l.p.price * 100), 0) / 100
   function add(p: Item, variant: number, size: string, qty = 1) {
@@ -159,7 +165,9 @@ export default function Storefront({ products, edits, route, item, edit }: { pro
     notify('Shopping bag updated')
   }
   function wish(p: Item) { const exists = saved.includes(p.slug); setSaved(old => exists ? old.filter(s => s !== p.slug) : [...old, p.slug]); notify(exists ? 'Removed from wishlist' : 'Saved to wishlist') }
-  function open(p: Item, variant = 0) { choose({ item: p, variant }); setPanel('Quick view') }
+  const noteRecent = (slug: string) => setRecent(r => [slug, ...r.filter(x => x !== slug)].slice(0, 8))
+  useEffect(() => { if (item) noteRecent(item.slug) }, [item])
+  function open(p: Item, variant = 0) { noteRecent(p.slug); choose({ item: p, variant }); setPanel('Quick view') }
   function dismiss() { setPanel(''); choose(null) }
   function setQty(line: Line, value: number) {
     setBag(old => old.flatMap(l => l.slug === line.slug && l.variant === line.variant && l.size === line.size ? value > 0 ? [{ ...l, qty: value }] : [] : [l]))
@@ -177,8 +185,8 @@ export default function Storefront({ products, edits, route, item, edit }: { pro
 
   function card(p: Item, variant = 0, i?: number) {
     const railed = i !== undefined
-    return <article key={`${p.slug}-${variant}`} onPointerEnter={e => { if (railed && e.pointerType === 'mouse') setActive(i) }} onPointerLeave={() => { if (railed) setActive(-1) }} className={railed ? `group w-[75%] max-w-[330px] shrink-0 snap-start transition-transform duration-300 sm:w-[38%] lg:w-[calc((100%-3.75rem)/4)] ${active === i ? '-translate-y-2' : active >= 0 ? 'scale-[.98]' : ''}` : 'group min-w-0'}>
-      <div className={`relative overflow-hidden bg-[#f0eee8] ${railed ? 'aspect-[1.04]' : 'aspect-[4/5]'}`}>
+    return <article key={`${p.slug}-${variant}`} onPointerEnter={e => { if (railed && e.pointerType === 'mouse') setActive(i) }} onPointerDown={e => { ptr.current = e.pointerType }} onClickCapture={e => { if (railed && ptr.current === 'touch' && active !== i) { e.preventDefault(); e.stopPropagation(); setActive(i) } }} onPointerLeave={e => { if (railed && e.pointerType === 'mouse') setActive(-1) }} className={railed ? `group w-[75%] max-w-[330px] shrink-0 snap-start transition-all duration-300 ease-out sm:w-[38%] lg:w-[calc((100%-3.75rem)/4)] ${active === i ? 'relative z-10 -translate-y-3 scale-[1.04]' : active >= 0 ? 'scale-[.95] opacity-75' : ''}` : 'group min-w-0'}>
+      <div className={`relative overflow-hidden bg-[#f0eee8] ${railed ? 'aspect-[1.04]' : 'aspect-[4/5]'} ${railed && active === i ? 'shadow-xl' : ''}`}>
         <button onClick={() => open(p, variant)} aria-label={`Quick view: ${p.name}${p.variants[variant]?.color ? ` — ${p.variants[variant]?.color}` : ''}`} draggable={p.availability === 'available'} onDragStart={e => { e.dataTransfer.setData('text/plain', p.slug); e.dataTransfer.effectAllowed = 'copy'; setDrag({ item: p, variant }) }} onDragEnd={() => { setDrag(null); setOver(false) }} className="absolute inset-0 w-full overflow-hidden bg-white">
           <Picture photo={images(p, variant)[0]} zoom />
         </button>
@@ -202,7 +210,7 @@ export default function Storefront({ products, edits, route, item, edit }: { pro
   const bagView = (checkout = false) => <div>
     {!lines.length ? <div className="py-10"><p className="mb-5 text-muted">Your bag is empty.</p><Link className={primary} href="/shop">Explore the shop <Icon name="right" /></Link></div> :
       <><div className="divide-y divide-line">{lines.map(l => <div key={`${l.slug}-${l.variant}-${l.size}`} className="flex gap-4 py-4"><div className="relative size-20 shrink-0 bg-white"><Picture photo={images(l.p, l.variant)[0]} /></div><div className="flex-1"><Link href={`/shop/${l.slug}`} className="text-sm font-bold">{l.p.name}</Link><p className="text-sm text-muted">{[l.p.variants[l.variant]?.color ?? l.p.reference, l.size].filter(Boolean).join(' / ')}</p><p className="text-sm">{cash(l.p.price * l.qty)}</p><div className="flex items-center"><button className={iconClass} aria-label={`Decrease ${l.p.name} quantity`} onClick={() => setQty(l, l.qty - 1)}><Icon name="minus"/></button><span className="text-sm">{l.qty}</span><button disabled={l.qty >= Math.min(l.p.stock ?? 10, 10)} className={`${iconClass} disabled:opacity-50`} aria-label={`Increase ${l.p.name} quantity`} onClick={() => setQty(l, l.qty + 1)}><Icon name="plus"/></button><button className="min-h-11 px-2 text-sm underline" onClick={() => setQty(l, 0)}>Remove</button></div>{checkout && (l.p.variants[l.variant]?.source || l.p.source) && <a className="inline-flex min-h-11 items-center text-sm underline" href={l.p.variants[l.variant]?.source ?? l.p.source ?? '#'}>View on original store</a>}</div></div>)}</div>
-      <div className="mt-5 border-t border-line pt-5"><div className="flex justify-between font-semibold"><span>Subtotal</span><span>{cash(subtotal)} USD</span></div><p className="mt-2 text-sm text-muted">{checkout ? 'This bag is a preview. Items don’t transfer automatically. Select each item on the original store to complete a purchase there.' : 'Shipping and taxes are calculated by the original store.'}</p>{!checkout && <Link className={`${primary} mt-5 w-full`} href="/checkout">Review checkout <Icon name="right"/></Link>}</div></>}
+      <div className="mt-5 border-t border-line pt-5"><div className="mb-4"><p className="text-sm">{subtotal >= 150 ? 'You’ve unlocked free standard shipping.' : `${cash(150 - subtotal)} away from free standard shipping`}</p><div className="mt-2 h-1 bg-line" role="progressbar" aria-label="Progress to free shipping" aria-valuemin={0} aria-valuemax={150} aria-valuenow={Math.min(subtotal, 150)}><div className="h-1 bg-ink transition-[width] duration-300" style={{ width: `${Math.min(100, subtotal / 150 * 100)}%` }}/></div><p className="mt-1 text-xs text-muted">Threshold is a placeholder.</p></div><div className="flex justify-between font-semibold"><span>Subtotal</span><span>{cash(subtotal)} USD</span></div><p className="mt-2 text-sm text-muted">{checkout ? 'This bag is a preview. Items don’t transfer automatically. Select each item on the original store to complete a purchase there.' : 'Shipping and taxes are calculated by the original store.'}</p>{!checkout && <Link className={`${primary} mt-5 w-full`} href="/checkout">Review checkout <Icon name="right"/></Link>}</div></>}
   </div>
 
   const section = (index: string, heading: string, sub?: string) => <><p className={`${kicker} text-muted`}>{index}</p><h1 className={`${title} mt-3`}>{heading}</h1>{sub && <p className="mt-4 max-w-lg text-muted">{sub}</p>}</>
@@ -247,8 +255,8 @@ export default function Storefront({ products, edits, route, item, edit }: { pro
               <div><p className={`${kicker} text-muted`}>01 / The Digital Showroom</p><h2 className={`${title} mt-2`}>The Clothing Rail</h2><p className="mt-3 text-sm text-muted">Swipe to browse. Select a piece for a closer look.</p></div>
               <div className="flex gap-2"><button className={`${iconClass} rounded-full border border-line`} aria-label="Previous garments" onClick={() => rail.current?.scrollBy({ left: -Math.min(rail.current.clientWidth * .72, 340), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><Icon name="left"/></button><button className={`${iconClass} rounded-full border border-line`} aria-label="Next garments" onClick={() => rail.current?.scrollBy({ left: Math.min(rail.current.clientWidth * .72, 340), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><Icon name="right"/></button></div>
             </div>
-            <div className="mt-5 flex h-px items-center bg-line"><span className="h-2 w-2 rounded-full border border-muted bg-panel"/><span className="ml-auto h-2 w-2 rounded-full border border-muted bg-panel"/></div>
-            <div ref={rail} className="flex snap-x snap-mandatory gap-5 overflow-x-auto pt-5 pb-4">{railItems.map(({ item, variant }, i) => card(item, variant, i))}{!railItems.length && <p className="py-8 text-muted">The rail is being prepared. Check back for the next edit.</p>}</div>
+            <div className="relative mt-5 h-px bg-line" aria-hidden="true"><span className="absolute top-1/2 h-[3px] -translate-y-1/2 bg-ink transition-[left] duration-150" style={{ width: '18%', left: `${prog * 82}%` }}/></div>
+            <div ref={rail} onScroll={e => { const t = e.currentTarget; setProg(t.scrollLeft / Math.max(1, t.scrollWidth - t.clientWidth)) }} className="flex snap-x snap-mandatory gap-5 overflow-x-auto pt-5 pb-4">{railItems.map(({ item, variant }, i) => card(item, variant, i))}{!railItems.length && <p className="py-8 text-muted">The rail is being prepared. Check back for the next edit.</p>}</div>
           </div>
         </section>
 
@@ -257,7 +265,7 @@ export default function Storefront({ products, edits, route, item, edit }: { pro
         <section className="bg-[#22201b] px-5 py-18 text-center text-[#faf6ed] sm:py-24"><p className={kicker}>Belluxe Studios · Est. 2020</p><h2 className="mx-auto mt-4 max-w-3xl font-editorial text-5xl sm:text-7xl">Knowledge Is <em>Power.</em></h2><Link href="/about" className={`${button} mt-7 border border-[#e2d3b9]`}>Our story <Icon name="right"/></Link></section>
       </>}
 
-      {item && <div className={`${pageWidth} py-12 sm:py-20`}><Link className="mb-6 inline-flex min-h-11 items-center gap-2 text-sm" href={item.availability === 'archive' ? '/archive' : '/shop'}><Icon name="left"/> Back to {item.availability === 'archive' ? 'archive' : 'shop'}</Link><ProductDetail selection={{ item, variant: 0 }} add={add} wishlist={wish} saved={saved.includes(item.slug)} related={relevant(item)} open={open} full/></div>}
+      {item && <div className={`${pageWidth} py-12 sm:py-20`}><Link className="mb-6 inline-flex min-h-11 items-center gap-2 text-sm" href={item.availability === 'archive' ? '/archive' : '/shop'}><Icon name="left"/> Back to {item.availability === 'archive' ? 'archive' : 'shop'}</Link><ProductDetail selection={{ item, variant: 0 }} add={add} wishlist={wish} saved={saved.includes(item.slug)} related={relevant(item)} open={open} full/>{recentItems.length > 0 && <div className="mt-12 border-t border-line pt-6"><p className={kicker}>Recently viewed</p><div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">{recentItems.map(r => card(r))}</div></div>}</div>}
 
       {!item && (route === 'shop' || route === 'archive' || edit) && <section className={`${pageWidth} py-12 sm:py-20`}>
         {edit?.image && <div className="relative mb-10 min-h-72 overflow-hidden sm:min-h-100"><Picture photo={edit.image} cover /></div>}
