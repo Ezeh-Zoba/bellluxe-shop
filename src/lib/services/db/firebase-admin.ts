@@ -1,10 +1,10 @@
-// The single place where firebase-admin gets connected. SKELETON: not connected yet.
-// Both live adapters (db/firestore.ts and auth/firebase.ts) get their Firebase handles
-// from here, so going live means finishing the two functions at the bottom of this file.
+// The single place where firebase-admin gets connected. The three live adapters (db/firestore.ts,
+// auth/firebase.ts, storage/firebase.ts) get their Firebase handles from here. It is connected
+// (the functions at the bottom); what is left is the console setup and the environment variables.
 //
-// firebase-admin is NOT installed, so nothing in the repo imports it. The adapters are
-// written against the small structural types below, which a real Firestore / Auth
-// instance satisfies, so they type-check today and keep type-checking once connected.
+// The adapters are written against the small structural types below, which a real Firestore /
+// Auth / Storage instance satisfies. The steps below are the original checklist, kept for the
+// console part; steps 1 and 6 are done.
 //
 // ============================================================================
 // CONNECT FIREBASE: do these in order (screens and extras: docs/going-live.md)
@@ -135,16 +135,40 @@ export interface StorageBucketLike {
 }
 
 // ---------------------------------------------------------------------------
-// TODO(go-live) 6: implement these three (snippet above)
+// The real connection. firebase-admin is imported lazily, so mock mode never loads it.
 // ---------------------------------------------------------------------------
+
+/** The one initialised Admin app, shared by Firestore, Auth and Storage (and by hot reloads in dev). */
+async function app() {
+  const missing = SERVER_ENV.filter(name => !process.env[name])
+  if (missing.length) throw notConnected('the service account is incomplete')
+  const { cert, getApps, initializeApp } = await import('firebase-admin/app')
+  return getApps()[0] ?? initializeApp({
+    credential: cert({
+      projectId: process.env.FIREBASE_PROJECT_ID,
+      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+      // Env files and Vercel store the key on one line with literal \n sequences.
+      privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
+    }),
+    storageBucket: process.env.FIREBASE_STORAGE_BUCKET || undefined,
+  })
+}
+
 export async function firestore(): Promise<FirestoreLike> {
-  throw notConnected('install firebase-admin and implement firestore() (step 6)')
+  const { getFirestore } = await import('firebase-admin/firestore')
+  const db = getFirestore(await app())
+  // Documents hold plain objects, and optional fields are often `undefined`: store them as absent instead of failing.
+  try { db.settings({ ignoreUndefinedProperties: true }) } catch { /* settings() may only run once per instance */ }
+  return db as unknown as FirestoreLike
 }
 
 export async function adminAuth(): Promise<AdminAuthLike> {
-  throw notConnected('install firebase-admin and implement adminAuth() (step 6)')
+  const { getAuth } = await import('firebase-admin/auth')
+  return getAuth(await app()) as unknown as AdminAuthLike
 }
 
 export async function storageBucket(): Promise<StorageBucketLike> {
-  throw notConnected('install firebase-admin and implement storageBucket() (step 10)')
+  if (!process.env.FIREBASE_STORAGE_BUCKET) throw notConnected('FIREBASE_STORAGE_BUCKET is not set')
+  const { getStorage } = await import('firebase-admin/storage')
+  return getStorage(await app()).bucket(process.env.FIREBASE_STORAGE_BUCKET) as unknown as StorageBucketLike
 }

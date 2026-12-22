@@ -19,6 +19,7 @@
     "@payloadcms/translations": "4.0.0-beta.12",
     "@payloadcms/ui": "4.0.0-beta.12",
     "firebase": "^13.5.1",
+    "firebase-admin": "^14.7.0",
     "graphql": "^16.8.1",
     "html-react-parser": "^5.2.10",
     "monaco-editor": "0.55.1",
