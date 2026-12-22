@@ -32,6 +32,36 @@ export async function saveProfileAction(_prev: FormState, formData: FormData): P
   return { ok: true, message: 'Profile saved.', values: { name } }
 }
 
+function readAddress(formData: FormData) {
+  return {
+    line1: field(formData, 'line1', 120),
+    line2: field(formData, 'line2', 120),
+    city: field(formData, 'city', 80),
+    state: field(formData, 'state', 80),
+    country: field(formData, 'country', 60),
+    phone: field(formData, 'phone', 24),
+  }
+}
+
+function validateAddress(values: ReturnType<typeof readAddress>): Record<string, string> {
+  const fieldErrors: Record<string, string> = {}
+  if (values.line1.length < 3) fieldErrors.line1 = 'Enter the street address.'
+  if (values.city.length < 2) fieldErrors.city = 'Enter the city or town.'
+  if (values.state.length < 2) fieldErrors.state = 'Enter the state or region.'
+  if (values.country.length < 2) fieldErrors.country = 'Choose a country.'
+  if (values.phone && !isPhone(values.phone)) fieldErrors.phone = 'Enter a valid phone number.'
+  return fieldErrors
+}
+
+const toAddress = (values: ReturnType<typeof readAddress>): Address => ({
+  line1: values.line1,
+  ...(values.line2 ? { line2: values.line2 } : {}),
+  city: values.city,
+  state: values.state,
+  country: values.country,
+  ...(values.phone ? { phone: values.phone } : {}),
+})
+
 export async function addAddressAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const ctx = await context()
   if (!ctx) return SIGNED_OUT
@@ -89,6 +119,21 @@ export async function defaultAddressAction(_prev: FormState, formData: FormData)
   const chosen = ctx.user.addresses[index]
   await ctx.db.saveUser({ ...ctx.user, addresses: [chosen, ...ctx.user.addresses.filter((_, i) => i !== index)] })
   return { ok: true, message: 'Default address updated.' }
+}
+
+/** Edit in place: the address keeps its position (so a default stays the default). `index` + `originalLine1` guard against a stale list. */
+export async function updateAddressAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await context()
+  if (!ctx) return SIGNED_OUT
+  const index = Number(formData.get('index'))
+  const original = field(formData, 'originalLine1', 120)
+  if (!Number.isInteger(index) || index < 0 || ctx.user.addresses[index]?.line1 !== original) return { error: 'Your address list changed. Refresh the page and try again.' }
+  const values = readAddress(formData)
+  const fieldErrors = validateAddress(values)
+  if (ctx.user.addresses.some((a, i) => i !== index && sameAddress(a, values))) fieldErrors.line1 = 'You have already saved this address.'
+  if (Object.keys(fieldErrors).length) return { fieldErrors, values }
+  await ctx.db.saveUser({ ...ctx.user, addresses: ctx.user.addresses.map((a, i) => (i === index ? toAddress(values) : a)) })
+  return { ok: true, message: 'Address updated.' }
 }
 
 export async function sendResetLinkAction(_prev: FormState, _formData: FormData): Promise<FormState> {

@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import CopyButton from '@/components/copy-button'
 import { subscribeToNewsletter, writeNewsletter } from '@/components/newsletter-client'
-import { button, outline, plain } from '@/components/ui'
+import { button, outline, plain, primary } from '@/components/ui'
 
-export function ReferralLink({ link, message }: { link: string; message: string }) {
+export function ReferralLink({ code, link, message }: { code: string; link: string; message: string }) {
   const [full, setFull] = useState(link)
   const [canShare, setCanShare] = useState(false)
   useEffect(() => {
@@ -22,13 +22,20 @@ export function ReferralLink({ link, message }: { link: string; message: string 
   }, [link])
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${message} ${full}`)}`
   return <div className="grid gap-3">
-    <div className="flex items-center gap-2 rounded-2xl border border-line bg-panel p-2 pl-4">
-      <input readOnly aria-label="Your referral link" value={full} onFocus={e => e.currentTarget.select()} className="min-w-0 flex-1 truncate bg-transparent text-sm" style={plain} />
-      <CopyButton value={full} className={`${button} min-h-10 bg-ink px-4 text-paper hover:opacity-85`} ariaLabel="Copy referral link" />
+    <div className="rounded-2xl border border-line bg-panel p-4">
+      <p className="text-xs text-muted" style={plain}>Your referral code</p>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+        <code className="min-w-0 break-all font-editorial text-3xl leading-none tracking-wide sm:text-4xl">{code}</code>
+        <CopyButton value={code} label="Copy code" className={`${button} min-h-11 bg-ink px-5 text-paper hover:opacity-85`} ariaLabel="Copy referral code" />
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+        <p className="min-w-0 flex-1 basis-48 break-all text-xs text-muted" style={plain}><span className="sr-only">Your referral link: </span>{full}</p>
+        <CopyButton value={full} label="Copy link" className={`${outline} min-h-11 px-5`} ariaLabel="Copy referral link" />
+      </div>
     </div>
-    <div className="flex flex-wrap gap-2">
-      <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={`${outline} min-h-10 px-4`}>Share on WhatsApp</a>
-      {canShare && <button type="button" onClick={() => { navigator.share({ title: 'Belluxe Studios', text: message, url: full }).catch(() => { /* cancelled */ }) }} className={`${outline} min-h-10 px-4`}>Share…</button>}
+    <div className={`grid gap-2 ${canShare ? 'grid-cols-2' : ''}`}>
+      <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={primary}>Share on WhatsApp</a>
+      {canShare && <button type="button" onClick={() => { navigator.share({ title: 'Belluxe Studios', text: message, url: full }).catch(() => { /* cancelled */ }) }} className={outline}>Share…</button>}
     </div>
   </div>
 }

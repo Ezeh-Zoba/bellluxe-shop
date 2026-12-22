@@ -4,9 +4,11 @@ import Link from 'next/link'
 import CopyButton from '@/components/copy-button'
 import { money } from '@/components/money'
 import { StatusChip } from '@/components/status-chip'
-import { outline, plain } from '@/components/ui'
-import type { Order, OrderLine, OrderStatus } from '@/lib/types'
+import { outline, plain, primary } from '@/components/ui'
+import type { Order, OrderLine, OrderStatus, Product } from '@/lib/types'
 import { formatDay, formatStamp } from './_lib/format'
+import { deliveryEstimate, formatShort, planReorder, statusAt } from './_lib/order-helpers'
+import { ReorderButton } from './reorder-button'
 
 const variantLabel = (l: OrderLine) => [l.color, l.size].filter(Boolean).join(' / ')
 export const isActiveStatus = (s: OrderStatus) => s !== 'delivered' && s !== 'cancelled' && s !== 'refunded'
@@ -23,10 +25,10 @@ export function OrderLines({ lines, compact }: { lines: OrderLine[]; compact?: b
   return <ul className="divide-y divide-line">{lines.map((l, i) => <li key={`${l.slug}-${l.color ?? ''}-${l.size ?? ''}-${i}`} className="flex items-center gap-3 py-3.5">
     <LineThumb line={l} size={compact ? 48 : 60} />
     <div className="min-w-0 flex-1">
-      <Link href={`/shop/${l.slug}`} className="block truncate hover:underline" style={plain}>{l.name}</Link>
-      <p className="text-xs text-muted" style={plain}>{[variantLabel(l), `Qty ${l.qty}`].filter(Boolean).join(' · ')}</p>
+      <Link href={`/shop/${l.slug}`} className="line-clamp-2 break-words text-sm leading-snug hover:underline" style={plain}>{l.name}</Link>
+      <p className="mt-0.5 text-xs text-muted" style={plain}>{[variantLabel(l), `Qty ${l.qty}`].filter(Boolean).join(' · ')}</p>
     </div>
-    <span className="text-sm">{money(l.unitPrice * l.qty)}</span>
+    <span className="shrink-0 text-sm">{money(l.unitPrice * l.qty)}</span>
   </li>)}</ul>
 }
 
@@ -104,54 +106,98 @@ function Cross() {
 }
 
 function Dot({ n, state }: { n: number; state: StepState }) {
-  const tone = state === 'done' ? 'bg-ink text-paper' : state === 'current' ? 'bg-ink text-paper ring-4 ring-ink/15' : state === 'stopped' ? 'bg-danger text-paper' : 'border border-line bg-paper text-muted'
+  const tone = state === 'done' ? 'bg-ink text-paper'
+    : state === 'current' ? 'bg-info text-paper ring-4 ring-info/25'
+    : state === 'stopped' ? 'bg-danger text-paper'
+    : 'border-2 border-dashed border-line bg-paper text-muted'
   return <span className={`relative grid size-7 shrink-0 place-items-center rounded-full text-xs ${tone}`} style={plain}>{state === 'done' ? <Tick /> : state === 'stopped' ? <Cross /> : n}</span>
 }
 
 const weight = (s: StepState) => (s === 'current' || s === 'stopped' ? 700 : 500)
 
-/** Vertical on phones (never overflows), horizontal from sm up. */
-export function OrderTimeline({ order }: { order: TimelineOrder }) {
+/** Small "Now" tag so the current step is obvious even without colour. */
+function NowTag() {
+  return <span className="ml-2 rounded-full bg-info/15 px-2 py-0.5 align-middle text-[10px] text-info" style={{ ...plain, fontWeight: 700 }}>Now</span>
+}
+
+/** The date shown under a step: when it happened, or for a delivery that is still ahead, the expected window. */
+const whenLabel = (s: Step, eta?: string) => (s.at ? formatStamp(s.at) : s.key === 'delivered' && eta ? `Expected ${eta}` : '')
+
+/** Vertical on phones (never overflows), horizontal from sm up. `eta` (e.g. "18 to 22 Dec") fills in the Delivered step while it is still ahead. */
+export function OrderTimeline({ order, eta }: { order: TimelineOrder; eta?: string }) {
   const steps = buildSteps(order)
   return <>
     <ol className="sm:hidden" aria-label="Order progress">{steps.map((s, i) => <li key={s.key} aria-current={s.state === 'current' ? 'step' : undefined} className="relative flex gap-3 pb-5 last:pb-0">
-      {i < steps.length - 1 && <span aria-hidden="true" className={`absolute top-7 bottom-0 left-[13px] w-0.5 ${s.state === 'done' ? 'bg-ink' : 'bg-line'}`} />}
+      {i < steps.length - 1 && <span aria-hidden="true" className={`absolute top-7 bottom-0 left-[13px] ${s.state === 'done' ? 'w-0.5 bg-ink' : 'w-0 border-l-2 border-dashed border-line'}`} />}
       <Dot n={i + 1} state={s.state} />
       <div className="min-w-0 pt-0.5">
-        <p className={`text-sm ${s.state === 'todo' ? 'text-muted' : ''}`} style={{ ...plain, fontWeight: weight(s.state) }}>{s.title}</p>
-        <p className="text-xs text-muted" style={plain}>{s.at ? formatStamp(s.at) : s.hint}</p>
+        <p className={`text-sm ${s.state === 'todo' ? 'text-muted' : ''}`} style={{ ...plain, fontWeight: weight(s.state) }}>{s.title}{s.state === 'current' && <NowTag />}</p>
+        <p className="text-xs text-muted" style={plain}>{whenLabel(s, eta) || s.hint}</p>
         {s.note && <p className="mt-0.5 text-xs text-muted" style={plain}>{s.note}</p>}
       </div>
     </li>)}</ol>
     <ol className="hidden sm:flex" aria-label="Order progress">{steps.map((s, i) => <li key={s.key} aria-current={s.state === 'current' ? 'step' : undefined} className={`flex min-w-0 flex-col ${i === steps.length - 1 ? 'flex-none basis-28' : 'flex-1'}`}>
       <div className="flex items-center">
         <Dot n={i + 1} state={s.state} />
-        {i < steps.length - 1 && <span aria-hidden="true" className={`mx-2 h-0.5 flex-1 rounded-full ${s.state === 'done' ? 'bg-ink' : 'bg-line'}`} />}
+        {i < steps.length - 1 && <span aria-hidden="true" className={`mx-2 flex-1 ${s.state === 'done' ? 'h-0.5 rounded-full bg-ink' : 'h-0 border-t-2 border-dashed border-line'}`} />}
       </div>
-      <p className={`mt-2 text-sm ${s.state === 'todo' ? 'text-muted' : ''}`} style={{ ...plain, fontWeight: weight(s.state) }}>{s.title}</p>
-      <p className="pr-2 text-xs text-muted" style={plain}>{s.at ? formatStamp(s.at) : ''}</p>
+      <p className={`mt-2 text-sm ${s.state === 'todo' ? 'text-muted' : ''}`} style={{ ...plain, fontWeight: weight(s.state) }}>{s.title}{s.state === 'current' && <NowTag />}</p>
+      <p className="pr-2 text-xs text-muted" style={plain}>{whenLabel(s, eta)}</p>
       {s.note && <p className="pr-2 text-xs text-muted" style={plain}>{s.note}</p>}
     </li>)}</ol>
   </>
 }
 
+/** Five segments plus the current step's name: the whole timeline in two lines, for cards and summaries. */
+export function OrderProgress({ order }: { order: TimelineOrder }) {
+  const steps = buildSteps(order)
+  const here = steps.findIndex(s => s.state === 'current' || s.state === 'stopped')
+  const last = here >= 0 ? steps[here] : steps[steps.length - 1]
+  const label = last.state === 'stopped' ? last.title : here >= 0 ? `${last.title} · step ${here + 1} of ${steps.length}` : last.title
+  return <div>
+    <div role="img" aria-label={label} className="flex gap-1.5">
+      {steps.map(s => <span key={s.key} className={`h-1.5 flex-1 rounded-full ${s.state === 'done' ? 'bg-ink' : s.state === 'current' ? 'bg-info' : s.state === 'stopped' ? 'bg-danger' : 'bg-line'}`} />)}
+    </div>
+    <p className="mt-2 text-sm" style={{ ...plain, fontWeight: 600 }}>{label}</p>
+  </div>
+}
+
+/** One line that answers "where is my order?": "Shipped 16 Dec · expected 18 to 22 Dec". */
+export function statusSummary(order: Pick<Order, 'status' | 'address' | 'history' | 'updatedAt' | 'createdAt'>): string {
+  const day = formatShort(statusAt(order, order.status) ?? (order.status === 'pending' ? order.createdAt : order.updatedAt))
+  const on = day ? ` ${day}` : ''
+  switch (order.status) {
+    case 'pending': return 'Waiting for payment confirmation'
+    case 'paid': return `Paid${on} · we will start preparing it shortly`
+    case 'processing': return `Being prepared${day ? ` since ${day}` : ''}`
+    case 'shipped': { const eta = deliveryEstimate(order); return `Shipped${on}${eta ? ` · expected ${eta.range}` : ''}` }
+    case 'delivered': return `Delivered${on}`
+    case 'cancelled': return `Cancelled${on}`
+    case 'refunded': return `Refunded${on}`
+    default: return ''
+  }
+}
+
 export function TrackingBlock({ order }: { order: Pick<Order, 'trackingNumber' | 'carrier' | 'status'> }) {
   if (!order.trackingNumber) return null
-  return <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-paper p-4">
+  // No carrier tracking links are known to the app, so the number is copyable and the customer pastes it into the carrier's site.
+  return <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-line bg-paper p-4 sm:p-5">
     <div className="min-w-0 flex-1" style={plain}>
       <p className="text-xs text-muted">{order.carrier ? `Tracking with ${order.carrier}` : 'Tracking number'}</p>
-      <p className="truncate text-lg tracking-wide" style={{ fontWeight: 700 }}>{order.trackingNumber}</p>
+      <p className="mt-0.5 break-all text-lg tracking-wide" style={{ fontWeight: 700 }}>{order.trackingNumber}</p>
     </div>
-    <CopyButton value={order.trackingNumber} label="Copy" className={`${outline} min-h-10 px-4`} ariaLabel="Copy tracking number" />
+    <CopyButton value={order.trackingNumber} label="Copy" className={`${outline} min-h-11 px-5`} ariaLabel="Copy tracking number" />
   </div>
 }
 
 /* ---------- list card ---------- */
 
-export function OrderCard({ order }: { order: Order }) {
+export function OrderCard({ order, products }: { order: Order; products?: Product[] }) {
   const shown = order.lines.slice(0, 3)
   const more = order.lines.length - shown.length
   const href = `/account/orders/${order.id}`
+  const active = isActiveStatus(order.status)
+  const plan = order.status === 'delivered' && products ? planReorder(order.lines, products) : null
   return <article className="min-w-0 overflow-hidden rounded-3xl border border-line bg-paper">
     <header className="flex items-center justify-between gap-3 border-b border-line bg-panel/50 px-4 py-3 sm:px-6">
       <div className="min-w-0">
@@ -164,9 +210,16 @@ export function OrderCard({ order }: { order: Order }) {
       <OrderLines lines={shown} compact />
       {more > 0 && <p className="pb-3 text-sm text-muted" style={plain}>+ {more} more item{more === 1 ? '' : 's'}</p>}
     </div>
-    <footer className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3.5 sm:px-6">
-      <p className="mr-auto" style={plain}><span className="text-xs text-muted">Total </span><span className="font-editorial text-xl">{money(order.total)}</span>{order.trackingNumber && <span className="ml-3 text-xs text-muted">Tracking {order.trackingNumber}</span>}</p>
-      <Link href={href} className={`${outline} min-h-10 px-4`}>{isActiveStatus(order.status) ? 'Track order' : 'View order'}</Link>
+    <footer className="grid gap-3 border-t border-line px-4 py-4 sm:px-6">
+      <div className="flex items-baseline justify-between gap-3" style={plain}>
+        <span className="text-xs text-muted">Total</span>
+        <span className="font-editorial text-2xl">{money(order.total)}</span>
+      </div>
+      {order.trackingNumber && <p className="break-all text-xs text-muted" style={plain}>Tracking {order.trackingNumber}</p>}
+      <div className="flex flex-wrap items-start gap-2 sm:justify-end">
+        <Link href={href} className={`${active ? primary : outline} flex-1 px-5 sm:flex-none`}>{active ? 'Track order' : 'View order'}</Link>
+        {plan && <ReorderButton plan={plan} />}
+      </div>
     </footer>
   </article>
 }

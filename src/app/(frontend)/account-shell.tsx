@@ -4,9 +4,10 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { plain } from '@/components/ui'
 import type { User } from '@/lib/types'
+import { AccountNav, type AccountNavLink } from './account-nav'
 import { SignOutButton } from './sign-out-button'
 
-export type AccountSection = 'overview' | 'orders'
+export type AccountSection = 'overview' | 'orders' | 'rewards' | 'addresses' | 'profile'
 
 const ICONS: Record<string, string> = {
   overview: 'M3 12 12 3l9 9M5 10v10h14V10',
@@ -25,35 +26,30 @@ export function Ico({ n, size = 18, className = '' }: { n: string; size?: number
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?'
 
-export default function AccountShell({ user, active, orderCount, children }: { user: Pick<User, 'name' | 'email' | 'role'>; active: AccountSection; orderCount?: number; children: ReactNode }) {
-  const links: { href: string; label: string; icon: string; on?: boolean; count?: number }[] = [
-    { href: '/account', label: 'Overview', icon: 'overview', on: active === 'overview' },
-    { href: '/account/orders', label: 'Orders', icon: 'orders', on: active === 'orders', count: orderCount },
-    { href: '/account#rewards', label: 'Rewards', icon: 'rewards' },
-    { href: '/account#addresses', label: 'Addresses', icon: 'addresses' },
-    { href: '/account#profile', label: 'Profile', icon: 'profile' },
-    { href: '/wishlist', label: 'Wishlist', icon: 'wishlist' },
-    ...(user.role === 'admin' ? [{ href: '/admin', label: 'Admin', icon: 'admin' }] : []),
+export default function AccountShell({ user, orderCount, children }: { user: Pick<User, 'name' | 'email' | 'role'>; /** Kept for callers; the nav derives the active section from the URL. */ active?: AccountSection; orderCount?: number; children: ReactNode }) {
+  const links: AccountNavLink[] = [
+    { href: '/account', label: 'Overview', icon: <Ico n="overview" /> },
+    { href: '/account/orders', label: 'Orders', icon: <Ico n="orders" />, count: orderCount },
+    { href: '/account/rewards', label: 'Rewards', icon: <Ico n="rewards" /> },
+    { href: '/account/addresses', label: 'Addresses', icon: <Ico n="addresses" /> },
+    { href: '/account/profile', label: 'Profile', icon: <Ico n="profile" /> },
+    { href: '/wishlist', label: 'Wishlist', icon: <Ico n="wishlist" /> },
+    ...(user.role === 'admin' ? [{ href: '/admin', label: 'Admin', icon: <Ico n="admin" /> }] : []),
   ]
-  return <section className="mx-auto w-full max-w-[1300px] px-4 py-5 sm:px-8 sm:py-10 lg:px-12">
+  // lg:pr leaves a gutter for the floating bag button (fixed, 100px wide, 28px from the right edge) so prices are never covered.
+  return <section className="mx-auto w-full max-w-[1300px] px-4 py-5 sm:px-8 sm:py-10 lg:px-12 lg:pr-[136px] 2xl:pr-12">
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-8">
       <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start lg:rounded-3xl lg:border lg:border-line lg:bg-paper lg:p-5">
         <div className="flex items-center gap-3 lg:flex-col lg:items-start lg:gap-4">
           <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-ink font-display text-base text-paper lg:size-16 lg:text-xl">{initials(user.name)}</span>
           <div className="min-w-0 flex-1 lg:w-full">
-            <p className="truncate font-editorial text-xl leading-tight lg:text-2xl">{user.name}</p>
-            <p className="truncate text-sm text-muted" style={plain}>{user.email}</p>
+            <p className="break-words font-editorial text-xl leading-tight lg:text-2xl">{user.name}</p>
+            <p className="break-all text-sm text-muted" style={plain}>{user.email}</p>
           </div>
-          <div className="lg:hidden"><SignOutButton className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line px-4 text-xs text-muted hover:bg-panel hover:text-ink"><Ico n="out" size={16} />Sign out</SignOutButton></div>
+          <div className="lg:hidden"><SignOutButton label="Sign out" className="grid size-11 place-items-center rounded-full border border-line text-muted hover:bg-panel hover:text-ink"><Ico n="out" size={18} /></SignOutButton></div>
         </div>
 
-        <nav aria-label="Account sections" className="sticky top-[72px] z-20 -mx-4 mt-4 overflow-x-auto bg-paper/90 px-4 py-2 backdrop-blur-xl [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:mt-5 lg:overflow-visible lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
-          <ul className="flex w-max gap-2 lg:w-full lg:flex-col lg:gap-1">
-            {links.map(l => <li key={l.href}><Link href={l.href} aria-current={l.on ? 'page' : undefined} className={`font-display flex min-h-11 shrink-0 items-center gap-2.5 rounded-full px-4 text-sm uppercase transition-colors lg:rounded-2xl ${l.on ? 'bg-ink text-paper' : 'bg-panel/70 text-muted hover:text-ink lg:bg-transparent lg:hover:bg-panel'}`}>
-              <Ico n={l.icon} /><span className="flex-1 text-left">{l.label}</span>{!!l.count && <span className={`rounded-full px-1.5 text-[11px] ${l.on ? 'bg-paper text-ink' : 'bg-line'}`}>{l.count}</span>}
-            </Link></li>)}
-          </ul>
-        </nav>
+        <AccountNav links={links} />
 
         <div className="hidden lg:block"><SignOutButton className="font-display mt-4 flex min-h-11 w-full items-center gap-2.5 rounded-2xl border-t border-line px-4 pt-3 text-sm uppercase text-muted hover:text-ink"><Ico n="out" />Sign out</SignOutButton></div>
       </aside>
@@ -63,10 +59,13 @@ export default function AccountShell({ user, active, orderCount, children }: { u
   </section>
 }
 
+/** Class for the small outline button in a card header ("View all", "Details"): a real 44px tap target. */
+export const cardAction = 'font-display inline-flex min-h-11 shrink-0 items-center rounded-full border border-line px-4 text-xs uppercase transition-colors hover:bg-panel'
+
 /** Card used by every account section. */
 export function Card({ title, icon, action, children, id, className = '' }: { title?: string; icon?: string; action?: ReactNode; children: ReactNode; id?: string; className?: string }) {
   return <section id={id} className={`min-w-0 scroll-mt-28 rounded-3xl border border-line bg-paper p-4 sm:p-6 ${className}`}>
-    {title && <div className="mb-4 flex items-center justify-between gap-3"><h2 className="flex min-w-0 items-center gap-3 font-editorial text-xl sm:text-2xl">{icon && <span className="grid size-9 shrink-0 place-items-center rounded-full bg-panel"><Ico n={icon} /></span>}<span className="truncate">{title}</span></h2>{action}</div>}
+    {title && <div className="mb-4 flex items-center justify-between gap-3"><h2 className="flex min-w-0 items-center gap-3 font-editorial text-xl sm:text-2xl">{icon && <span className="grid size-9 shrink-0 place-items-center rounded-full bg-panel"><Ico n={icon} /></span>}<span className="min-w-0 break-words">{title}</span></h2>{action}</div>}
     {children}
   </section>
 }
