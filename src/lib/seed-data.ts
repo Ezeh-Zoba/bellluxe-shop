@@ -55,7 +55,9 @@ const salvation = shot('2026/01/adb4fc4b-7c90-4161-9995-e969bb2fd341.jpeg', 'Sal
 const base = { featured: false, fresh: false, stock: null, sizes: [] as string[] }
 const one = (p: Photo[], source: string, color?: string): Variant => ({ color, source, photos: p, sizes: [] })
 
-export const products: Item[] = [
+export const SIZES = ['S', 'M', 'L', 'XL', 'XXL']
+
+const catalog: Item[] = [
   {
     slug: 'belluxe-studios', name: 'BELLUXE STUDIOS', reference: 'Edition 01', price: 119.99, availability: 'available',
     categories: ['Shirts', 'Tees'], photos: [studioA], collection: 'studio-essentials', source: shop('belluxe-studios'),
@@ -92,6 +94,12 @@ export const products: Item[] = [
   { ...base, slug: 'salvation', name: 'SALVATION', price: 120, availability: 'archive', categories: ['Shirts', 'Tees'], photos: [salvation], collection: 'studio-essentials', source: shop('salvation'), stock: 0, date: '2026-01-01', variants: [one([salvation], shop('salvation'))] },
   { ...base, slug: 'panel-ball-cap', name: 'PANEL BALL CAP', price: 45, previousPrice: 60, availability: 'archive', categories: ['Accessories'], photos: [cap], collection: 'headwear', source: shop('panel-ball-cap'), stock: 0, date: '2026-01-01', variants: [one([cap], shop('panel-ball-cap'))] },
 ]
+
+// Clothing gets the full size run; accessories are one-size (no picker).
+export const products: Item[] = catalog.map(p => ({
+  ...p,
+  variants: p.variants.map(v => ({ ...v, sizes: p.categories.includes('Accessories') ? [] : SIZES })),
+}))
 
 // Placeholder collections (editable). Campaign imagery reuses product photography.
 export const edits: Campaign[] = [

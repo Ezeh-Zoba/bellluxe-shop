@@ -1,10 +1,20 @@
-// Data access for the storefront. Currently reads the local seed catalog.
-// Swap these three functions for Firestore reads when the backend is connected;
-// the components only depend on the Item / Campaign shapes.
-import { products, edits } from './seed-data'
+// Data access for the storefront. Reads go through the Db service (the in-memory mock
+// or Firestore, chosen by DATA_MODE), so pages never import seed-data.ts directly.
+// The components only depend on the Item / Campaign shapes re-exported below.
+//
+// Server-only: this pulls in the Db adapters (node:fs, node:crypto). Client components
+// may `import type` from here but must not import the functions.
+import { getDb } from './services'
 
 export type { Photo, Item, Campaign, Variant } from './seed-data'
 
-export const getStore = async () => ({ products, edits })
-export const getProduct = async (slug: string) => products.find(p => p.slug === slug) ?? null
-export const getEdit = async (slug: string) => edits.find(e => e.slug === slug) ?? null
+export const getStore = async () => {
+  const db = await getDb()
+  const [products, edits] = await Promise.all([db.listProducts(), db.listCampaigns()])
+  return { products, edits }
+}
+
+export const getProduct = async (slug: string) => (await getDb()).getProduct(slug)
+
+export const getEdit = async (slug: string) =>
+  (await (await getDb()).listCampaigns()).find(e => e.slug === slug) ?? null

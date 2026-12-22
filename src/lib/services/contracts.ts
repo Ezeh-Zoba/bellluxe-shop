@@ -1,0 +1,85 @@
+// Service interfaces. UI + domain code depend ONLY on these. Each has a mock and a live adapter.
+import type {
+  Product, Campaign, Order, OrderStatus, User, Subscriber, Discount, Referral,
+  Newsletter, Email, Session, StoreSettings, StockAlert, ContactMessage,
+} from '../types'
+
+export interface Storage {
+  /** Stores a file and returns a URL usable in <img src> / next/image (relative or absolute). */
+  put(input: { name: string; contentType: string; data: Uint8Array }): Promise<{ url: string }>
+}
+
+export type Mode = 'mock' | 'live'
+
+export interface Db {
+  // catalog
+  listProducts(): Promise<Product[]>
+  getProduct(slug: string): Promise<Product | null>
+  saveProduct(p: Product): Promise<Product>
+  deleteProduct(slug: string): Promise<void>
+  listCampaigns(): Promise<Campaign[]>
+  saveCampaign(c: Campaign): Promise<Campaign>
+  deleteCampaign(slug: string): Promise<void>
+  /** Atomic. Positive or negative delta. Throws Error('INSUFFICIENT_STOCK') if it would go below 0.
+   *  Products with stock === null/undefined are untracked: no-op, returns null. */
+  adjustStock(slug: string, delta: number): Promise<number | null>
+  // orders
+  listOrders(filter?: { userId?: string; status?: OrderStatus }): Promise<Order[]>
+  getOrder(id: string): Promise<Order | null>
+  getOrderByReference(ref: string): Promise<Order | null>
+  nextOrderId(): Promise<string>
+  saveOrder(o: Order): Promise<Order>
+  // users
+  listUsers(): Promise<User[]>
+  getUser(id: string): Promise<User | null>
+  getUserByEmail(email: string): Promise<User | null>
+  getUserByReferralCode(code: string): Promise<User | null>
+  saveUser(u: User): Promise<User>
+  // marketing
+  listSubscribers(): Promise<Subscriber[]>
+  getSubscriber(email: string): Promise<Subscriber | null>
+  saveSubscriber(s: Subscriber): Promise<Subscriber>
+  listDiscounts(): Promise<Discount[]>
+  getDiscount(code: string): Promise<Discount | null>
+  saveDiscount(d: Discount): Promise<Discount>
+  listReferrals(): Promise<Referral[]>
+  saveReferral(r: Referral): Promise<Referral>
+  listNewsletters(): Promise<Newsletter[]>
+  saveNewsletter(n: Newsletter): Promise<Newsletter>
+  deleteNewsletter(id: string): Promise<void>
+  // back-in-stock alerts + contact inbox
+  listStockAlerts(): Promise<StockAlert[]>
+  saveStockAlert(a: StockAlert): Promise<StockAlert>
+  listMessages(): Promise<ContactMessage[]>
+  saveMessage(m: ContactMessage): Promise<ContactMessage>
+  // settings
+  getSettings(): Promise<StoreSettings>
+  saveSettings(s: StoreSettings): Promise<StoreSettings>
+}
+
+export interface Auth {
+  /** Server-side: current session from the request cookie, or null. */
+  getSession(): Promise<Session | null>
+  /** Throws redirect('/login') style error via next/navigation when missing. */
+  requireUser(): Promise<Session>
+  requireAdmin(): Promise<Session>
+  signUp(input: { email: string; password: string; name: string; referralCode?: string }): Promise<{ ok: true } | { ok: false; error: string }>
+  signIn(input: { email: string; password: string }): Promise<{ ok: true } | { ok: false; error: string }>
+  /** Mock: signs in a fake Google account. Live: verifies a Firebase ID token produced by the client SDK. */
+  signInWithGoogle(input?: { idToken?: string; email?: string; name?: string }): Promise<{ ok: true } | { ok: false; error: string }>
+  signOut(): Promise<void>
+  requestPasswordReset(email: string): Promise<void>
+}
+
+export interface Payments {
+  initialize(input: { orderId: string; amount: number; email: string; callbackUrl: string }): Promise<{ reference: string; checkoutUrl: string }>
+  verify(reference: string): Promise<{ status: 'success' | 'failed' | 'abandoned'; amount: number }>
+  /** Verifies the signature and returns a normalised event, or null if invalid. */
+  parseWebhook(rawBody: string, signature: string | null): Promise<{ type: 'charge.success' | 'charge.failed' | 'refund'; reference: string; amount: number } | null>
+}
+
+export interface Mail {
+  send(input: { to: string; subject: string; html: string; text: string; kind: Email['kind'] }): Promise<void>
+  /** Mock only: outbox for /dev/outbox. Live returns []. */
+  outbox(): Promise<Email[]>
+}

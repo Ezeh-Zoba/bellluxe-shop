@@ -1,0 +1,156 @@
+// Shared domain types. Everything (UI, domain logic, adapters) imports from here.
+import type { Item, Campaign, Photo } from './seed-data'
+
+export type { Item as Product, Campaign, Photo }
+
+export type Address = {
+  line1: string
+  line2?: string
+  city: string
+  state: string
+  country: string
+  phone?: string
+}
+
+export type OrderStatus = 'pending' | 'paid' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded'
+
+export type OrderLine = {
+  slug: string
+  name: string
+  color?: string
+  size?: string
+  qty: number
+  unitPrice: number // NGN, minor units NOT used: whole naira. Always recomputed server-side.
+  image?: string
+}
+
+export type Order = {
+  id: string // e.g. BL-10001
+  userId: string | null // null = guest
+  email: string
+  name: string
+  lines: OrderLine[]
+  subtotal: number
+  shipping: number
+  discount: number
+  discountCode?: string
+  total: number
+  status: OrderStatus
+  address: Address
+  paymentReference?: string
+  trackingNumber?: string
+  carrier?: string
+  stockDeducted: boolean // idempotency guard for stock
+  creditUsed?: number // referral credit (NGN) applied to this order; deducted from user.rewardCredit on payment, restored on cancel/refund
+  creditSettled?: boolean // idempotency guard for the credit deduction
+  history: { status: OrderStatus; at: string; note?: string }[]
+  createdAt: string
+  updatedAt: string
+}
+
+export type Role = 'customer' | 'admin'
+
+export type User = {
+  id: string
+  email: string
+  name: string
+  role: Role
+  provider: 'password' | 'google'
+  emailVerified: boolean
+  referralCode: string
+  referredBy?: string // referralCode of referrer
+  firstOrderDiscountAvailable: boolean // 5% newsletter/first-order cue
+  rewardCredit: number // NGN credit earned from referrals
+  addresses: Address[]
+  createdAt: string
+}
+
+export type Subscriber = {
+  email: string
+  source: 'popup' | 'footer' | 'checkout' | 'admin'
+  discountCode?: string
+  subscribedAt: string
+  unsubscribed: boolean
+}
+
+export type Discount = {
+  code: string
+  type: 'percent' | 'fixed'
+  value: number // percent (5) or fixed NGN
+  email?: string // locked to this email when set
+  singleUse: boolean
+  firstOrderOnly: boolean
+  redeemed: boolean
+  redeemedByOrder?: string
+  expiresAt?: string
+  source: 'newsletter' | 'referral' | 'manual'
+}
+
+export type Referral = {
+  id: string
+  referrerId: string
+  referredUserId: string
+  rewarded: boolean
+  rewardAmount: number
+  orderId?: string
+  createdAt: string
+}
+
+export type Newsletter = {
+  id: string
+  subject: string
+  preview?: string
+  body: string // simple HTML
+  status: 'draft' | 'sent'
+  sentAt?: string
+  recipientCount?: number
+  createdAt: string
+}
+
+export type EmailKind =
+  | 'welcome' | 'verify' | 'password-reset' | 'newsletter-welcome' | 'newsletter'
+  | 'order-confirmed' | 'order-shipped' | 'order-delivered' | 'order-cancelled' | 'low-stock'
+  | 'back-in-stock' | 'contact-message'
+
+export type StockAlert = {
+  id: string
+  email: string
+  slug: string
+  color?: string
+  size?: string
+  createdAt: string
+  notified: boolean
+}
+
+export type ContactMessage = {
+  id: string
+  name: string
+  email: string
+  subject?: string
+  message: string
+  read: boolean
+  createdAt: string
+}
+
+export type Email = {
+  id: string
+  to: string
+  subject: string
+  html: string
+  text: string
+  kind: EmailKind
+  sentAt: string
+}
+
+export type Session = { userId: string; email: string; name: string; role: Role }
+
+export type StoreSettings = {
+  shippingLagos: number // NGN, delivery within Lagos state
+  shippingNigeria: number // NGN, every other Nigerian state
+  /** Shown to buyers outside Nigeria (international delivery is quoted by email, not sold at checkout). */
+  internationalNote: string
+  freeShippingThreshold: number // NGN, Nigerian zones only; <= 0 = no free-shipping offer
+  newsletterDiscountPercent: number // 5
+  referralReward: number // NGN credit for both sides
+  supportEmail: string
+}
