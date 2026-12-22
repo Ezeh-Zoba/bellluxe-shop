@@ -1,0 +1,79 @@
+'use client'
+
+// Products: searchable list with quick actions, plus the create / edit form.
+import { useMemo, useState } from 'react'
+import ActionMenu from '@/components/action-menu'
+import type { Product } from '@/lib/types'
+import { DEFAULT_CATEGORIES, money, productStatus, stockState } from '../../_lib/shared'
+import { deleteProductAction, patchProductAction } from './actions'
+import ProductForm from './product-form'
+import { Badge, btnPrimary, Chips, Confirm, DataTable, Empty, nm, PageHead, SearchBox, Thumb, useAction } from './ui'
+
+type Filter = 'all' | 'available' | 'archive' | 'featured'
+type FormState = { product: Product | null; template: Product | null }
+
+export default function Products({ products, collections, initialEdit, initialQuery }: {
+  products: Product[]; collections: { slug: string; title: string }[]; initialEdit?: string; initialQuery?: string
+}) {
+  const { run, pending } = useAction()
+  const [q, setQ] = useState(initialQuery ?? '')
+  const [filter, setFilter] = useState<Filter>('all')
+  const [form, setForm] = useState<FormState | null>(() => {
+    if (initialEdit === 'new') return { product: null, template: null }
+    const p = initialEdit ? products.find(x => x.slug === initialEdit) : undefined
+    return p ? { product: p, template: null } : null
+  })
+  const [del, setDel] = useState<Product | null>(null)
+
+  const existingSlugs = useMemo(() => products.map(p => p.slug), [products])
+  const knownCategories = useMemo(() => [...new Set(products.flatMap(p => p.categories))].filter(c => !DEFAULT_CATEGORIES.includes(c)), [products])
+  const counts = { all: products.length, available: products.filter(p => p.availability === 'available').length, archive: products.filter(p => p.availability === 'archive').length, featured: products.filter(p => p.featured).length }
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    return products.filter(p => (filter === 'all' || (filter === 'featured' ? p.featured : p.availability === filter))
+      && (!needle || `${p.name} ${p.reference ?? ''} ${p.slug} ${p.categories.join(' ')}`.toLowerCase().includes(needle)))
+  }, [products, filter, q])
+
+  const patch = (p: Product, change: { featured?: boolean; fresh?: boolean; availability?: 'available' | 'archive' }, ok: string) => run(() => patchProductAction(p.slug, change), ok)
+
+  return <>
+    <PageHead title="Products" sub={`${products.length} product${products.length === 1 ? '' : 's'} in the catalogue. Changes show on the store straight away.`}>
+      <button type="button" className={btnPrimary} onClick={() => setForm({ product: null, template: null })}>+ Add product</button>
+    </PageHead>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <Chips label="Filter products" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: counts.all }, { v: 'available', n: 'On sale', count: counts.available }, { v: 'archive', n: 'Archive', count: counts.archive }, { v: 'featured', n: 'Featured', count: counts.featured }]} />
+      <SearchBox value={q} onChange={setQ} label="Search products" />
+    </div>
+
+    <DataTable head={['Product', 'Price', 'Stock', 'Status', '']} minWidth={600}
+      empty={products.length === 0
+        ? <Empty title="No products yet" body="Add your first product and it appears on the store as soon as you save." action={<button type="button" className={btnPrimary} onClick={() => setForm({ product: null, template: null })}>+ Add product</button>} />
+        : <Empty title="No products match" body="Try a different search or filter." />}
+      rows={shown.map(p => {
+        const st = stockState(p.stock)
+        return {
+          key: p.slug,
+          cells: [
+            <div key="n" className="flex items-center gap-3"><Thumb src={p.photos[0]?.url} /><div className="min-w-0 flex-1"><button type="button" onClick={() => setForm({ product: p, template: null })} className="block max-w-full truncate text-left font-semibold underline-offset-4 hover:underline" style={nm}>{p.name}</button><p className="truncate text-muted" style={nm}>{p.reference ?? p.categories.join(', ')}</p></div></div>,
+            <span key="p" className="whitespace-nowrap">{money(p.price)}{p.previousPrice ? <span className="ml-2 text-muted line-through">{money(p.previousPrice)}</span> : null}</span>,
+            st === 'untracked' ? <span key="s" className="text-muted">Untracked</span> : <span key="s" className={st === 'ok' ? '' : 'text-[#d1242a]'}>{p.stock}</span>,
+            <span key="b" className="flex items-center gap-1.5 max-sm:flex-wrap"><Badge>{productStatus(p)}</Badge>{p.featured && <Badge>Featured</Badge>}{p.fresh && <Badge>New</Badge>}</span>,
+            <ActionMenu key="a" label={`Actions for ${p.name}`} items={[
+              { label: 'Edit product', onSelect: () => setForm({ product: p, template: null }) },
+              { label: 'Duplicate', onSelect: () => setForm({ product: null, template: p }) },
+              { label: 'View on store', disabled: p.availability === 'archive', onSelect: () => window.open(`/shop/${encodeURIComponent(p.slug)}`, '_blank', 'noopener') },
+              { label: p.featured ? 'Remove from featured' : 'Feature on homepage', disabled: pending, onSelect: () => patch(p, { featured: !p.featured }, p.featured ? 'Removed from featured' : 'Featured on the homepage') },
+              { label: p.fresh ? 'Remove new arrival tag' : 'Mark as new arrival', disabled: pending, onSelect: () => patch(p, { fresh: !p.fresh }, 'Product updated') },
+              { label: p.availability === 'archive' ? 'Put back on sale' : 'Move to archive', disabled: pending, onSelect: () => patch(p, { availability: p.availability === 'archive' ? 'available' : 'archive' }, p.availability === 'archive' ? 'Back on sale' : 'Moved to the archive') },
+              { label: 'Delete', danger: true, separatorBefore: true, onSelect: () => setDel(p) },
+            ]} />,
+          ],
+        }
+      })} />
+
+    {form && <ProductForm product={form.product} template={form.template} collections={collections} existingSlugs={existingSlugs} knownCategories={knownCategories} onClose={() => setForm(null)} />}
+    {del && <Confirm danger busy={pending} title="Delete this product?" confirmLabel="Delete product" onCancel={() => setDel(null)}
+      body={<>“{del.name}” is removed from the store for good. Past orders keep their own copy of the item, so order history is not affected. To hide it but keep it, move it to the archive instead.</>}
+      onConfirm={async () => { const r = await run(() => deleteProductAction(del.slug), 'Product deleted'); if (r?.ok) setDel(null) }} />}
+  </>
+}

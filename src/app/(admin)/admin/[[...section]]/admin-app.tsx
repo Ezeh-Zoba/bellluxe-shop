@@ -1,98 +1,83 @@
 'use client'
 
-// Admin dashboard (visual preview). All numbers are SAMPLE data.
-// No authentication yet: do not deploy publicly with real data until auth + roles exist.
+// The admin frame: sidebar, header, theme switch and the signed-in admin's menu.
+// It lives in the layout, so it stays on screen while each section's page loads.
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
-import type { Item } from '@/lib/seed-data'
+import { usePathname, useRouter } from 'next/navigation'
+import { useEffect, useState, type ReactNode } from 'react'
+import ActionMenu from '@/components/action-menu'
+import { signOutAction } from './actions'
+import { sections } from './sections'
+import { Avatar, btn, nm, ToastProvider } from './ui'
 
-import { sections } from "./sections"
-const cash = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const kicker = 'text-xs font-semibold uppercase tracking-[.2em] text-muted'
-const btn = 'inline-flex min-h-10 items-center justify-center border border-line px-4 text-sm font-semibold hover:bg-panel'
-const btnPrimary = 'inline-flex min-h-10 items-center justify-center bg-ink px-4 text-sm font-semibold text-paper hover:bg-muted'
-
-const orders = [
-  { id: 'BLX-1048', customer: 'A. Johnson', date: '2026-12-19', total: 129.99, status: 'Pending' },
-  { id: 'BLX-1047', customer: 'K. Adeyemi', date: '2026-12-18', total: 175.0, status: 'Paid' },
-  { id: 'BLX-1046', customer: 'M. Rossi', date: '2026-12-17', total: 249.98, status: 'Processing' },
-  { id: 'BLX-1045', customer: 'T. Okafor', date: '2026-12-16', total: 55.0, status: 'Shipped' },
-  { id: 'BLX-1042', customer: 'S. Lee', date: '2026-12-14', total: 249.98, status: 'Delivered' },
-  { id: 'BLX-1039', customer: 'J. Brown', date: '2026-12-11', total: 119.99, status: 'Refunded' },
-  { id: 'BLX-1036', customer: 'D. Smith', date: '2026-12-09', total: 40.0, status: 'Cancelled' },
-]
-const customers = [
-  { name: 'A. Johnson', email: 'a.johnson@example.com', orders: 3, spent: 389.97, segment: 'Returning' },
-  { name: 'K. Adeyemi', email: 'k.adeyemi@example.com', orders: 1, spent: 175.0, segment: 'New' },
-  { name: 'M. Rossi', email: 'm.rossi@example.com', orders: 5, spent: 704.95, segment: 'VIP' },
-  { name: 'S. Lee', email: 's.lee@example.com', orders: 2, spent: 369.97, segment: 'Returning' },
-]
-const statusOptions = ['Pending', 'Processing', 'Paid', 'Shipped', 'Delivered', 'Cancelled', 'Refunded']
-const trend = [38, 52, 41, 67, 59, 83, 74, 96, 88, 112, 101, 130]
-
-function Bars({ data, label }: { data: number[]; label: string }) {
-  const max = Math.max(...data)
-  return <div role="img" aria-label={label} className="flex h-40 items-end gap-1.5">{data.map((v, i) => <div key={i} title={String(v)} style={{ height: `${(v / max) * 100}%` }} className="flex-1 bg-ink/80" />)}</div>
+const icons: Record<string, string> = {
+  '': 'M3 12 12 3l9 9M5 10v10h14V10', products: 'M4 7l8-4 8 4v10l-8 4-8-4ZM4 7l8 4 8-4M12 11v10', orders: 'M6 2h12l2 5v13H4V7ZM4 7h16M9 11h6', inventory: 'M3 7h18M5 7v13h14V7M9 11h6',
+  customers: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 8 0 0 1 16 0', collections: 'M4 5h7v7H4Zm9 0h7v7h-7ZM4 14h7v7H4Zm9 0h7v7h-7Z', newsletter: 'M3 6h18v12H3ZM3 7l9 7 9-7', messages: 'M4 5h16v11H9l-5 4Z', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM4 12h2m12 0h2M12 4v2m0 12v2',
 }
-function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
-  return <div className="border border-line bg-paper p-4"><p className={kicker}>{label}</p><p className="mt-2 font-editorial text-3xl">{value}</p>{note && <p className="mt-1 text-xs text-muted">{note}</p>}</div>
-}
-function Table({ head, rows }: { head: string[]; rows: (string | number | React.ReactNode)[][] }) {
-  return <div className="overflow-x-auto border border-line"><table className="w-full min-w-[560px] text-left text-sm"><thead className="bg-panel"><tr>{head.map(h => <th key={h} scope="col" className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead><tbody className="divide-y divide-line">{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-4 py-3">{c}</td>)}</tr>)}</tbody></table></div>
-}
-const Badge = ({ children }: { children: React.ReactNode }) => <span className="inline-block border border-line px-2 py-0.5 text-xs font-semibold">{children}</span>
+const Ico = ({ d }: { d: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 
-export default function AdminApp({ section, products }: { section: string; products: Item[] }) {
-  const [range, setRange] = useState('30')
-  const [q, setQ] = useState('')
-  const [filter, setFilter] = useState('All')
+export type AdminAppProps = {
+  admin: { name: string; email: string }
+  /** orders: paid orders waiting to be packed. stock: products that are low or sold out. */
+  badges: { orders: number; stock: number; messages: number }
+  /** Services still running on mock adapters, e.g. ['data', 'mail']. Empty once everything is live. */
+  mocked: string[]
+  children: ReactNode
+}
+
+export default function AdminApp(props: AdminAppProps) {
+  return <ToastProvider><Shell {...props} /></ToastProvider>
+}
+
+function Shell({ admin, badges, mocked, children }: AdminAppProps) {
+  const router = useRouter()
+  const pathname = usePathname() ?? '/admin'
+  const active = pathname.replace(/^\/admin\/?/, '').split('/')[0] ?? ''
   const [dark, setDark] = useState(false)
   const [menu, setMenu] = useState(false)
-  const current = sections.find(s => s.slug === section)!
-  const shownOrders = useMemo(() => orders.filter(o => (filter === 'All' || o.status === filter) && `${o.id} ${o.customer}`.toLowerCase().includes(q.toLowerCase())), [q, filter])
-  const revenue = orders.filter(o => !['Cancelled', 'Refunded'].includes(o.status)).reduce((n, o) => n + o.total, 0)
+  useEffect(() => { try { const t = localStorage.getItem('belluxe-theme'); setDark(t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches) } catch { /* ignore */ } }, [])
+  useEffect(() => { try { localStorage.setItem('belluxe-theme', dark ? 'dark' : 'light'); document.documentElement.dataset.theme = dark ? 'dark' : 'light' } catch { /* ignore */ } }, [dark])
+  useEffect(() => { setMenu(false) }, [pathname])
 
-  return <div data-theme={dark ? 'dark' : 'light'} className="min-h-screen bg-paper font-sans text-ink">
-    <div className="bg-[#1b1a17] px-4 py-2 text-center text-xs font-semibold tracking-wider text-[#faf7ee]">ADMIN PREVIEW — SAMPLE DATA · NO LOGIN YET</div>
-    <div className="lg:grid lg:grid-cols-[240px_1fr]">
-      <aside className={`${menu ? 'block' : 'hidden'} border-b border-line bg-panel p-5 lg:sticky lg:top-0 lg:block lg:h-screen lg:border-r lg:border-b-0`}>
-        <Link href="/" className="font-editorial text-2xl font-bold tracking-tight">BELLUXE<span className="block text-[10px] tracking-[.35em]">ADMIN</span></Link>
-        <nav aria-label="Admin" className="mt-6 grid gap-1">{sections.map(s => <Link key={s.slug} href={`/admin${s.slug ? `/${s.slug}` : ''}`} onClick={() => setMenu(false)} aria-current={s.slug === section ? 'page' : undefined} className={`flex min-h-10 items-center px-3 text-sm ${s.slug === section ? 'bg-ink font-semibold text-paper' : 'hover:bg-paper'}`}>{s.name}</Link>)}</nav>
-        <div className="mt-6 border-t border-line pt-4 text-xs text-muted"><p className="font-semibold text-ink">Roles (planned)</p><p>Super Admin · Store Manager · Inventory Manager · Order Manager</p></div>
-        <button className={`${btn} mt-4 w-full`} onClick={() => setDark(!dark)}>{dark ? 'Light' : 'Dark'} mode</button>
+  const badge = (slug: string) => (slug === 'orders' ? badges.orders : slug === 'inventory' ? badges.stock : slug === 'messages' ? badges.messages : 0)
+  const label = (slug: string, name: string) => { const n = badge(slug); return n > 0 ? `${name}, ${n} ${slug === 'orders' ? 'to pack' : slug === 'messages' ? 'unread' : 'low or sold out'}` : name }
+  const nav = (
+    <nav aria-label="Admin" className="mt-6 grid gap-1">{sections.map(s => <Link key={s.slug} href={`/admin${s.slug ? `/${s.slug}` : ''}`} aria-current={s.slug === active ? 'page' : undefined} aria-label={label(s.slug, s.name)}
+      className={`flex min-h-11 items-center gap-3 rounded-full px-4 text-sm transition-colors ${s.slug === active ? 'bg-ink text-paper' : 'text-muted hover:bg-panel hover:text-ink'}`}><Ico d={icons[s.slug] ?? icons['']} />{s.name}
+      {badge(s.slug) > 0 && <span aria-hidden="true" className="ml-auto rounded-full bg-[#d1242a] px-2 py-0.5 text-xs text-white">{badge(s.slug)}</span>}</Link>)}</nav>
+  )
+
+  return <div data-theme={dark ? 'dark' : 'light'} className="min-h-screen bg-panel p-2 text-ink sm:p-3 lg:p-4">
+    <a href="#admin-main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[400] focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-paper">Skip to content</a>
+    <div className="mx-auto max-w-[1700px] lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-4">
+      {menu && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setMenu(false)} aria-hidden="true" />}
+      <aside className={`${menu ? 'fixed inset-y-2 left-2 z-50 w-[280px] overflow-y-auto' : 'hidden'} rounded-3xl bg-paper p-5 lg:sticky lg:top-4 lg:block lg:h-[calc(100dvh-2rem)] lg:w-auto lg:overflow-y-auto`}>
+        <Link href="/" className="flex flex-col leading-none"><span className="font-editorial text-3xl">BELLUXE</span><span className="mt-1 text-[10px] tracking-[.4em] text-muted">ADMIN</span></Link>
+        {nav}
+        {mocked.length > 0 && <div className="mt-8 rounded-2xl bg-panel p-4 text-sm"><p className="font-semibold" style={nm}>Demo mode</p>
+          <p className="mt-1 text-muted" style={nm}>Running on mock {mocked.join(', ')}. Nothing touches a real account yet.</p>
+          {mocked.includes('mail') && <a href="/dev/outbox" className="mt-2 inline-block underline underline-offset-4" style={nm}>Open the email outbox</a>}</div>}
       </aside>
-      <main className="min-w-0 p-5 sm:p-8">
-        <div className="flex items-center justify-between gap-3"><div><p className={kicker}>Belluxe Studios</p><h1 className="font-editorial text-4xl">{current.name}</h1></div><button className={`${btn} lg:hidden`} aria-expanded={menu} onClick={() => setMenu(!menu)}>Menu</button></div>
 
-        {section === '' && <div className="mt-6 grid gap-6">
-          <div className="flex flex-wrap items-center gap-2"><label className="text-sm" htmlFor="range">Period</label><select id="range" value={range} onChange={e => setRange(e.target.value)} className="min-h-10 border border-line bg-paper px-3 text-sm">{[['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['c', 'Custom range']].map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat label="Total revenue" value={cash(revenue)} /><Stat label="Total orders" value={String(orders.length)} /><Stat label="Pending orders" value={String(orders.filter(o => o.status === 'Pending').length)} /><Stat label="Completed" value={String(orders.filter(o => o.status === 'Delivered').length)} /><Stat label="Products sold" value="14" /><Stat label="Low stock" value="0" note="Stock not tracked yet" /><Stat label="Customers" value={String(customers.length)} /><Stat label="Conversion" value="2.4%" /></div>
-          <div className="border border-line p-4"><p className={kicker}>Revenue trend (sample)</p><div className="mt-4"><Bars data={trend} label="Revenue by period, sample data" /></div></div>
-          <div><p className={`${kicker} mb-2`}>Recent orders</p><Table head={['Order', 'Customer', 'Total', 'Status']} rows={orders.slice(0, 5).map(o => [o.id, o.customer, cash(o.total), <Badge key={o.id}>{o.status}</Badge>])} /></div>
-        </div>}
+      <div className="mt-2 min-w-0 lg:mt-0">
+        <header className="flex items-center justify-between gap-3 rounded-3xl bg-paper px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3"><button type="button" className="inline-flex size-11 items-center justify-center rounded-full border border-line lg:hidden" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Ico d="M3 7h18M3 12h18M3 17h18" /></button>
+            <p suppressHydrationWarning className="hidden text-sm text-muted sm:block">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
+          <div className="flex items-center gap-2">
+            <span className="hidden sm:block"><Link href="/" className={`${btn} whitespace-nowrap`}>View store</Link></span>
+            <button type="button" className="inline-flex size-11 items-center justify-center rounded-full border border-line hover:bg-panel" aria-pressed={dark} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setDark(!dark)}><Ico d={dark ? 'M12 4V2m0 20v-2M4 12H2m20 0h-2M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z' : 'M20.5 15A8.5 8.5 0 0 1 9 3.5 9 9 0 1 0 20.5 15Z'} /></button>
+            <div className="ml-1 hidden min-w-0 text-right leading-tight md:block"><p className="truncate text-sm font-semibold" style={nm}>{admin.name}</p><p className="truncate text-xs text-muted" style={nm}>{admin.email}</p></div>
+            <Avatar name={admin.name} />
+            <ActionMenu label={`Account menu for ${admin.name}`} items={[
+              { label: 'Store settings', onSelect: () => router.push('/admin/settings') },
+              { label: 'View store', onSelect: () => router.push('/') },
+              { label: 'Sign out', danger: true, separatorBefore: true, onSelect: () => { void signOutAction() } },
+            ]} />
+          </div>
+        </header>
 
-        {section === 'products' && <div className="mt-6 grid gap-4">
-          <div className="flex flex-wrap gap-2"><button className={btnPrimary}>Add product</button><button className={btn}>Duplicate</button><button className={btn}>Archive</button></div>
-          <Table head={['Product', 'SKU', 'Price', 'Category', 'Status', 'Featured']} rows={products.map(p => [<span key={p.slug} className="font-semibold">{p.name}{p.reference ? ` · ${p.reference}` : ''}</span>, <span key="s" className="text-muted">Not set</span>, cash(p.price), p.categories.join(', '), <Badge key="b">{p.availability === 'available' ? 'In stock' : 'Archive'}</Badge>, p.featured ? 'Yes' : '—'])} />
-          <p className="text-sm text-muted">Editing, image upload, variants and SKUs arrive with the backend. This is the layout.</p>
-        </div>}
-
-        {section === 'orders' && <div className="mt-6 grid gap-4">
-          <div className="flex flex-wrap gap-2"><input aria-label="Search orders" placeholder="Search orders…" value={q} onChange={e => setQ(e.target.value)} className="min-h-10 border border-line bg-paper px-3 text-sm" /><select aria-label="Filter by status" value={filter} onChange={e => setFilter(e.target.value)} className="min-h-10 border border-line bg-paper px-3 text-sm">{['All', ...statusOptions].map(s => <option key={s}>{s}</option>)}</select></div>
-          <Table head={['Order', 'Customer', 'Date', 'Total', 'Status', 'Actions']} rows={shownOrders.map(o => [o.id, o.customer, o.date, cash(o.total), <Badge key="b">{o.status}</Badge>, <span key="a" className="flex gap-2 text-xs underline"><button>Confirm payment</button><button>Add tracking</button></span>])} />
-          {!shownOrders.length && <p className="text-sm text-muted">No orders match.</p>}
-        </div>}
-
-        {section === 'inventory' && <div className="mt-6 grid gap-4"><Table head={['Product', 'Variants', 'Stock', 'Alert']} rows={products.filter(p => p.availability === 'available').map(p => [p.name, p.variants.map(v => v.color ?? 'Default').join(', '), <span key="s" className="text-muted">Not tracked</span>, 'Set threshold'])} /><p className="text-sm text-muted">Variant-level quantities, history and low-stock alerts will populate once stock is connected.</p></div>}
-
-        {section === 'customers' && <div className="mt-6"><Table head={['Name', 'Email', 'Orders', 'Spent', 'Segment']} rows={customers.map(c => [c.name, c.email, c.orders, cash(c.spent), <Badge key="b">{c.segment}</Badge>])} /></div>}
-
-        {section === 'collections' && <div className="mt-6 grid gap-4"><button className={`${btnPrimary} w-fit`}>New collection</button><Table head={['Collection', 'Products']} rows={[['Studio Essentials', products.filter(p => p.collection === 'studio-essentials').length], ['Headwear', products.filter(p => p.collection === 'headwear').length]]} /></div>}
-
-        {section === 'analytics' && <div className="mt-6 grid gap-4 lg:grid-cols-2"><div className="border border-line p-4"><p className={kicker}>Orders per week (sample)</p><div className="mt-4"><Bars data={[4, 7, 5, 9, 12, 8, 14, 11]} label="Orders per week, sample data" /></div></div><div className="border border-line p-4"><p className={kicker}>Sessions (sample)</p><div className="mt-4"><Bars data={[320, 410, 380, 520, 610, 560, 700, 640]} label="Sessions, sample data" /></div></div></div>}
-
-        {section === 'settings' && <div className="mt-6 grid max-w-2xl gap-4">{[['Payment provider', 'Not connected'], ['Shipping rules', 'Placeholder: $12 standard, free over $150'], ['Tax', 'Not configured'], ['Currency', 'USD'], ['Notifications', 'Off'], ['Account permissions', 'Roles planned']].map(([k, v]) => <div key={k} className="flex items-center justify-between border border-line p-4 text-sm"><span className="font-semibold">{k}</span><span className="text-muted">{v}</span></div>)}</div>}
-      </main>
+        <main id="admin-main" tabIndex={-1} className="mt-2 rounded-3xl bg-paper p-5 outline-none sm:p-8 lg:mt-4">{children}</main>
+      </div>
     </div>
   </div>
 }
