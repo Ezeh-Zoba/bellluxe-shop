@@ -28,7 +28,7 @@ export default function Customers({ customers, initialQuery }: { customers: Cust
         key: c.id,
         cells: [
           <div key="n" className="flex items-center gap-3"><Avatar name={c.name} /><div className="min-w-0 flex-1"><button type="button" onClick={() => setViewId(c.id)} className="block max-w-full truncate text-left font-semibold underline-offset-4 hover:underline" style={nm}>{c.name}</button><p className="truncate text-muted" style={nm}>{c.email}</p></div></div>,
-          c.orderCount,
+          c.orderCount > 0 ? <Link key="o" href={`/admin/orders?q=${encodeURIComponent(c.email)}`} aria-label={`${c.orderCount} orders. View orders from ${c.name}`} className="-my-1.5 -ml-2 inline-flex min-h-8 items-center rounded-full px-2 underline underline-offset-4 hover:bg-panel">{c.orderCount}<span aria-hidden="true" className="ml-1 text-muted">→</span></Link> : <span key="o" className="text-muted">0</span>,
           <span key="s" className="whitespace-nowrap">{money(c.lifetimeSpend)}</span>,
           c.referred > 0 ? <span key="r" className="whitespace-nowrap">{c.referred} invited<span className="block text-xs text-muted" style={nm}>{c.rewarded} rewarded</span></span> : <span key="r" className="text-muted">—</span>,
           <span key="o" className="flex flex-wrap items-center gap-1.5">{c.firstOrderDiscountAvailable && <Badge>First-order offer</Badge>}{c.rewardCredit > 0 ? <span className="whitespace-nowrap text-sm">{money(c.rewardCredit)} credit</span> : !c.firstOrderDiscountAvailable && <span className="text-muted">—</span>}</span>,

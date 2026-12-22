@@ -8,7 +8,7 @@ import Discounts from './discounts'
 import Editor, { blankDraft, draftFrom, SentView, type Draft } from './newsletter-editor'
 import { deleteNewsletterAction } from './marketing-actions'
 import Subscribers from './subscribers'
-import { Badge, btnPrimary, Card, Confirm, Empty, nm, PageHead, Stat, useAction } from './ui'
+import { Badge, btnPrimary, Card, Confirm, Empty, nm, PageHead, useAction } from './ui'
 
 type Tab = 'campaigns' | 'compose' | 'subscribers' | 'discounts'
 
@@ -25,7 +25,7 @@ export default function Newsletter({ subscribers, newsletters, discounts, produc
   const sent = newsletters.filter(n => n.status === 'sent')
   const drafts = newsletters.filter(n => n.status === 'draft')
 
-  const tabs: { v: Tab; n: string }[] = [{ v: 'campaigns', n: 'Newsletters' }, { v: 'compose', n: 'Compose' }, { v: 'subscribers', n: `Subscribers (${subscribers.length})` }, { v: 'discounts', n: `Discount codes (${discounts.length})` }]
+  const tabs: { v: Tab; n: string }[] = [{ v: 'campaigns', n: 'Newsletters' }, { v: 'compose', n: 'Compose' }, { v: 'subscribers', n: `Subscribers (${active})` }, { v: 'discounts', n: `Discount codes (${discounts.length})` }]
   const edit = (n: NewsletterRow) => { setDraft(draftFrom({ id: n.id, subject: n.subject, preview: n.preview, blocks: n.blocks })); setTab('compose') }
   const duplicate = (n: NewsletterRow) => { setDraft(draftFrom({ id: null, subject: n.subject, preview: n.preview, blocks: n.blocks })); setViewing(null); setTab('compose') }
   const startNew = () => { setDraft(blankDraft(products)); setTab('compose') }
@@ -50,24 +50,27 @@ export default function Newsletter({ subscribers, newsletters, discounts, produc
 
       <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-${tab}`} className="grid grid-cols-[minmax(0,1fr)] gap-6">
         {tab === 'campaigns' && <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat compact label="Active subscribers" value={active.toLocaleString('en-US')} />
-            <Stat compact label="Newsletters sent" value={String(sent.length)} />
-            <Stat compact label="Drafts" value={String(drafts.length)} />
-            <Stat compact label="Last sent" value={sent[0]?.sentAt ? fmtDate(sent[0].sentAt) : '—'} />
-          </div>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-panel px-4 py-3 sm:grid-cols-4 sm:px-5">
+            {([
+              ['Subscribed', active.toLocaleString('en-US'), subscribers.length > active ? `${(subscribers.length - active).toLocaleString('en-US')} unsubscribed` : 'will receive emails'],
+              ['Sent', String(sent.length), sent[0]?.sentAt ? `last on ${fmtDate(sent[0].sentAt)}` : 'nothing sent yet'],
+              ['Drafts', String(drafts.length), drafts.length > 0 ? 'ready to finish' : 'none saved'],
+              ['Total recipients', sent.reduce((n, x) => n + (x.recipientCount ?? 0), 0).toLocaleString('en-US'), 'across sent emails'],
+            ] as const).map(([k, v, h]) => <div key={k} className="min-w-0"><dt className="truncate text-[11px] uppercase tracking-wider text-muted">{k}</dt><dd className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-2"><span className="font-editorial text-2xl leading-tight">{v}</span><span className="truncate text-xs text-muted" style={nm}>{h}</span></dd></div>)}
+          </dl>
           <Card className="overflow-hidden">
             {newsletters.length === 0 ? <Empty title="No newsletters yet" body="Write your first email and send it to your subscribers." action={<button type="button" className={btnPrimary} onClick={startNew}>+ New newsletter</button>} /> :
-              <ul className="divide-y divide-line">{newsletters.map(n => <li key={n.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
-                <div className="min-w-0 flex-1"><p className="truncate font-semibold" style={{ ...nm, fontSize: '1.05rem' }}>{n.subject || '(No subject yet)'}</p><p className="truncate text-sm text-muted" style={nm}>{n.preview || 'No preview text'}</p></div>
-                <Badge>{n.status === 'sent' ? 'Sent' : 'Draft'}</Badge>
-                <p className="hidden w-60 text-sm text-muted sm:block" style={nm}>{n.status === 'sent' ? `${fmtDateTime(n.sentAt)} · ${(n.recipientCount ?? 0).toLocaleString('en-US')} recipients` : `Saved ${fmtDate(n.createdAt)}`}</p>
+              <ul className="divide-y divide-line">{newsletters.map(n => { const when = n.status === 'sent' ? `${fmtDateTime(n.sentAt)} · ${(n.recipientCount ?? 0).toLocaleString('en-US')} recipients` : `Saved ${fmtDate(n.createdAt)}`; return <li key={n.id} className="flex items-center gap-3 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
+                <div className="min-w-0 flex-1"><p className="truncate font-semibold" style={{ ...nm, fontSize: '1.05rem' }}>{n.subject || '(No subject yet)'}</p><p className="truncate text-sm text-muted" style={nm}>{n.preview || 'No preview text'}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted sm:hidden" style={nm}><Badge>{n.status === 'sent' ? 'Sent' : 'Draft'}</Badge>{when}</p></div>
+                <span className="hidden sm:block"><Badge>{n.status === 'sent' ? 'Sent' : 'Draft'}</Badge></span>
+                <p className="hidden w-60 text-sm text-muted sm:block" style={nm}>{when}</p>
                 <ActionMenu label={`Actions for ${n.subject || 'untitled newsletter'}`} items={[
                   n.status === 'draft' ? { label: 'Edit draft', onSelect: () => edit(n) } : { label: 'View sent email', onSelect: () => setViewing(n) },
                   { label: 'Duplicate as new draft', onSelect: () => duplicate(n) },
                   ...(n.status === 'draft' ? [{ label: 'Delete draft', danger: true, separatorBefore: true, onSelect: () => setDel(n) }] : []),
                 ]} />
-              </li>)}</ul>}
+              </li> })}</ul>}
           </Card>
         </>}
 

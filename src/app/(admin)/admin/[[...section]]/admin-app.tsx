@@ -40,6 +40,7 @@ function Shell({ admin, badges, mocked, children }: AdminAppProps) {
   useEffect(() => { setMenu(false) }, [pathname])
 
   const badge = (slug: string) => (slug === 'orders' ? badges.orders : slug === 'inventory' ? badges.stock : slug === 'messages' ? badges.messages : 0)
+  const total = badges.orders + badges.stock + badges.messages
   const label = (slug: string, name: string) => { const n = badge(slug); return n > 0 ? `${name}, ${n} ${slug === 'orders' ? 'to pack' : slug === 'messages' ? 'unread' : 'low or sold out'}` : name }
   const nav = (
     <nav aria-label="Admin" className="mt-6 grid gap-1">{sections.map(s => <Link key={s.slug} href={`/admin${s.slug ? `/${s.slug}` : ''}`} aria-current={s.slug === active ? 'page' : undefined} aria-label={label(s.slug, s.name)}
@@ -52,7 +53,8 @@ function Shell({ admin, badges, mocked, children }: AdminAppProps) {
     <div className="mx-auto max-w-[1700px] lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-4">
       {menu && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setMenu(false)} aria-hidden="true" />}
       <aside className={`${menu ? 'fixed inset-y-2 left-2 z-50 w-[280px] overflow-y-auto' : 'hidden'} rounded-3xl bg-paper p-5 lg:sticky lg:top-4 lg:block lg:h-[calc(100dvh-2rem)] lg:w-auto lg:overflow-y-auto`}>
-        <Link href="/" className="flex flex-col leading-none"><span className="font-editorial text-3xl">BELLUXE</span><span className="mt-1 text-[10px] tracking-[.4em] text-muted">ADMIN</span></Link>
+        <div className="flex items-start justify-between gap-3"><Link href="/" className="flex flex-col leading-none"><span className="font-editorial text-3xl">BELLUXE</span><span className="mt-1 text-[10px] tracking-[.4em] text-muted">ADMIN</span></Link>
+          <button type="button" aria-label="Close menu" onClick={() => setMenu(false)} className="-mt-1 -mr-2 inline-flex size-11 items-center justify-center rounded-full hover:bg-panel lg:hidden"><Ico d="m5 5 14 14M19 5 5 19" /></button></div>
         {nav}
         {mocked.length > 0 && <div className="mt-8 rounded-2xl bg-panel p-4 text-sm"><p className="font-semibold" style={nm}>Demo mode</p>
           <p className="mt-1 text-muted" style={nm}>Running on mock {mocked.join(', ')}. Nothing touches a real account yet.</p>
@@ -61,7 +63,8 @@ function Shell({ admin, badges, mocked, children }: AdminAppProps) {
 
       <div className="mt-2 min-w-0 lg:mt-0">
         <header className="flex items-center justify-between gap-3 rounded-3xl bg-paper px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3"><button type="button" className="inline-flex size-11 items-center justify-center rounded-full border border-line lg:hidden" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Ico d="M3 7h18M3 12h18M3 17h18" /></button>
+          <div className="flex min-w-0 items-center gap-3"><button type="button" className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line lg:hidden" aria-label={total > 0 ? `${menu ? 'Close' : 'Open'} menu, ${total} item${total === 1 ? '' : 's'} need attention` : `${menu ? 'Close' : 'Open'} menu`} aria-expanded={menu} onClick={() => setMenu(!menu)}><Ico d={menu ? 'm5 5 14 14M19 5 5 19' : 'M3 7h18M3 12h18M3 17h18'} />
+              {total > 0 && !menu && <span aria-hidden="true" className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full bg-[#d1242a] px-1 text-[11px] leading-5 font-semibold text-white ring-2 ring-paper">{total > 99 ? '99+' : total}</span>}</button>
             <p suppressHydrationWarning className="hidden text-sm text-muted sm:block">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
           <div className="flex items-center gap-2">
             <span className="hidden sm:block"><Link href="/" className={`${btn} whitespace-nowrap`}>View store</Link></span>

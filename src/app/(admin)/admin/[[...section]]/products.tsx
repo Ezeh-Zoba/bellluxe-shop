@@ -58,22 +58,38 @@ export default function Products({ products, collections, initialEdit, initialQu
         : <Empty title="No products match" body="Try a different search or filter." />}
       rows={shown.map(p => {
         const st = stockState(p.stock)
+        const archived = p.availability === 'archive'
+        // Red only for a real problem: sold out. Low stock is amber, and an archived product's count is just greyed.
+        const stockTone = archived ? 'text-muted' : st === 'sold-out' ? 'text-[#d1242a]' : st === 'low' ? 'text-[var(--warn)]' : ''
+        const stockCell = st === 'untracked' ? <span className="text-muted">Untracked</span> : <span className={stockTone}>{p.stock}</span>
+        const badges = <span className="flex flex-wrap items-center gap-1.5"><Badge>{productStatus(p)}</Badge>{p.featured && <Badge>Featured</Badge>}{p.fresh && <Badge>New</Badge>}</span>
+        const menu = <ActionMenu key="a" label={`Actions for ${p.name}`} items={[
+          { label: 'Edit product', onSelect: () => setForm({ product: p, template: null }) },
+          { label: 'Duplicate', onSelect: () => setForm({ product: null, template: p }) },
+          { label: 'View on store', disabled: p.availability === 'archive', onSelect: () => window.open(`/shop/${encodeURIComponent(p.slug)}`, '_blank', 'noopener') },
+          { label: p.featured ? 'Remove from featured' : 'Feature on homepage', disabled: pending, onSelect: () => patch(p, { featured: !p.featured }, p.featured ? 'Removed from featured' : 'Featured on the homepage') },
+          { label: p.fresh ? 'Remove new arrival tag' : 'Mark as new arrival', disabled: pending, onSelect: () => patch(p, { fresh: !p.fresh }, 'Product updated') },
+          { label: p.availability === 'archive' ? 'Put back on sale' : 'Move to archive', disabled: pending, onSelect: () => patch(p, { availability: p.availability === 'archive' ? 'available' : 'archive' }, p.availability === 'archive' ? 'Back on sale' : 'Moved to the archive') },
+          { label: 'Delete', danger: true, separatorBefore: true, onSelect: () => setDel(p) },
+        ]} />
         return {
           key: p.slug,
+          // Phones: thumbnail, name with its edition inline (two products can share a name), price and stock, then one wrapping row of pills.
+          mobile: <div className="flex items-start gap-3 py-3 pr-1.5 pl-4">
+            <Thumb src={p.photos[0]?.url} />
+            <div className="min-w-0 flex-1">
+              <button type="button" onClick={() => setForm({ product: p, template: null })} className="line-clamp-2 text-left font-semibold" style={nm}>{p.name}{p.reference && <span className="font-normal text-muted"> · {p.reference}</span>}</button>
+              <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-sm" style={nm}><span>{money(p.price)}{p.previousPrice ? <span className="ml-1.5 text-muted line-through">{money(p.previousPrice)}</span> : null}</span><span className="text-muted">·</span><span className="text-muted">{st === 'untracked' ? stockCell : <>Stock {stockCell}</>}</span></p>
+              <div className="mt-1.5">{badges}</div>
+            </div>
+            {menu}
+          </div>,
           cells: [
             <div key="n" className="flex items-center gap-3"><Thumb src={p.photos[0]?.url} /><div className="min-w-0 flex-1"><button type="button" onClick={() => setForm({ product: p, template: null })} className="block max-w-full truncate text-left font-semibold underline-offset-4 hover:underline" style={nm}>{p.name}</button><p className="truncate text-muted" style={nm}>{p.reference ?? p.categories.join(', ')}</p></div></div>,
             <span key="p" className="whitespace-nowrap">{money(p.price)}{p.previousPrice ? <span className="ml-2 text-muted line-through">{money(p.previousPrice)}</span> : null}</span>,
-            st === 'untracked' ? <span key="s" className="text-muted">Untracked</span> : <span key="s" className={st === 'ok' ? '' : 'text-[#d1242a]'}>{p.stock}</span>,
-            <span key="b" className="flex items-center gap-1.5 max-sm:flex-wrap"><Badge>{productStatus(p)}</Badge>{p.featured && <Badge>Featured</Badge>}{p.fresh && <Badge>New</Badge>}</span>,
-            <ActionMenu key="a" label={`Actions for ${p.name}`} items={[
-              { label: 'Edit product', onSelect: () => setForm({ product: p, template: null }) },
-              { label: 'Duplicate', onSelect: () => setForm({ product: null, template: p }) },
-              { label: 'View on store', disabled: p.availability === 'archive', onSelect: () => window.open(`/shop/${encodeURIComponent(p.slug)}`, '_blank', 'noopener') },
-              { label: p.featured ? 'Remove from featured' : 'Feature on homepage', disabled: pending, onSelect: () => patch(p, { featured: !p.featured }, p.featured ? 'Removed from featured' : 'Featured on the homepage') },
-              { label: p.fresh ? 'Remove new arrival tag' : 'Mark as new arrival', disabled: pending, onSelect: () => patch(p, { fresh: !p.fresh }, 'Product updated') },
-              { label: p.availability === 'archive' ? 'Put back on sale' : 'Move to archive', disabled: pending, onSelect: () => patch(p, { availability: p.availability === 'archive' ? 'available' : 'archive' }, p.availability === 'archive' ? 'Back on sale' : 'Moved to the archive') },
-              { label: 'Delete', danger: true, separatorBefore: true, onSelect: () => setDel(p) },
-            ]} />,
+            <span key="s">{stockCell}</span>,
+            <span key="b" className="flex items-center gap-1.5">{badges}</span>,
+            menu,
           ],
         }
       })} />

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { connection } from 'next/server'
 import { getDb, modes } from '@/lib/services'
@@ -50,6 +51,13 @@ function customerRows(users: User[], orders: Order[], referrals: Referral[]): Cu
   }).sort((a, b) => b.lifetimeSpend - a.lifetimeSpend || b.createdAt.localeCompare(a.createdAt))
 }
 
+/** "Orders | Belluxe Admin" instead of the layout's generic title, so tabs and history are distinguishable. */
+export async function generateMetadata({ params }: { params: Promise<{ section?: string[] }> }): Promise<Metadata> {
+  const [slug = ''] = (await params).section ?? []
+  const name = sections.find(s => s.slug === slug)?.name
+  return name ? { title: `${name} | Belluxe Admin` } : {}
+}
+
 export default async function AdminPage({ params, searchParams }: { params: Promise<{ section?: string[] }>; searchParams: Promise<SearchParams> }) {
   await connection()
   // The layout also checks, but layouts do not re-render on client navigation: every page load checks again.
@@ -65,8 +73,11 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
   switch (slug) {
     case '': {
       await sweep()
-      const [stats, orders, newsletters] = await Promise.all([getDashboardStats(), db.listOrders(), db.listNewsletters()])
-      return <Overview key={key} stats={stats} recent={newestFirst(orders.filter(o => !isAbandoned(o))).slice(0, 6).map(recentOrder)} drafts={newsletters.filter(n => n.status === 'draft').length} nowIso={new Date().toISOString()} />
+      const [stats, orders, newsletters, messages, products] = await Promise.all([getDashboardStats(), db.listOrders(), db.listNewsletters(), db.listMessages(), db.listProducts()])
+      // The edition label ("Edition 02") tells apart products that share a name.
+      const editions = Object.fromEntries(products.filter(p => p.reference).map(p => [p.slug, p.reference as string]))
+      return <Overview key={key} stats={stats} recent={newestFirst(orders.filter(o => !isAbandoned(o))).slice(0, 6).map(recentOrder)} drafts={newsletters.filter(n => n.status === 'draft').length}
+        unread={messages.filter(m => !m.read).length} unpaid={orders.filter(o => o.status === 'pending').length} editions={editions} nowIso={new Date().toISOString()} />
     }
     case 'products': {
       const [products, campaigns] = await Promise.all([db.listProducts(), db.listCampaigns()])

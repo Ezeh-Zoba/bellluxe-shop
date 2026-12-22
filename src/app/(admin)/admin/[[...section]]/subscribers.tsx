@@ -30,14 +30,28 @@ export default function Subscribers({ subscribers }: { subscribers: SubscriberRo
     toast(`Exported ${shown.length} subscriber${shown.length === 1 ? '' : 's'}`)
   }
 
+  const menu = (s: SubscriberRow) => <ActionMenu key="a" label={`Actions for ${s.email}`} items={[
+    { label: 'Copy email', onSelect: () => { void navigator.clipboard?.writeText(s.email); toast('Email copied') } },
+    { label: 'Copy discount code', disabled: !s.discountCode, onSelect: () => { void navigator.clipboard?.writeText(s.discountCode ?? ''); toast('Code copied') } },
+    s.unsubscribed
+      ? { label: 'Resubscribe', separatorBefore: true, onSelect: () => run(() => setSubscriberStatusAction(s.email, false), `${s.email} is subscribed again`) }
+      : { label: 'Unsubscribe', separatorBefore: true, danger: true, onSelect: () => run(() => setSubscriberStatusAction(s.email, true), `${s.email} is unsubscribed`) },
+  ]} />
+
   return <>
     <Toolbar
       tabs={<Chips label="Filter subscribers" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: subscribers.length }, { v: 'active', n: 'Subscribed', count: active }, { v: 'unsubscribed', n: 'Unsubscribed', count: subscribers.length - active }]} />}
       search={<SearchBox value={q} onChange={setQ} label="Search subscribers" />}
       actions={<><button type="button" className={btn} disabled={shown.length === 0} onClick={exportCsv}>Export CSV</button>
-        <button type="button" className={btnPrimary} onClick={() => setAdding(true)}>+ Add subscriber</button></>} />
+        <button type="button" className={btnPrimary} onClick={() => setAdding(true)} aria-label="Add subscriber">+ Add<span className="max-sm:hidden"> subscriber</span></button></>} />
     <FilterSummary shown={shown.length} total={subscribers.length} active={filter !== 'all' || !!q.trim()} onClear={() => { setFilter('all'); setQ('') }} />
-    <DataTable head={['Subscriber', 'Status', 'Discount code', '']} minWidth={600}
+    {/* Phones get a denser list (one compact row per person); the table below is for wider screens. */}
+    {shown.length > 0 && <ul className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-paper sm:hidden">{shown.map(s => <li key={s.email} className="flex items-center gap-2 py-2.5 pr-1.5 pl-4">
+      <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold" style={nm}>{s.email}</p>
+        <p className="mt-0.5 truncate text-xs text-muted" style={nm}>{SOURCE[s.source] ?? s.source} · {fmtDate(s.subscribedAt)}{s.discountCode && <> · <code>{s.discountCode}</code></>}</p>
+        <p className="mt-1.5 flex flex-wrap items-center gap-1.5"><Badge>{s.unsubscribed ? 'Unsubscribed' : 'Subscribed'}</Badge>{s.discountCode && <Badge>{s.codeRedeemed ? 'Redeemed' : 'Active'}</Badge>}</p></div>
+      {menu(s)}</li>)}</ul>}
+    <div className={shown.length > 0 ? 'max-sm:hidden' : ''}><DataTable head={['Subscriber', 'Status', 'Discount code', '']} minWidth={600}
       empty={subscribers.length === 0 ? <Empty title="No subscribers yet" body="People who sign up through the popup, the footer or checkout appear here, each with their own welcome discount code." /> : <Empty title="No subscribers found" body="Try a different search or filter." />}
       rows={shown.map(s => ({
         key: s.email,
@@ -45,15 +59,9 @@ export default function Subscribers({ subscribers }: { subscribers: SubscriberRo
           <div key="e" className="min-w-0"><p className="truncate font-semibold" style={nm}>{s.email}</p><p className="truncate text-muted" style={nm}>{SOURCE[s.source] ?? s.source} · joined {fmtDate(s.subscribedAt)}</p></div>,
           <Badge key="s">{s.unsubscribed ? 'Unsubscribed' : 'Subscribed'}</Badge>,
           s.discountCode ? <span key="d" className="flex flex-wrap items-center gap-2"><code>{s.discountCode}</code>{s.codeRedeemed ? <Badge>Redeemed</Badge> : <Badge>Active</Badge>}</span> : <span key="d" className="text-muted">—</span>,
-          <ActionMenu key="a" label={`Actions for ${s.email}`} items={[
-            { label: 'Copy email', onSelect: () => { void navigator.clipboard?.writeText(s.email); toast('Email copied') } },
-            { label: 'Copy discount code', disabled: !s.discountCode, onSelect: () => { void navigator.clipboard?.writeText(s.discountCode ?? ''); toast('Code copied') } },
-            s.unsubscribed
-              ? { label: 'Resubscribe', separatorBefore: true, onSelect: () => run(() => setSubscriberStatusAction(s.email, false), `${s.email} is subscribed again`) }
-              : { label: 'Unsubscribe', separatorBefore: true, danger: true, onSelect: () => run(() => setSubscriberStatusAction(s.email, true), `${s.email} is unsubscribed`) },
-          ]} />,
+          menu(s),
         ],
-      }))} />
+      }))} /></div>
     {adding && <AddSubscriber onClose={() => setAdding(false)} />}
   </>
 }

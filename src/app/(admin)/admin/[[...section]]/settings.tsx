@@ -6,21 +6,26 @@ import { useState, type ReactNode } from 'react'
 import type { StoreSettings } from '@/lib/types'
 import { money, type SettingsInput } from '../../_lib/shared'
 import { saveSettingsAction } from './actions'
-import { Badge, btn, Field, fieldClass, Notice, nm, PageHead, useAction } from './ui'
+import { Field, fieldClass, Notice, nm, PageHead, useAction, useToast } from './ui'
 
-const SERVICES: { key: string; name: string; live: string; env: string }[] = [
-  { key: 'data', name: 'Database', live: 'Firestore stores products, orders, customers and subscribers.', env: 'DATA_MODE' },
-  { key: 'auth', name: 'Sign-in', live: 'Firebase Auth handles Google and email sign-in.', env: 'AUTH_MODE' },
-  { key: 'payments', name: 'Payments', live: 'Paystack takes card payments and confirms them by webhook.', env: 'PAYMENTS_MODE' },
-  { key: 'mail', name: 'Emails', live: 'Mailtrap sends order, welcome and newsletter emails.', env: 'MAIL_MODE' },
+const SERVICES: { key: string; name: string; live: string; mock: string; env: string }[] = [
+  { key: 'data', name: 'Database', live: 'Products, orders, customers and subscribers are stored safely online.', mock: 'Using built-in sample data. Nothing is stored in a real database yet.', env: 'DATA_MODE' },
+  { key: 'auth', name: 'Sign-in', live: 'Customers can sign in with Google or an email and password.', mock: 'Customers sign in with test accounts. Real Google sign-in is not connected yet.', env: 'AUTH_MODE' },
+  { key: 'payments', name: 'Payments', live: 'Card payments go through Paystack and orders are marked paid automatically.', mock: 'Checkout uses a practice payment page. No real money moves.', env: 'PAYMENTS_MODE' },
+  { key: 'mail', name: 'Emails', live: 'Order, welcome and newsletter emails are delivered to customers.', mock: 'Emails are saved to a test outbox instead of being sent to real inboxes.', env: 'MAIL_MODE' },
 ]
+
+/** 1500000 -> "1,500,000". Keeps a trailing dot or decimals while typing. */
+const group = (raw: string) => { const [i, d] = raw.split('.'); return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${d === undefined ? '' : `.${d}`}` }
+const digits = (v: string) => v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1')
 
 function Section({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
   return <section className="rounded-3xl border border-line bg-paper p-5 sm:p-7"><h2 className="font-editorial text-2xl">{title}</h2>{desc && <p className="mt-1 text-sm text-muted" style={nm}>{desc}</p>}<div className="mt-5 grid gap-5">{children}</div></section>
 }
 function Naira({ label, hint, error, value, onChange }: { label: string; hint?: string; error?: string; value: string; onChange: (v: string) => void }) {
+  // The state holds plain digits (what the server expects); the box shows them with thousands separators.
   return <Field label={label} hint={hint} error={error}><span className="relative"><span aria-hidden="true" className="absolute top-1/2 left-3 -translate-y-1/2 text-muted">₦</span>
-    <input inputMode="numeric" className={`${fieldClass} pl-7`} value={value} aria-invalid={error ? true : undefined} onChange={e => onChange(e.target.value)} /></span></Field>
+    <input inputMode="decimal" className={`${fieldClass} pl-7`} value={group(value)} aria-invalid={error ? true : undefined} onChange={e => onChange(digits(e.target.value))} /></span></Field>
 }
 
 const toForm = (s: StoreSettings): SettingsInput => ({
@@ -30,6 +35,7 @@ const toForm = (s: StoreSettings): SettingsInput => ({
 
 export default function Settings({ settings, services }: { settings: StoreSettings; services: Record<string, 'mock' | 'live'> }) {
   const { run, pending } = useAction()
+  const toast = useToast()
   const saved = toForm(settings)
   const [f, setF] = useState<SettingsInput>(saved)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -38,6 +44,7 @@ export default function Settings({ settings, services }: { settings: StoreSettin
   const up = (patch: Partial<SettingsInput>) => setF(x => ({ ...x, ...patch }))
   const threshold = Number(f.freeShippingThreshold.replace(/[,\s]/g, ''))
   const reward = Number(f.referralReward.replace(/[,\s]/g, ''))
+  const connected = SERVICES.filter(s => services[s.key] === 'live').length
 
   async function save() {
     setErrors({}); setSummary('')
@@ -45,10 +52,13 @@ export default function Settings({ settings, services }: { settings: StoreSettin
     if (r?.ok) { // show the values the way the server stored them (numbers without commas, email in lower case)
       const num = (v: string) => v.trim().replace(/[,\s₦]/g, '')
       setF(x => ({ shippingLagos: num(x.shippingLagos), shippingNigeria: num(x.shippingNigeria), internationalNote: x.internationalNote.trim(), freeShippingThreshold: num(x.freeShippingThreshold), newsletterDiscountPercent: num(x.newsletterDiscountPercent), referralReward: num(x.referralReward), supportEmail: x.supportEmail.trim().toLowerCase() }))
-    } else if (r && !r.ok) { setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? '') }
+    } else if (r && !r.ok) {
+      setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? 'Some fields need fixing. They are marked below.')
+      if (r.fieldErrors) toast(r.error ?? 'Some fields need fixing. They are marked below.', 'error') // useAction only toasts errors that have no field errors
+    }
   }
 
-  return <div className="pb-24">
+  return <div>
     <PageHead title="Settings" sub="Shipping, offers and the contact address. Changes apply to the whole store as soon as you save." />
     <div className="grid max-w-3xl gap-5">
       {summary && <Notice tone="error">{summary}</Notice>}
@@ -64,7 +74,7 @@ export default function Settings({ settings, services }: { settings: StoreSettin
       <Section title="Offers">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Newsletter discount (%)" hint="Given to a new subscriber for their first order. 5 means 5% off." error={errors.newsletterDiscountPercent}>
-            <input inputMode="numeric" className={fieldClass} value={f.newsletterDiscountPercent} aria-invalid={errors.newsletterDiscountPercent ? true : undefined} onChange={e => up({ newsletterDiscountPercent: e.target.value })} /></Field>
+            <input inputMode="numeric" className={fieldClass} value={f.newsletterDiscountPercent} aria-invalid={errors.newsletterDiscountPercent ? true : undefined} onChange={e => up({ newsletterDiscountPercent: digits(e.target.value) })} /></Field>
           <Naira label="Referral reward" hint={Number.isFinite(reward) && f.referralReward.trim() ? `${money(reward)} credit for the friend and for the person who invited them, after the friend’s first paid order.` : 'Credit for both people after the friend’s first paid order.'} error={errors.referralReward} value={f.referralReward} onChange={v => up({ referralReward: v })} />
         </div>
       </Section>
@@ -72,16 +82,34 @@ export default function Settings({ settings, services }: { settings: StoreSettin
         <Field label="Support email" hint="Shown to customers and used for store notifications." error={errors.supportEmail}><input type="email" className={fieldClass} value={f.supportEmail} aria-invalid={errors.supportEmail ? true : undefined} onChange={e => up({ supportEmail: e.target.value })} /></Field>
       </Section>
 
-      <Section title="Connected services" desc="Each service runs on a built-in mock until you connect the real account.">
-        <ul className="divide-y divide-line rounded-2xl border border-line">{SERVICES.map(s => { const mode = services[s.key] === 'live' ? 'Live' : 'Mock'; return <li key={s.key} className="flex flex-wrap items-center gap-3 px-4 py-3">
-          <div className="min-w-0 flex-1"><p className="font-semibold" style={nm}>{s.name}</p><p className="text-sm text-muted" style={nm}>{mode === 'Live' ? s.live : `Built-in mock. Set ${s.env}=live once the account is connected.`}</p></div><Badge>{mode}</Badge></li> })}</ul>
-        <p className="text-sm text-muted" style={nm}>Going live means adding the credentials to the deployment environment and switching the variable. The admin and the store need no code changes.</p>
+      {/* Saving the form: always visible, sticks to the bottom of the screen while the form is longer than the window. */}
+      <div role="region" aria-label="Save settings" className="sticky bottom-3 z-30 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-3xl border border-line bg-paper/95 p-2 pl-5 shadow-xl backdrop-blur max-sm:-mx-1">
+        <p className="flex min-w-0 flex-1 items-center gap-2 text-sm" style={nm} aria-live="polite">
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: dirty ? '#b7791f' : '#2f855a' }} />
+          <span className={dirty ? 'font-semibold' : 'text-muted'}>{dirty ? 'Unsaved changes' : 'All changes saved'}</span></p>
+        {dirty && <button type="button" className="min-h-11 rounded-full px-4 text-sm text-muted hover:bg-panel hover:text-ink" disabled={pending} onClick={() => { setF(saved); setErrors({}); setSummary('') }}>Discard</button>}
+        <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full bg-ink px-6 text-sm text-paper transition-opacity hover:opacity-85 disabled:opacity-40" disabled={pending || !dirty} onClick={save}>{pending ? 'Saving…' : 'Save changes'}</button>
+      </div>
+
+      <Section title="Connected services" desc={connected === SERVICES.length ? 'Everything is connected to a real account.' : `${connected} of ${SERVICES.length} connected. The rest run in demo mode with practice data, so you can try the store safely.`}>
+        <ul className="divide-y divide-line rounded-2xl border border-line">{SERVICES.map(s => { const live = services[s.key] === 'live'; return <li key={s.key} className="px-4 py-3.5">
+          <div className="flex items-center justify-between gap-3"><p className="font-semibold" style={nm}>{s.name}</p><StatusPill live={live} /></div>
+          <p className="mt-1 text-sm text-muted" style={nm}>{live ? s.live : s.mock}</p></li> })}</ul>
+        <details className="group rounded-2xl border border-line text-sm" style={nm}>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 text-muted hover:text-ink [&::-webkit-details-marker]:hidden">Developer details<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg></summary>
+          <div className="grid gap-3 border-t border-line px-4 py-4 text-muted">
+            <p>Going live means adding each service’s credentials to the deployment environment and switching its variable to <code>live</code>. The admin and the store need no code changes.</p>
+            <ul className="grid gap-1.5">{SERVICES.map(s => <li key={s.key} className="flex flex-wrap items-center justify-between gap-x-3"><span>{s.name}</span><code className="text-ink">{s.env}={services[s.key] === 'live' ? 'live' : 'mock'}</code></li>)}</ul>
+          </div>
+        </details>
       </Section>
     </div>
-
-    {dirty && <div role="region" aria-label="Unsaved changes" className="fixed inset-x-3 bottom-4 z-40 mx-auto flex max-w-xl items-center gap-3 rounded-full bg-ink py-2 pr-2 pl-6 text-paper shadow-2xl" style={{ animation: 'menu-in .2s ease-out' }}>
-      <span className="flex-1 text-sm" style={nm}>You have unsaved changes</span>
-      <button type="button" className="min-h-11 rounded-full px-4 text-sm hover:bg-paper/15" onClick={() => { setF(saved); setErrors({}); setSummary('') }}>Discard</button>
-      <button type="button" className="min-h-11 rounded-full bg-paper px-5 text-sm text-ink hover:opacity-90 disabled:opacity-60" disabled={pending} onClick={save}>{pending ? 'Saving…' : 'Save changes'}</button></div>}
   </div>
+}
+
+/** Connected is green; demo mode is a calm neutral, because running on practice data is a normal state, not a fault. */
+function StatusPill({ live }: { live: boolean }) {
+  return live
+    ? <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap" style={{ ...nm, color: '#2f855a', background: 'color-mix(in srgb, #2f855a 14%, transparent)' }}><span aria-hidden="true" className="size-1.5 rounded-full bg-[#2f855a]" />Connected</span>
+    : <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-panel px-2.5 py-1 text-xs font-medium whitespace-nowrap text-muted" style={nm}><span aria-hidden="true" className="size-1.5 rounded-full bg-muted/60" />Demo mode</span>
 }

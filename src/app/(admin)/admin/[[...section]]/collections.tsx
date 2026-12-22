@@ -21,16 +21,17 @@ export default function Collections({ campaigns, products }: { campaigns: Campai
     </PageHead>
     {campaigns.length === 0
       ? <Card><Empty title="No collections yet" body="Create one, then pick it in the product form to add products to it." action={<button type="button" className={btnPrimary} onClick={() => setForm('new')}>+ New collection</button>} /></Card>
-      : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{campaigns.map(c => {
+      : <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] sm:gap-4">{campaigns.map(c => {
         const items = members(c.slug)
-        return <Card key={c.slug} className="overflow-hidden">
-          <div className="cutout relative h-44 overflow-hidden bg-[#eeece6]">
+        // Phones: a compact card with a 4:3 image on the left so several fit on a screen; larger screens: image band on top.
+        return <Card key={c.slug} className="flex overflow-hidden sm:block">
+          <div className="cutout relative aspect-[4/3] w-24 shrink-0 self-start overflow-hidden bg-[#eeece6] sm:aspect-auto sm:h-44 sm:w-auto">
             {c.image ? <img src={c.image.url} alt={c.image.alt} className="absolute inset-0 size-full object-contain p-2" />
               : items.length > 0 ? <div className="absolute inset-0 grid grid-cols-3 gap-px">{items.slice(0, 3).map(p => p.photo?.url ? <img key={p.slug} src={p.photo.url} alt="" className="size-full min-h-0 min-w-0 object-contain p-2" /> : <span key={p.slug} />)}</div>
                 : <span className="absolute inset-0 grid place-items-center text-sm text-muted" style={nm}>No image yet</span>}
           </div>
-          <div className="flex items-start justify-between gap-3 p-5"><div className="min-w-0">
-            <h2 className="truncate font-editorial text-2xl">{c.title}</h2>
+          <div className="flex min-w-0 flex-1 items-start justify-between gap-2 p-3 pl-3 sm:gap-3 sm:p-5"><div className="min-w-0">
+            <h2 className="font-editorial text-lg leading-tight break-words sm:text-2xl">{c.title}</h2>
             <p className="mt-1 text-sm text-muted" style={nm}>{items.length} product{items.length === 1 ? '' : 's'}</p>
             {c.hero && <div className="mt-2"><Badge>Featured</Badge></div>}</div>
             <ActionMenu label={`Actions for ${c.title}`} items={[
@@ -39,7 +40,7 @@ export default function Collections({ campaigns, products }: { campaigns: Campai
               { label: 'Delete', danger: true, separatorBefore: true, onSelect: () => setDel(c) },
             ]} /></div>
         </Card>
-      })}</div>}
+      }).concat([<button key="__new" type="button" onClick={() => setForm('new')} className="grid min-h-16 place-items-center rounded-3xl border-2 border-dashed border-line p-4 text-sm text-muted transition-colors hover:border-ink hover:bg-panel hover:text-ink sm:min-h-52" style={nm}><span className="inline-flex items-center gap-2"><span aria-hidden="true" className="text-xl leading-none">+</span>New collection</span></button>])}</div>}
 
     {form && <CollectionForm campaign={form === 'new' ? null : form} takenSlugs={campaigns.map(c => c.slug)} onClose={() => setForm(null)} />}
     {del && <Confirm danger busy={pending} title="Delete this collection?" confirmLabel="Delete collection" onCancel={() => setDel(null)}

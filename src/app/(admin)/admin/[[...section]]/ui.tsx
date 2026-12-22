@@ -66,17 +66,24 @@ export function useAction() {
 }
 
 /* ---------- Badge ---------- */
+// Tones are theme variables (see styles.css) so every pill keeps 4.5:1 text contrast in both the light and dark theme.
+// Red is reserved for problems (sold out, refunded, expired); "Featured" and "Admin" are neutral ink outlines.
+const OK = 'var(--ok)', WARN = 'var(--warn)', INFO = 'var(--info)', BAD = 'var(--danger)', MUTE = 'var(--muted)', INK = 'var(--ink)'
+const PURPLE = 'color-mix(in srgb, var(--info) 55%, #7b3fe4)'
 export const TONES: Record<string, string> = {
-  Pending: '#b7791f', Processing: '#2b6cb0', Paid: '#2f855a', Shipped: '#6b46c1', Delivered: '#2f855a', Cancelled: '#718096', Refunded: '#c53030',
-  'In stock': '#2f855a', 'Low stock': '#b7791f', 'Sold out': '#c53030', Untracked: '#718096', Archive: '#718096', Available: '#2f855a',
-  Draft: '#718096', Sent: '#2f855a', Subscribed: '#2f855a', Unsubscribed: '#718096', New: '#2b6cb0', Featured: '#d1242a',
-  Active: '#2f855a', Redeemed: '#718096', Expired: '#c53030', Admin: '#d1242a', Customer: '#718096', Google: '#2b6cb0', Email: '#718096',
-  Mock: '#b7791f', Live: '#2f855a', 'First-order offer': '#2b6cb0', Newsletter: '#2b6cb0', Referral: '#6b46c1', Manual: '#718096',
-  Popup: '#6b46c1', Footer: '#2b6cb0', Checkout: '#2f855a',
+  Pending: WARN, Processing: INFO, Paid: OK, Shipped: PURPLE, Delivered: OK, Cancelled: MUTE, Refunded: BAD,
+  'In stock': OK, 'Low stock': WARN, 'Sold out': BAD, Untracked: MUTE, Archive: MUTE, Available: OK,
+  Draft: MUTE, Sent: OK, Subscribed: OK, Unsubscribed: MUTE, New: INFO, Featured: INK,
+  Active: OK, Redeemed: MUTE, Expired: BAD, Admin: INK, Customer: MUTE, Google: INFO, Email: MUTE,
+  Mock: WARN, Live: OK, 'First-order offer': INFO, Newsletter: INFO, Referral: PURPLE, Manual: MUTE,
+  Popup: PURPLE, Footer: INFO, Checkout: OK,
 }
+/** Tones that read as a label rather than a status: an outline in ink instead of a tinted fill. */
+const OUTLINED = new Set(['Featured', 'Admin'])
 export function Badge({ children }: { children: string }) {
-  const c = TONES[children] ?? '#718096'
-  return <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap" style={{ color: c, background: `color-mix(in srgb, ${c} 14%, transparent)` }}><span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: c }} />{children}</span>
+  const c = TONES[children] ?? MUTE
+  const outline = OUTLINED.has(children)
+  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap ${outline ? 'border border-current' : ''}`} style={{ color: c, background: outline ? 'transparent' : `color-mix(in srgb, ${c} 14%, transparent)` }}>{children === 'Featured' ? <span aria-hidden="true" className="text-[11px] leading-none">★</span> : <span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: c }} />}{children}</span>
 }
 
 export function Avatar({ name }: { name: string }) {
@@ -130,12 +137,41 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 }
 /** Filter tabs: one scrollable segmented row (never wraps), the active one raised, counts in small pills. */
 export function Chips<T extends string>({ value, options, onChange, label }: { value: T; options: { v: T; n: string; count?: number }[]; onChange: (v: T) => void; label: string }) {
-  return <div role="group" aria-label={label} className="-mx-1 max-w-full snap-x overflow-x-auto px-1 py-0.5 [scrollbar-width:none]">
+  const scroller = useRef<HTMLDivElement>(null)
+  const mounted = useRef(false)
+  // Which sides still have tabs hidden off-screen: those sides get a fade so the row visibly continues.
+  const [edge, setEdge] = useState({ l: false, r: false })
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const measure = () => {
+      const l = el.scrollLeft > 4, r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+      setEdge(e => (e.l === l && e.r === r ? e : { l, r }))
+    }
+    measure()
+    el.addEventListener('scroll', measure, { passive: true })
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    if (el.firstElementChild) ro.observe(el.firstElementChild)
+    return () => { el.removeEventListener('scroll', measure); ro.disconnect() }
+  }, [options.length])
+  // Bring the active tab into view (centred) when the page opens on a deep-linked tab and whenever it changes.
+  useEffect(() => {
+    const el = scroller.current
+    const b = el?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!el || !b || el.scrollWidth <= el.clientWidth) { mounted.current = true; return }
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollTo({ left: Math.max(0, b.offsetLeft - (el.clientWidth - b.offsetWidth) / 2), behavior: mounted.current && !reduce ? 'smooth' : 'auto' })
+    mounted.current = true
+  }, [value])
+  const fade = 'transparent, #000 28px'
+  const mask = edge.l && edge.r ? `linear-gradient(to right, ${fade}, #000 calc(100% - 28px), transparent)` : edge.l ? `linear-gradient(to right, ${fade})` : edge.r ? `linear-gradient(to left, ${fade})` : undefined
+  return <div ref={scroller} role="group" aria-label={label} style={{ maskImage: mask, WebkitMaskImage: mask }} className="relative -mx-1 max-w-full snap-x overflow-x-auto px-1 py-0.5 [scrollbar-width:none]">
     <div className="inline-flex min-w-max gap-1 rounded-full bg-panel p-1">{options.map(o => {
       const on = value === o.v
       return <button key={o.v} type="button" aria-pressed={on} onClick={() => onChange(o.v)} style={nm}
-        className={`inline-flex min-h-9 snap-start items-center gap-2 rounded-full px-3.5 text-sm whitespace-nowrap transition-colors ${on ? 'bg-paper font-semibold text-ink shadow-sm ring-1 ring-line' : 'text-muted hover:text-ink'}`}>
-        {o.n}{o.count !== undefined && <span className={`min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 ${on ? 'bg-ink text-paper' : 'bg-line/70 text-muted'}`}>{o.count}</span>}
+        className={`inline-flex min-h-10 snap-center items-center gap-2 rounded-full px-3.5 text-sm whitespace-nowrap transition-colors sm:min-h-9 ${on ? 'bg-paper font-semibold text-ink shadow-sm ring-1 ring-line' : 'text-muted hover:text-ink'}`}>
+        {o.n}{o.count !== undefined && <span className={`min-w-5 rounded-full px-1.5 text-center text-xs leading-5 ${on ? 'bg-ink text-paper' : 'bg-line/70 text-muted'}`}>{o.count}</span>}
       </button>
     })}</div>
   </div>
@@ -223,7 +259,7 @@ export function Select<T extends string>({ value, onChange, options, label, pref
           const on = i === selected
           const heading = o.group && o.group !== options[i - 1]?.group
           return <div key={o.v} role="presentation">
-            {heading && <p role="presentation" className={`px-3 pb-1 text-[11px] uppercase tracking-wider text-muted ${i > 0 ? 'mt-1.5 border-t border-line pt-2.5' : 'pt-1'}`}>{o.group}</p>}
+            {heading && <p role="presentation" className={`px-3 pb-1 text-xs uppercase tracking-wider text-muted ${i > 0 ? 'mt-1.5 border-t border-line pt-2.5' : 'pt-1'}`}>{o.group}</p>}
             <div id={`${uid}-${i}`} role="option" aria-selected={on} onPointerEnter={() => setActive(i)} onClick={() => pick(i)} style={nm}
               className={`flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-1.5 text-sm ${i === active ? 'bg-panel' : ''} ${on ? 'font-semibold' : ''}`}>
               <span className="min-w-0"><span className="block truncate">{o.n}</span>{o.hint && <span className="block truncate text-xs font-normal text-muted">{o.hint}</span>}</span>
@@ -281,21 +317,26 @@ export function Thumb({ src, alt = '' }: { src?: string; alt?: string }) {
   return <span className="cutout relative block size-12 shrink-0 overflow-hidden rounded-xl bg-[#eeece6]">{src && <img src={src} alt={alt} className="size-full object-contain" />}</span>
 }
 /** `compact` is for tiles that sit four across, where a long amount such as ₦120,250 must still fit. */
-export function Stat({ label, value, hint, compact }: { label: string; value: string; hint?: string; compact?: boolean }) {
-  return <Card className={compact ? 'min-w-0 p-4 sm:p-5' : 'min-w-0 p-5'}><p className="text-xs uppercase tracking-wider text-muted">{label}</p>
-    <p className={`mt-2 font-editorial ${compact ? 'text-2xl sm:text-[1.7rem]' : 'text-3xl sm:text-4xl'}`}>{value}</p>{hint && <p className="mt-1 text-sm text-muted" style={nm}>{hint}</p>}</Card>
+export function Stat({ label, value, hint, compact, short }: { label: string; value: string; hint?: string; compact?: boolean; short?: string }) {
+  // `short` is a one-word label for phones; when given, the tile also drops its hint and padding there so three fit on a row.
+  return <Card className={short ? 'min-w-0 p-3 sm:p-5' : compact ? 'min-w-0 p-4 sm:p-5' : 'min-w-0 p-5'}>
+    <p className={`text-xs uppercase text-muted ${short ? 'tracking-normal sm:tracking-wider' : 'tracking-wider'}`}>{short ? <><span className="sm:hidden">{short}</span><span className="max-sm:hidden">{label}</span></> : label}</p>
+    <p className={`mt-2 font-editorial ${compact ? 'text-2xl sm:text-[1.7rem]' : short ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-4xl'}`}>{value}</p>{hint && <p className={`mt-1 text-sm text-muted ${short ? 'max-sm:hidden' : ''}`} style={nm}>{hint}</p>}</Card>
 }
 /**
  * A table on wide screens; on phones every row becomes a small card (the first cell is its title, the rest are
  * labelled pairs, and a trailing action cell sits in the corner). `grow` is the one column that takes the spare width
  * and truncates its content; give it `truncate` / `min-w-0` content.
  */
-export function DataTable({ head, rows, empty, minWidth = 600, grow = 0 }: { head: string[]; rows: { key: string; cells: ReactNode[] }[]; empty?: ReactNode; minWidth?: number; grow?: number }) {
+export function DataTable({ head, rows, empty, minWidth = 600, grow = 0 }: { head: string[]; rows: { key: string; cells: ReactNode[]; mobile?: ReactNode; className?: string }[]; empty?: ReactNode; minWidth?: number; grow?: number }) {
   const hasActions = head.length > 0 && head[head.length - 1] === ''
-  return <Card className="overflow-hidden">{rows.length === 0 ? (empty ?? <Empty title="Nothing here yet" body="No results match your filters." />) :
-    <div className="overflow-x-auto"><table className="w-full text-left text-sm max-sm:block sm:min-w-[var(--table-min)]" style={{ '--table-min': `${minWidth}px` } as CSSProperties}>
-      <thead className="max-sm:sr-only"><tr className="border-b border-line bg-panel/60 text-[11px] uppercase tracking-wider text-muted">{head.map(h => <th key={h || 'actions'} scope="col" className="px-3.5 py-3 font-normal">{h || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
-      <tbody className="divide-y divide-line max-sm:block">{rows.map(r => <tr key={r.key} className="transition-colors hover:bg-panel/60 max-sm:relative max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-3 max-sm:p-4">{r.cells.map((c, j) => {
+  // A row may bring its own dense `mobile` layout; then phones get a plain list of those and the table is desktop only.
+  const custom = rows.some(r => r.mobile)
+  return <Card className="overflow-hidden">{rows.length === 0 ? (empty ?? <Empty title="Nothing here yet" body="No results match your filters." />) : <>
+    {custom && <ul className="divide-y divide-line sm:hidden">{rows.map(r => <li key={r.key} className={r.className}>{r.mobile}</li>)}</ul>}
+    <div className={`overflow-x-auto ${custom ? 'max-sm:hidden' : ''}`}><table className="w-full text-left text-sm max-sm:block sm:min-w-[var(--table-min)]" style={{ '--table-min': `${minWidth}px` } as CSSProperties}>
+      <thead className="max-sm:sr-only"><tr className="border-b border-line bg-panel/60 text-xs uppercase tracking-wider text-muted">{head.map(h => <th key={h || 'actions'} scope="col" className="px-3.5 py-3 font-normal whitespace-nowrap">{h || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
+      <tbody className="divide-y divide-line max-sm:block">{rows.map(r => <tr key={r.key} className={`transition-colors hover:bg-panel/60 ${r.className ?? ''} max-sm:relative max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-3 max-sm:p-4`}>{r.cells.map((c, j) => {
         const isActions = hasActions && j === head.length - 1
         const label = j > 0 && !isActions ? head[j] : ''
         return <td key={j} data-label={label || undefined} className={[
@@ -303,9 +344,9 @@ export function DataTable({ head, rows, empty, minWidth = 600, grow = 0 }: { hea
           j === grow ? `w-full max-w-0 max-sm:w-auto max-sm:max-w-none ${j > 0 ? 'max-sm:col-span-2' : ''}` : '',
           isActions ? 'w-14 px-2 text-right max-sm:absolute max-sm:top-3 max-sm:right-2 max-sm:w-auto max-sm:p-0' : 'max-sm:block max-sm:min-w-0 max-sm:p-0',
           j === 0 ? `max-sm:col-span-2 ${hasActions ? 'max-sm:pr-10' : ''}` : '',
-          label ? 'max-sm:before:mb-1 max-sm:before:block max-sm:before:text-[11px] max-sm:before:uppercase max-sm:before:tracking-wider max-sm:before:text-muted max-sm:before:content-[attr(data-label)]' : '',
+          label ? 'max-sm:before:mb-1 max-sm:before:block max-sm:before:text-xs max-sm:before:uppercase max-sm:before:tracking-wider max-sm:before:text-muted max-sm:before:content-[attr(data-label)]' : '',
         ].filter(Boolean).join(' ')}>{c}</td>
-      })}</tr>)}</tbody></table></div>}</Card>
+      })}</tr>)}</tbody></table></div></>}</Card>
 }
 /** Label and value pairs in a bordered block (used in the order and customer drawers). */
 export function Block({ title, children }: { title: string; children: ReactNode }) {

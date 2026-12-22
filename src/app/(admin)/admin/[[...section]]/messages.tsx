@@ -42,24 +42,40 @@ export default function Messages({ messages, initialQuery }: { messages: Message
     <FilterSummary shown={shown.length} total={messages.length} active={filter !== 'all' || !!q.trim()} onClear={() => { setFilter('all'); setQ('') }} />
     <DataTable head={['From', 'Message', 'Received', '']} minWidth={640} grow={1}
       empty={messages.length === 0 ? <Empty title="No messages yet" body="When a customer uses the contact form, their message shows up here." /> : <Empty title="No messages match" body="Try a different search or filter." />}
-      rows={shown.map(m => ({
-        key: m.id,
-        cells: [
-          <div key="f" className="flex items-center gap-3"><Avatar name={m.name} /><div className="min-w-0 flex-1"><p className={`truncate ${m.read ? '' : 'font-bold'}`} style={nm}>{!m.read && <span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-[#d1242a] align-middle" />}{m.read ? '' : <span className="sr-only">Unread. </span>}{m.name}</p><p className="truncate text-muted" style={nm}>{m.email}</p></div></div>,
-          <button key="m" type="button" onClick={() => view(m)} className="block w-full min-w-0 text-left" style={nm}><span className={`block truncate ${m.read ? '' : 'font-semibold'}`}>{m.subject?.trim() || '(No subject)'}</span><span className="block truncate text-muted">{m.message}</span></button>,
-          <span key="d" className="whitespace-nowrap text-muted" style={nm}>{fmtDate(m.createdAt)}</span>,
-          <ActionMenu key="a" label={`Actions for the message from ${m.name}`} items={[
-            { label: 'Open message', onSelect: () => view(m) },
-            { label: m.read ? 'Mark as unread' : 'Mark as read', onSelect: () => setRead(m, !m.read) },
-            { label: 'Reply by email', disabled: !replyHref(m), onSelect: () => { const h = replyHref(m); if (h) window.location.assign(h) } },
-          ]} />,
-        ],
-      }))} />
+      rows={shown.map(m => {
+        const subject = m.subject?.trim() || '(No subject)'
+        const menu = <ActionMenu label={`Actions for the message from ${m.name}`} items={[
+          { label: 'Open message', onSelect: () => view(m) },
+          { label: m.read ? 'Mark as unread' : 'Mark as read', onSelect: () => setRead(m, !m.read) },
+          { label: 'Reply by email', disabled: !replyHref(m), onSelect: () => { const h = replyHref(m); if (h) window.location.assign(h) } },
+        ]} />
+        // Unread rows are bold and lightly tinted, not just marked with a dot.
+        const tint = m.read ? '' : 'bg-[var(--info)]/[0.08]'
+        return {
+          key: m.id,
+          className: tint,
+          mobile: <div className="flex items-center gap-1 pr-1.5 pl-4">
+            <button type="button" onClick={() => view(m)} className="min-w-0 flex-1 py-3 text-left" style={nm}>
+              <span className="flex items-baseline justify-between gap-3"><span style={nm} className={`min-w-0 truncate ${m.read ? '' : 'font-bold'}`}>{!m.read && <><span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-[var(--info)] align-middle" /><span className="sr-only">Unread. </span></>}{m.name}</span><span className="shrink-0 text-sm text-muted">{fmtDate(m.createdAt)}</span></span>
+              <span style={nm} className={`mt-0.5 block truncate text-sm ${m.read ? '' : 'font-semibold'}`}>{subject}</span>
+              <span className="block truncate text-sm text-muted">{m.message}</span>
+            </button>
+            {menu}
+          </div>,
+          cells: [
+            <div key="f" className="flex items-center gap-3"><Avatar name={m.name} /><div className="min-w-0 flex-1"><p className={`truncate ${m.read ? '' : 'font-bold'}`} style={nm}>{!m.read && <span aria-hidden="true" className="mr-2 inline-block size-2 rounded-full bg-[var(--info)] align-middle" />}{m.read ? '' : <span className="sr-only">Unread. </span>}{m.name}</p><p className="truncate text-muted" style={nm} title={m.email}>{m.email}</p></div></div>,
+            <button key="m" type="button" onClick={() => view(m)} className="group flex w-full min-w-0 items-center gap-3 text-left" style={nm}><span className="min-w-0 flex-1"><span style={nm} className={`block truncate ${m.read ? '' : 'font-bold'}`}>{subject}</span><span className="block truncate text-muted">{m.message}</span></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-ink"><path d="m9 6 6 6-6 6" /></svg></button>,
+            <span key="d" className="whitespace-nowrap text-muted" style={nm}>{fmtDate(m.createdAt)}</span>,
+            menu,
+          ],
+        }
+      })} />
     {open && <Sheet title={open.subject?.trim() || '(No subject)'} subtitle={`${open.name} · ${fmtDateTime(open.createdAt)}`} onClose={() => setOpenId(null)}
       footer={<><button type="button" className={btn} disabled={pending} onClick={() => setRead(open, !open.read)}>{open.read ? 'Mark as unread' : 'Mark as read'}</button>
         {replyHref(open) ? <a href={replyHref(open)} className={btnPrimary}>Reply by email</a> : <span className="text-sm text-muted" style={nm}>This email address looks invalid.</span>}</>}>
       <div className="grid gap-4">
-        <p className="text-sm" style={nm}><span className="text-muted">From </span>{open.name} · <span className="break-all">{open.email}</span></p>
+        <p className="text-sm break-words" style={nm}><span className="text-muted">From </span>{open.name} · {replyHref(open) ? <a href={replyHref(open)} className="break-all underline underline-offset-4">{open.email}</a> : <span className="break-all">{open.email}</span>}</p>
         <p className="whitespace-pre-wrap break-words rounded-2xl bg-panel p-4 text-sm" style={nm}>{open.message}</p>
       </div>
     </Sheet>}

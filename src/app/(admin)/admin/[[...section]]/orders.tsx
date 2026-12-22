@@ -8,7 +8,7 @@ import ActionMenu from '@/components/action-menu'
 import type { Order, OrderStatus } from '@/lib/types'
 import { fmtDate, fmtDateTime, isAbandoned, money, ORDER_STATUSES, statusLabel } from '../../_lib/shared'
 import { updateOrderStatusAction, updateTrackingAction } from './actions'
-import { Avatar, Badge, Block, btn, btnPrimary, Chips, Confirm, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, PageHead, Row, SearchBox, Select, Sheet, Thumb, Toolbar, useAction, useToast } from './ui'
+import { Avatar, Badge, Block, btn, btnPrimary, btnSmall, Chips, Confirm, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, PageHead, Row, SearchBox, Select, Sheet, Thumb, Toolbar, useAction, useToast } from './ui'
 
 const PAGE = 50
 type Range = 'all' | 'today' | '7d' | '30d'
@@ -24,10 +24,13 @@ const SUGGESTED: Record<OrderStatus, OrderStatus[]> = {
   pending: ['paid', 'cancelled'], paid: ['processing', 'cancelled', 'refunded'], processing: ['shipped', 'cancelled', 'refunded'],
   shipped: ['delivered', 'refunded'], delivered: ['refunded'], cancelled: [], refunded: [],
 }
+/** "19 Dec" for this year, "19 Dec 2025" otherwise: short enough that it never wraps in a phone card. */
+const shortDate = (iso: string) => { const d = new Date(iso); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }) }
 const STEPS: OrderStatus[] = ['pending', 'paid', 'processing', 'shipped', 'delivered']
 
 export default function Orders({ orders, initialQuery, initialStatus, initialOpen }: { orders: Order[]; initialQuery?: string; initialStatus?: OrderStatus; initialOpen?: string }) {
   const toast = useToast()
+  const { run, pending } = useAction()
   const [q, setQ] = useState(initialQuery ?? '')
   // Orders still waiting for payment (the overview links to them) live under the Abandoned chip.
   const [filter, setFilter] = useState<Filter>(initialStatus === 'pending' ? 'abandoned' : initialStatus ?? 'all')
@@ -51,13 +54,19 @@ export default function Orders({ orders, initialQuery, initialStatus, initialOpe
   const clearFilters = () => { setFilter('all'); setQ(''); setRange('all'); setLimit(PAGE) }
   const open = openId ? orders.find(o => o.id === openId) : undefined
   const count = (s: OrderStatus) => orders.filter(o => o.status === s).length
+  /** The one obvious next step. Paid orders start processing in one tap; shipping needs a carrier and tracking number, so that opens the order. */
+  const quickAction = (o: Order) => (o.status === 'paid' ? { label: 'Start processing' } : o.status === 'processing' ? { label: 'Mark shipped' } : null)
+  const doQuick = (o: Order) => {
+    if (o.status === 'processing') { setOpenId(o.id); return }
+    void run(() => updateOrderStatusAction(o.id, 'processing', {}), `${o.id} is now processing`)
+  }
 
   return <>
     <PageHead title="Orders" sub="Open an order to see its items and move it from paid to shipped to delivered." />
     {openId && !open && <div className="mb-4"><Notice tone="error">There is no order numbered {openId}. <button type="button" className="underline underline-offset-4" onClick={() => setOpenId(null)}>Dismiss</button></Notice></div>}
     <Toolbar
       tabs={<Chips label="Order status" value={filter} onChange={v => { setFilter(v); setLimit(PAGE) }}
-        options={[{ v: 'all', n: 'All', count: real }, ...SHOWN_STATUSES.filter(s => count(s) > 0 || s === filter).map(s => ({ v: s as Filter, n: statusLabel(s), count: count(s) })), { v: 'abandoned', n: 'Unpaid', count: abandoned.length }]} />}
+        options={[{ v: 'all', n: 'All', count: real }, { v: 'abandoned', n: 'Unpaid', count: abandoned.length }, ...SHOWN_STATUSES.filter(s => count(s) > 0 || s === filter).map(s => ({ v: s as Filter, n: statusLabel(s), count: count(s) }))]} />}
       search={<SearchBox value={q} onChange={v => { setQ(v); setLimit(PAGE) }} label="Search by order, name or email" />}>
       <Select compact label="Date range" prefix="Date" value={range} onChange={v => { setRange(v); setLimit(PAGE) }} options={RANGES} />
       <Select compact label="Sort orders" prefix="Sort" value={sort} onChange={setSort} options={SORTS} />
@@ -65,20 +74,35 @@ export default function Orders({ orders, initialQuery, initialStatus, initialOpe
     <FilterSummary shown={shown.length} total={filter === 'abandoned' ? abandoned.length : real} active={narrowed} onClear={clearFilters} />
     <DataTable head={['Order', 'Customer', 'Total', 'Status', '']} minWidth={600} grow={1}
       empty={orders.length === 0 ? <Empty title="No orders yet" body="When a customer pays, the order shows up here and the stock count drops automatically." /> : filter === 'abandoned' ? <Empty title="Nothing abandoned" body="Orders still waiting for payment, or cancelled before they were paid, are listed here." /> : <Empty title="No orders match" body="Try a different status or search." />}
-      rows={shown.slice(0, limit).map(o => ({
+      rows={shown.slice(0, limit).map(o => {
+        const itemCount = o.lines.reduce((n, l) => n + l.qty, 0)
+        const quick = quickAction(o)
+        const menu = <ActionMenu label={`Actions for order ${o.id}`} items={[
+          ...(quick ? [{ label: quick.label, disabled: pending, onSelect: () => doQuick(o) }] : []),
+          { label: 'View details', onSelect: () => setOpenId(o.id) },
+          { label: 'Email customer', onSelect: () => window.location.assign(`mailto:${o.email}?subject=${encodeURIComponent(`Your Belluxe order ${o.id}`)}`) },
+          { label: 'Copy order number', onSelect: () => { void navigator.clipboard?.writeText(o.id); toast('Order number copied') } },
+        ]} />
+        return {
         key: o.id,
+        // Phones get a dense three-line card instead of the labelled table row.
+        mobile: <div className="py-2 pr-1.5 pl-4">
+          <div className="flex items-center justify-between gap-2">
+            <button type="button" onClick={() => setOpenId(o.id)} className="min-w-0 py-1 text-left" style={nm}><span className="font-semibold">{o.id}</span><span className="ml-2 text-sm whitespace-nowrap text-muted">{shortDate(o.createdAt)}</span></button>
+            <div className="flex shrink-0 items-center gap-0.5"><Badge>{statusLabel(o.status)}</Badge>{menu}</div>
+          </div>
+          <button type="button" onClick={() => setOpenId(o.id)} className="flex w-full items-baseline justify-between gap-3 pr-2.5 text-left" style={nm}><span className="min-w-0 truncate">{o.name}</span><span className="shrink-0 font-semibold" style={nm}>{money(o.total)}</span></button>
+          <div className={`flex items-center justify-between gap-3 pr-2.5 ${quick ? 'mt-1 min-h-9' : 'pb-1.5'}`}><span className="text-sm text-muted" style={nm}>{itemCount} item{itemCount === 1 ? '' : 's'}</span>
+            {quick && <button type="button" className={`${btnSmall} min-h-9 shrink-0`} disabled={pending} onClick={() => doQuick(o)}>{quick.label}</button>}</div>
+        </div>,
         cells: [
           <div key="i" className="whitespace-nowrap"><button type="button" className="font-semibold underline-offset-4 hover:underline" onClick={() => setOpenId(o.id)}>{o.id}</button><span className="block text-xs text-muted" style={nm}>{fmtDate(o.createdAt)}</span></div>,
           <div key="c" className="flex items-center gap-3"><Avatar name={o.name} /><div className="min-w-0 flex-1"><p className="truncate font-semibold" style={nm}>{o.name}</p><p className="truncate text-muted" style={nm}>{o.email}</p></div></div>,
-          <span key="t" className="whitespace-nowrap">{money(o.total)}<span className="block text-xs text-muted" style={nm}>{o.lines.reduce((n, l) => n + l.qty, 0)} item{o.lines.reduce((n, l) => n + l.qty, 0) === 1 ? '' : 's'}</span></span>,
-          <Badge key="s">{statusLabel(o.status)}</Badge>,
-          <ActionMenu key="a" label={`Actions for order ${o.id}`} items={[
-            { label: 'View details', onSelect: () => setOpenId(o.id) },
-            { label: 'Email customer', onSelect: () => window.location.assign(`mailto:${o.email}?subject=${encodeURIComponent(`Your Belluxe order ${o.id}`)}`) },
-            { label: 'Copy order number', onSelect: () => { void navigator.clipboard?.writeText(o.id); toast('Order number copied') } },
-          ]} />,
+          <span key="t" className="whitespace-nowrap">{money(o.total)}<span className="block text-xs text-muted" style={nm}>{itemCount} item{itemCount === 1 ? '' : 's'}</span></span>,
+          <span key="s" className="flex flex-wrap items-center gap-2"><Badge>{statusLabel(o.status)}</Badge>{quick && <button type="button" className={`${btnSmall} min-h-8 whitespace-nowrap`} disabled={pending} onClick={() => doQuick(o)}>{quick.label}</button>}</span>,
+          menu,
         ],
-      }))} />
+      }})} />
     {filter === 'abandoned' && abandoned.length > 0 && <p className="mt-3 text-sm text-muted" style={nm}>These customers started checkout but never paid. Stock is only taken when an order is paid, and old pending orders are cancelled automatically.</p>}
     {shown.length > limit && <div className="mt-4 text-center"><button type="button" className={btn} onClick={() => setLimit(limit + PAGE)}>Show more ({shown.length - limit} left)</button></div>}
     {open && <OrderSheet order={open} onClose={() => setOpenId(null)} />}

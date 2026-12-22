@@ -20,6 +20,8 @@ export type DashboardStats = {
   newCustomers: number
   /** Last 30 days, oldest first, one entry per day (zeros included). */
   daily: { date: string; revenue: number; orders: number }[]
+  /** Revenue of the 30 days before the current 30-day window, for "vs previous 30 days". */
+  prevMonthRevenue?: number
 }
 
 const TOP_PRODUCTS = 5
@@ -54,6 +56,8 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const today = dayKey(fmt, new Date())
   const weekStart = addDays(today, -6)
   const monthStart = addDays(today, -29)
+  const prevMonthStart = addDays(today, -59)
+  let prevMonthRevenue = 0
 
   const revenue: Period = { today: 0, week: 0, month: 0, all: 0 }
   const counts: Period = { today: 0, week: 0, month: 0, all: 0 }
@@ -77,6 +81,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       revenue.month += order.total
       counts.month += 1
     }
+    if (day >= prevMonthStart && day < monthStart) prevMonthRevenue += order.total
     if (day === today) {
       revenue.today += order.total
       counts.today += 1
@@ -112,5 +117,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     subscribers: subscribers.filter(s => !s.unsubscribed).length,
     newCustomers: users.filter(u => u.role === 'customer' && dayKey(fmt, u.createdAt) >= monthStart).length,
     daily: [...daily.entries()].map(([date, v]) => ({ date, revenue: round2(v.revenue), orders: v.orders })),
+    prevMonthRevenue: round2(prevMonthRevenue),
   }
 }

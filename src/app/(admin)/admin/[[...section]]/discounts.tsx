@@ -26,7 +26,12 @@ export default function Discounts({ discounts, nowIso }: { discounts: DiscountRo
       search={<SearchBox value={q} onChange={setQ} label="Search codes" />}
       actions={<button type="button" className={btnPrimary} onClick={() => setAdding(true)}>+ New code</button>} />
     <FilterSummary shown={shown.length} total={discounts.length} active={filter !== 'all' || !!q.trim()} onClear={() => { setFilter('all'); setQ('') }} />
-    <DataTable head={['Code', 'Offer', 'Status', 'Expires']} minWidth={600} grow={1}
+    {/* Phones get a dense list; the table is for wider screens. */}
+    {shown.length > 0 && <ul className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-paper sm:hidden">{shown.map(d => <li key={d.code} className="px-4 py-3">
+      <div className="flex items-center justify-between gap-3"><code className="min-w-0 truncate font-semibold">{d.code}</code><span className="shrink-0 text-sm font-semibold">{d.type === 'percent' ? `${d.value}% off` : `${money(d.value)} off`}</span></div>
+      <p className="mt-1 flex flex-wrap items-center gap-1.5"><Badge>{status(d, now)}</Badge><Badge>{SOURCE[d.source]}</Badge>{d.redeemedByOrder && <Link href={`/admin/orders?open=${encodeURIComponent(d.redeemedByOrder)}`} className="text-xs underline underline-offset-4">{d.redeemedByOrder}</Link>}</p>
+      <p className="mt-1.5 text-xs break-words text-muted" style={nm}>{[d.singleUse ? 'Single use' : 'Reusable', d.firstOrderOnly ? 'First order only' : '', d.email ? `For ${d.email}` : '', d.expiresAt ? `Expires ${fmtDate(d.expiresAt)}` : 'No expiry'].filter(Boolean).join(' · ')}</p></li>)}</ul>}
+    <div className={shown.length > 0 ? 'max-sm:hidden' : ''}><DataTable head={['Code', 'Offer', 'Status', 'Expires']} minWidth={600} grow={1}
       empty={discounts.length === 0 ? <Empty title="No discount codes yet" body="Welcome codes are created automatically when someone subscribes. You can also make your own." action={<button type="button" className={btnPrimary} onClick={() => setAdding(true)}>+ New code</button>} /> : <Empty title="No codes found" body="Try a different search or filter." />}
       rows={shown.map(d => ({
         key: d.code,
@@ -36,7 +41,7 @@ export default function Discounts({ discounts, nowIso }: { discounts: DiscountRo
           <span key="s" className="flex flex-wrap items-center gap-2"><Badge>{status(d, now)}</Badge>{d.redeemedByOrder && <Link href={`/admin/orders?open=${encodeURIComponent(d.redeemedByOrder)}`} className="text-xs underline underline-offset-4">{d.redeemedByOrder}</Link>}</span>,
           <span key="e" className="whitespace-nowrap text-muted">{d.expiresAt ? fmtDate(d.expiresAt) : 'Never'}</span>,
         ],
-      }))} />
+      }))} /></div>
     {adding && <NewCode today={nowIso.slice(0, 10)} onClose={() => setAdding(false)} />}
   </>
 }
