@@ -96,3 +96,8 @@ Import the repo into Vercel. No environment variables are required for the curre
 ## License
 
 All rights reserved. © Bellsluxury by Olamibells.
+
+## Going live
+The app runs on mock services by default (database, auth, payments, mail). See [docs/going-live.md](docs/going-live.md) to connect Firebase, Paystack and Mailtrap, and [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) for the full plan.
+Mock logins: admin@belluxe.test / admin1234, customer@belluxe.test / customer1234.
+

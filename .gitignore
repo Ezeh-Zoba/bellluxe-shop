@@ -21,3 +21,9 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# Commit the template of environment variables even though .env* is ignored above.
+!.env.example
+
+# Local state written by the mock database and mock auth in dev (see src/lib/services/db/mock.ts).
+.data/
