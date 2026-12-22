@@ -8,9 +8,14 @@ import ActionMenu from '@/components/action-menu'
 import type { Order, OrderStatus } from '@/lib/types'
 import { fmtDate, fmtDateTime, isAbandoned, money, ORDER_STATUSES, statusLabel } from '../../_lib/shared'
 import { updateOrderStatusAction, updateTrackingAction } from './actions'
-import { Avatar, Badge, Block, btn, btnPrimary, Chips, Confirm, DataTable, Empty, Field, fieldClass, Notice, nm, PageHead, Row, SearchBox, Sheet, Thumb, useAction, useToast } from './ui'
+import { Avatar, Badge, Block, btn, btnPrimary, Chips, Confirm, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, PageHead, Row, SearchBox, Select, Sheet, Thumb, Toolbar, useAction, useToast } from './ui'
 
 const PAGE = 50
+type Range = 'all' | 'today' | '7d' | '30d'
+type Sort = 'newest' | 'oldest' | 'high' | 'low'
+const RANGES = [{ v: 'all', n: 'All time' }, { v: 'today', n: 'Today' }, { v: '7d', n: 'Last 7 days' }, { v: '30d', n: 'Last 30 days' }] as { v: Range; n: string }[]
+const SORTS = [{ v: 'newest', n: 'Newest first' }, { v: 'oldest', n: 'Oldest first' }, { v: 'high', n: 'Highest total' }, { v: 'low', n: 'Lowest total' }] as { v: Sort; n: string }[]
+const rangeStart = (r: Range) => { const d = new Date(); if (r === 'today') { d.setHours(0, 0, 0, 0); return d.getTime() } return r === '7d' ? Date.now() - 7 * 864e5 : r === '30d' ? Date.now() - 30 * 864e5 : 0 }
 type Filter = 'all' | 'abandoned' | Exclude<OrderStatus, 'pending'>
 const SHOWN_STATUSES = ORDER_STATUSES.filter((s): s is Exclude<OrderStatus, 'pending'> => s !== 'pending')
 
@@ -28,28 +33,36 @@ export default function Orders({ orders, initialQuery, initialStatus, initialOpe
   const [filter, setFilter] = useState<Filter>(initialStatus === 'pending' ? 'abandoned' : initialStatus ?? 'all')
   const [openId, setOpenId] = useState<string | null>(initialOpen ?? null)
   const [limit, setLimit] = useState(PAGE)
+  const [range, setRange] = useState<Range>('all')
+  const [sort, setSort] = useState<Sort>('newest')
 
   const abandoned = useMemo(() => orders.filter(isAbandoned), [orders])
   const real = orders.length - abandoned.length
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
+    const from = rangeStart(range)
     return orders.filter(o => {
       // The default list hides orders that never became a sale, unless the admin is searching for one.
       const inFilter = filter === 'all' ? (!!needle || !isAbandoned(o)) : filter === 'abandoned' ? isAbandoned(o) : o.status === filter
-      return inFilter && (!needle || `${o.id} ${o.email} ${o.name} ${o.paymentReference ?? ''}`.toLowerCase().includes(needle))
-    })
-  }, [orders, filter, q])
+      return inFilter && new Date(o.createdAt).getTime() >= from && (!needle || `${o.id} ${o.email} ${o.name} ${o.paymentReference ?? ''}`.toLowerCase().includes(needle))
+    }).sort((a, b) => sort === 'oldest' ? a.createdAt.localeCompare(b.createdAt) : sort === 'high' ? b.total - a.total : sort === 'low' ? a.total - b.total : b.createdAt.localeCompare(a.createdAt))
+  }, [orders, filter, q, range, sort])
+  const narrowed = filter !== 'all' || !!q.trim() || range !== 'all'
+  const clearFilters = () => { setFilter('all'); setQ(''); setRange('all'); setLimit(PAGE) }
   const open = openId ? orders.find(o => o.id === openId) : undefined
   const count = (s: OrderStatus) => orders.filter(o => o.status === s).length
 
   return <>
     <PageHead title="Orders" sub="Open an order to see its items and move it from paid to shipped to delivered." />
     {openId && !open && <div className="mb-4"><Notice tone="error">There is no order numbered {openId}. <button type="button" className="underline underline-offset-4" onClick={() => setOpenId(null)}>Dismiss</button></Notice></div>}
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <Chips label="Order status" value={filter} onChange={v => { setFilter(v); setLimit(PAGE) }}
-        options={[{ v: 'all', n: 'All', count: real }, ...SHOWN_STATUSES.filter(s => count(s) > 0 || s === filter).map(s => ({ v: s as Filter, n: statusLabel(s), count: count(s) })), { v: 'abandoned', n: 'Abandoned / awaiting payment', count: abandoned.length }]} />
-      <SearchBox value={q} onChange={v => { setQ(v); setLimit(PAGE) }} label="Search by order, name or email" />
-    </div>
+    <Toolbar
+      tabs={<Chips label="Order status" value={filter} onChange={v => { setFilter(v); setLimit(PAGE) }}
+        options={[{ v: 'all', n: 'All', count: real }, ...SHOWN_STATUSES.filter(s => count(s) > 0 || s === filter).map(s => ({ v: s as Filter, n: statusLabel(s), count: count(s) })), { v: 'abandoned', n: 'Unpaid', count: abandoned.length }]} />}
+      search={<SearchBox value={q} onChange={v => { setQ(v); setLimit(PAGE) }} label="Search by order, name or email" />}>
+      <Select compact label="Date range" prefix="Date" value={range} onChange={v => { setRange(v); setLimit(PAGE) }} options={RANGES} />
+      <Select compact label="Sort orders" prefix="Sort" value={sort} onChange={setSort} options={SORTS} />
+    </Toolbar>
+    <FilterSummary shown={shown.length} total={filter === 'abandoned' ? abandoned.length : real} active={narrowed} onClear={clearFilters} />
     <DataTable head={['Order', 'Customer', 'Total', 'Status', '']} minWidth={600} grow={1}
       empty={orders.length === 0 ? <Empty title="No orders yet" body="When a customer pays, the order shows up here and the stock count drops automatically." /> : filter === 'abandoned' ? <Empty title="Nothing abandoned" body="Orders still waiting for payment, or cancelled before they were paid, are listed here." /> : <Empty title="No orders match" body="Try a different status or search." />}
       rows={shown.slice(0, limit).map(o => ({
@@ -159,11 +172,8 @@ function StatusUpdate({ order }: { order: Order }) {
       ? <p className="mt-2 text-sm text-muted" style={nm}>This order is {order.status}. There is nothing more to do.</p>
       : <div className="mt-3 grid gap-4">
         <Field label="Move to">
-          <select className={fieldClass} value={next} onChange={e => setNext(e.target.value as OrderStatus | '')}>
-            <option value="">Choose a status…</option>
-            <optgroup label="Next steps">{suggested.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}</optgroup>
-            {others.length > 0 && <optgroup label="Other (may not be allowed)">{others.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}</optgroup>}
-          </select></Field>
+          <Select label="Move to" value={next} onChange={v => setNext(v)} placeholder="Choose a status…"
+            options={[...suggested.map(s => ({ v: s as OrderStatus | '', n: statusLabel(s), group: 'Next steps' })), ...others.map(s => ({ v: s as OrderStatus | '', n: statusLabel(s), group: 'Other (may not be allowed)' }))]} /></Field>
         {next === 'shipped' && <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Carrier" hint="For example DHL or GIG Logistics."><input className={fieldClass} value={carrier} maxLength={60} onChange={e => setCarrier(e.target.value)} /></Field>
           <Field label="Tracking number" hint="Included in the customer’s shipped email."><input className={fieldClass} value={tracking} maxLength={80} onChange={e => setTracking(e.target.value)} /></Field></div>}

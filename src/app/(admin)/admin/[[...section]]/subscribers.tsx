@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import { downloadCsv, fmtDate, fmtDateTime, type SubscriberRow } from '../../_lib/shared'
 import { addSubscriberAction, setSubscriberStatusAction } from './marketing-actions'
-import { Badge, btn, btnPrimary, Chips, DataTable, Empty, Field, fieldClass, Notice, nm, SearchBox, Sheet, useAction, useToast } from './ui'
+import { Badge, btn, btnPrimary, Chips, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, SearchBox, Sheet, Toolbar, useAction, useToast } from './ui'
 
 const SOURCE: Record<string, string> = { popup: 'Popup', footer: 'Footer', checkout: 'Checkout', admin: 'Manual' }
 type Filter = 'all' | 'active' | 'unsubscribed'
@@ -31,12 +31,12 @@ export default function Subscribers({ subscribers }: { subscribers: SubscriberRo
   }
 
   return <>
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <Chips label="Filter subscribers" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: subscribers.length }, { v: 'active', n: 'Subscribed', count: active }, { v: 'unsubscribed', n: 'Unsubscribed', count: subscribers.length - active }]} />
-      <div className="flex flex-wrap gap-2"><SearchBox value={q} onChange={setQ} label="Search subscribers" />
-        <button type="button" className={btn} disabled={shown.length === 0} onClick={exportCsv}>Export CSV</button>
-        <button type="button" className={btnPrimary} onClick={() => setAdding(true)}>+ Add subscriber</button></div>
-    </div>
+    <Toolbar
+      tabs={<Chips label="Filter subscribers" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: subscribers.length }, { v: 'active', n: 'Subscribed', count: active }, { v: 'unsubscribed', n: 'Unsubscribed', count: subscribers.length - active }]} />}
+      search={<SearchBox value={q} onChange={setQ} label="Search subscribers" />}
+      actions={<><button type="button" className={btn} disabled={shown.length === 0} onClick={exportCsv}>Export CSV</button>
+        <button type="button" className={btnPrimary} onClick={() => setAdding(true)}>+ Add subscriber</button></>} />
+    <FilterSummary shown={shown.length} total={subscribers.length} active={filter !== 'all' || !!q.trim()} onClear={() => { setFilter('all'); setQ('') }} />
     <DataTable head={['Subscriber', 'Status', 'Discount code', '']} minWidth={600}
       empty={subscribers.length === 0 ? <Empty title="No subscribers yet" body="People who sign up through the popup, the footer or checkout appear here, each with their own welcome discount code." /> : <Empty title="No subscribers found" body="Try a different search or filter." />}
       rows={shown.map(s => ({

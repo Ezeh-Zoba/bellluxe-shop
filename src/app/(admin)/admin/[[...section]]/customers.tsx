@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import { fmtDate, money, statusLabel, type CustomerRow } from '../../_lib/shared'
-import { Avatar, Badge, Block, btnPrimary, DataTable, Empty, nm, PageHead, Row, SearchBox, Sheet, useToast } from './ui'
+import { Avatar, Badge, Block, btnPrimary, DataTable, Empty, nm, PageHead, Row, FilterSummary, SearchBox, Sheet, Toolbar, useToast } from './ui'
 
 export default function Customers({ customers, initialQuery }: { customers: CustomerRow[]; initialQuery?: string }) {
   const toast = useToast()
@@ -20,7 +20,8 @@ export default function Customers({ customers, initialQuery }: { customers: Cust
 
   return <>
     <PageHead title="Customers" sub={`${customers.length} customer${customers.length === 1 ? '' : 's'} with an account, biggest spenders first.`} />
-    <div className="mb-4 flex justify-end"><SearchBox value={q} onChange={setQ} label="Search customers" /></div>
+    <Toolbar search={<SearchBox value={q} onChange={setQ} label="Search customers" />} />
+    <FilterSummary shown={shown.length} total={customers.length} active={!!q.trim()} onClear={() => setQ('')} />
     <DataTable head={['Customer', 'Orders', 'Lifetime spend', 'Referrals', 'Offers and credit', '']} minWidth={640}
       empty={customers.length === 0 ? <Empty title="No customers yet" body="Customers appear here after they sign up or sign in with Google." /> : <Empty title="No customers match" body="Try a different name or email." />}
       rows={shown.map(c => ({

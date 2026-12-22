@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import { money, type NewsletterInput, type NlBlock, type ProductLite } from '../../_lib/shared'
 import { saveNewsletterAction, sendNewsletterAction, sendTestNewsletterAction } from './marketing-actions'
-import { btn, btnPrimary, Card, Chips, Confirm, Field, fieldClass, Notice, nm, Sheet, useAction, useToast } from './ui'
+import { btn, btnPrimary, Card, Chips, Confirm, Field, fieldClass, Notice, nm, Select, Sheet, useAction, useToast } from './ui'
 
 export type Draft = { id: string | null; subject: string; preview: string; blocks: NlBlock[]; /** JSON of the last saved version, to tell when there are unsaved changes. */ saved: string }
 type BlockType = NlBlock['type']
@@ -144,7 +144,8 @@ export default function Editor({ draft, setDraft, products, activeSubscribers, a
             <Field label="Alt text" hint="Describe the image for people who cannot see it." error={e(`blocks.${i}.alt`)}><input className={fieldClass} value={b.alt} maxLength={200} onChange={ev => setBlock(b.id, { alt: ev.target.value })} /></Field>
             <Field label="Caption (optional)" error={e(`blocks.${i}.caption`)}><input className={fieldClass} value={b.caption} maxLength={200} onChange={ev => setBlock(b.id, { caption: ev.target.value })} /></Field>
           </div>}
-          {b.type === 'product' && <Field label="Product" hint="Name, photo and price are taken from the catalogue when the email is saved." error={e(`blocks.${i}.slug`)}><select className={fieldClass} value={b.slug} onChange={ev => setBlock(b.id, { slug: ev.target.value })}>{!products.some(p => p.slug === b.slug) && <option value={b.slug}>{b.slug || 'Choose a product'} (not found)</option>}{products.map(p => <option key={p.slug} value={p.slug}>{p.name}{p.reference ? ` · ${p.reference}` : ''}</option>)}</select></Field>}
+          {b.type === 'product' && <Field label="Product" hint="Name, photo and price are taken from the catalogue when the email is saved." error={e(`blocks.${i}.slug`)}><Select label="Product" value={b.slug} placeholder="Choose a product" invalid={!!e(`blocks.${i}.slug`)} onChange={v => setBlock(b.id, { slug: v })}
+            options={[...(b.slug && !products.some(p => p.slug === b.slug) ? [{ v: b.slug, n: `${b.slug} (not found)` }] : []), ...products.map(p => ({ v: p.slug, n: p.name, hint: p.reference }))]} /></Field>}
           {b.type === 'button' && <div className="grid gap-3 sm:grid-cols-2"><Field label="Label" error={e(`blocks.${i}.label`)}><input className={fieldClass} value={b.label} maxLength={60} aria-invalid={e(`blocks.${i}.label`) ? true : undefined} onChange={ev => setBlock(b.id, { label: ev.target.value })} /></Field><Field label="Link" hint="A full https:// link, or a path such as /shop." error={e(`blocks.${i}.url`)}><input className={fieldClass} value={b.url} maxLength={1000} aria-invalid={e(`blocks.${i}.url`) ? true : undefined} onChange={ev => setBlock(b.id, { url: ev.target.value })} /></Field></div>}
           {b.type === 'divider' && <p className="text-sm text-muted" style={nm}>A thin line between sections.</p>}
         </li>)}</ol>

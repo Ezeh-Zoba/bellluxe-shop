@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { fmtDate, money, type DiscountInput, type DiscountRow } from '../../_lib/shared'
 import { createDiscountAction } from './marketing-actions'
-import { Badge, btn, btnPrimary, Chips, DataTable, Empty, Field, fieldClass, Notice, nm, SearchBox, Sheet, Switch, useAction } from './ui'
+import { Badge, btn, btnPrimary, Chips, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, SearchBox, Select, type SelectOption, Sheet, Switch, Toolbar, useAction } from './ui'
 
 const SOURCE: Record<DiscountRow['source'], string> = { newsletter: 'Newsletter', referral: 'Referral', manual: 'Manual' }
 const status = (d: DiscountRow, now: number) => (d.redeemed ? 'Redeemed' : d.expiresAt && Date.parse(d.expiresAt) < now ? 'Expired' : 'Active')
@@ -21,10 +21,11 @@ export default function Discounts({ discounts, nowIso }: { discounts: DiscountRo
   const shown = discounts.filter(d => (filter === 'all' || status(d, now) === filter) && (!needle || `${d.code} ${d.email ?? ''}`.toLowerCase().includes(needle)))
 
   return <>
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <Chips label="Filter codes" value={filter} onChange={setFilter} options={(['all', 'Active', 'Redeemed', 'Expired'] as const).map(s => ({ v: s, n: s === 'all' ? 'All' : s, count: count(s) }))} />
-      <div className="flex flex-wrap gap-2"><SearchBox value={q} onChange={setQ} label="Search codes" /><button type="button" className={btnPrimary} onClick={() => setAdding(true)}>+ New code</button></div>
-    </div>
+    <Toolbar
+      tabs={<Chips label="Filter codes" value={filter} onChange={setFilter} options={(['all', 'Active', 'Redeemed', 'Expired'] as const).map(s => ({ v: s, n: s === 'all' ? 'All' : s, count: count(s) }))} />}
+      search={<SearchBox value={q} onChange={setQ} label="Search codes" />}
+      actions={<button type="button" className={btnPrimary} onClick={() => setAdding(true)}>+ New code</button>} />
+    <FilterSummary shown={shown.length} total={discounts.length} active={filter !== 'all' || !!q.trim()} onClear={() => { setFilter('all'); setQ('') }} />
     <DataTable head={['Code', 'Offer', 'Status', 'Expires']} minWidth={600} grow={1}
       empty={discounts.length === 0 ? <Empty title="No discount codes yet" body="Welcome codes are created automatically when someone subscribes. You can also make your own." action={<button type="button" className={btnPrimary} onClick={() => setAdding(true)}>+ New code</button>} /> : <Empty title="No codes found" body="Try a different search or filter." />}
       rows={shown.map(d => ({
@@ -61,7 +62,7 @@ function NewCode({ today, onClose }: { today: string; onClose: () => void }) {
       <div className="grid gap-2"><Field label="Code" hint="3 to 24 letters, numbers or dashes. Customers type it at checkout." error={errors.code}><input className={fieldClass} value={f.code} maxLength={24} autoCapitalize="characters" aria-invalid={errors.code ? true : undefined} onChange={e => set({ code: e.target.value.toUpperCase() })} /></Field>
         <div><button type="button" className={btn} onClick={() => set({ code: generate() })}>Generate a code</button></div></div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Type" error={errors.type}><select className={fieldClass} value={f.type} onChange={e => set({ type: e.target.value as DiscountInput['type'] })}><option value="percent">Percentage off</option><option value="fixed">Fixed amount off (₦)</option></select></Field>
+        <Field label="Type" error={errors.type}><Select label="Discount type" value={f.type} onChange={v => set({ type: v })} options={[{ v: 'percent', n: 'Percentage off' }, { v: 'fixed', n: 'Fixed amount off (₦)' }] as SelectOption<DiscountInput['type']>[]} /></Field>
         <Field label={f.type === 'percent' ? 'Percentage (1 to 100)' : 'Amount (₦)'} error={errors.value}><input inputMode="numeric" className={fieldClass} value={f.value} aria-invalid={errors.value ? true : undefined} onChange={e => set({ value: e.target.value })} /></Field>
       </div>
       <Field label="Only for this email (optional)" hint="Leave empty to let anyone use it." error={errors.email}><input type="email" className={fieldClass} value={f.email} maxLength={254} aria-invalid={errors.email ? true : undefined} onChange={e => set({ email: e.target.value })} /></Field>

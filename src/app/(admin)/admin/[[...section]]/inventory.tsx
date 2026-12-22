@@ -8,7 +8,7 @@ import ActionMenu from '@/components/action-menu'
 import type { Product } from '@/lib/types'
 import { fmtDate, LOW_STOCK_THRESHOLD, productStatus, stockState, type StockAlertRow, type StockState } from '../../_lib/shared'
 import { adjustStockAction, notifyWaitingAction, setStockAction } from './actions'
-import { Badge, btnSmall, Chips, DataTable, Empty, fieldClass, nm, PageHead, SearchBox, Stat, Thumb, useAction } from './ui'
+import { Badge, btnSmall, Chips, DataTable, Empty, fieldClass, FilterSummary, nm, PageHead, SearchBox, Stat, Thumb, Toolbar, useAction } from './ui'
 
 type Filter = 'all' | 'low' | 'sold-out' | 'untracked' | 'archive'
 
@@ -41,10 +41,10 @@ export default function Inventory({ products, alerts, initialQuery }: { products
       <Stat label="Sold out" value={String(count('sold-out'))} />
       <Stat label="Not counted" value={String(count('untracked'))} hint="Always available" />
     </div>
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <Chips label="Filter by stock" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: count('all') }, { v: 'low', n: 'Low', count: count('low') }, { v: 'sold-out', n: 'Sold out', count: count('sold-out') }, { v: 'untracked', n: 'Untracked', count: count('untracked') }, { v: 'archive', n: 'Archive', count: count('archive') }]} />
-      <SearchBox value={q} onChange={setQ} label="Search inventory" />
-    </div>
+    <Toolbar
+      tabs={<Chips label="Filter by stock" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: count('all') }, { v: 'low', n: 'Low', count: count('low') }, { v: 'sold-out', n: 'Sold out', count: count('sold-out') }, { v: 'untracked', n: 'Untracked', count: count('untracked') }, { v: 'archive', n: 'Archive', count: count('archive') }]} />}
+      search={<SearchBox value={q} onChange={setQ} label="Search inventory" />} />
+    <FilterSummary shown={shown.length} total={products.length} active={filter !== 'all' || !!q.trim()} onClear={() => { setFilter('all'); setQ('') }} />
     {alerts.length > 0 && <AlertsPanel alerts={alerts} products={products} />}
     <DataTable head={['Product', 'On hand', 'Status', '']} minWidth={600}
       empty={products.length === 0 ? <Empty title="No products yet" body="Add products first, then manage their stock here." /> : <Empty title="Nothing matches" body="Try a different search or filter." />}

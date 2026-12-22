@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import { fmtDate, fmtDateTime, type MessageRow } from '../../_lib/shared'
 import { markAllMessagesReadAction, setMessageReadAction } from './marketing-actions'
-import { Avatar, btn, btnPrimary, Chips, DataTable, Empty, nm, PageHead, SearchBox, Sheet, useAction } from './ui'
+import { Avatar, btn, btnPrimary, Chips, DataTable, Empty, FilterSummary, nm, PageHead, SearchBox, Sheet, Toolbar, useAction } from './ui'
 
 type Filter = 'all' | 'unread'
 const SAFE_EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/
@@ -36,10 +36,10 @@ export default function Messages({ messages, initialQuery }: { messages: Message
     <PageHead title="Messages" sub={unread > 0 ? `${unread} unread. Messages sent from the Contact page appear here.` : 'Messages sent from the Contact page appear here.'}>
       {unread > 0 && <button type="button" className={btn} disabled={pending} onClick={() => run(() => markAllMessagesReadAction(), r => `${r.count} message${r.count === 1 ? '' : 's'} marked as read`)}>Mark all as read</button>}
     </PageHead>
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <Chips label="Filter messages" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: messages.length }, { v: 'unread', n: 'Unread', count: unread }]} />
-      <SearchBox value={q} onChange={setQ} label="Search messages" />
-    </div>
+    <Toolbar
+      tabs={<Chips label="Filter messages" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: messages.length }, { v: 'unread', n: 'Unread', count: unread }]} />}
+      search={<SearchBox value={q} onChange={setQ} label="Search messages" />} />
+    <FilterSummary shown={shown.length} total={messages.length} active={filter !== 'all' || !!q.trim()} onClear={() => { setFilter('all'); setQ('') }} />
     <DataTable head={['From', 'Message', 'Received', '']} minWidth={640} grow={1}
       empty={messages.length === 0 ? <Empty title="No messages yet" body="When a customer uses the contact form, their message shows up here." /> : <Empty title="No messages match" body="Try a different search or filter." />}
       rows={shown.map(m => ({

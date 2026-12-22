@@ -7,7 +7,7 @@ import type { Product } from '@/lib/types'
 import { DEFAULT_CATEGORIES, STANDARD_SIZES, stockState, uniqueSlug, type PhotoInput, type ProductInput } from '../../_lib/shared'
 import { createProductAction, updateProductAction } from './actions'
 import ImageUpload from './image-upload'
-import { btn, btnPrimary, btnSmall, Field, fieldClass, Notice, nm, Sheet, Switch, Thumb, useAction } from './ui'
+import { btn, btnPrimary, btnSmall, Field, fieldClass, Notice, nm, Select, type SelectOption, Sheet, Switch, Thumb, useAction } from './ui'
 
 type PhotoRow = PhotoInput & { key: number }
 type VariantRow = { key: number; color: string; sizes: string[]; photos: PhotoRow[]; source?: string }
@@ -96,7 +96,8 @@ export default function ProductForm({ product, template, collections, existingSl
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Reference" hint="Optional, for example Edition 01." error={err('reference')}><input className={fieldClass} value={f.reference} maxLength={60} aria-invalid={bad('reference')} onChange={e => set({ reference: e.target.value })} /></Field>
           <Field label="Availability" hint={f.availability === 'archive' ? 'Archived pieces move to the Archive page and cannot be bought.' : 'On sale and visible in the shop.'} error={err('availability')}>
-            <select className={fieldClass} value={f.availability} aria-invalid={bad('availability')} onChange={e => set({ availability: e.target.value as Form['availability'] })}><option value="available">On sale</option><option value="archive">Archive</option></select></Field>
+            <Select label="Availability" value={f.availability} invalid={bad('availability')} onChange={v => set({ availability: v })}
+              options={[{ v: 'available', n: 'On sale', hint: 'Visible and buyable in the shop' }, { v: 'archive', n: 'Archive', hint: 'Shown on the Archive page only' }] as SelectOption<Form['availability']>[]} /></Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Price (₦)" hint="Whole naira, no decimals." error={err('price')}><input inputMode="numeric" className={fieldClass} value={f.price} aria-invalid={bad('price')} onChange={e => set({ price: e.target.value })} /></Field>
@@ -110,7 +111,8 @@ export default function ProductForm({ product, template, collections, existingSl
           <div className="flex gap-2"><input aria-label="New category name" placeholder="Add another category" className={fieldClass} value={newCategory} maxLength={40} onChange={e => setNewCategory(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCategory() } }} /><button type="button" className={btn} disabled={!newCategory.trim()} onClick={addCategory}>Add</button></div>
           {err('categories') && <p role="alert" data-error tabIndex={-1} className="text-xs text-[#d1242a]" style={nm}>{err('categories')}</p>}
         </fieldset>
-        <Field label="Collection" error={err('collection')}><select className={fieldClass} value={f.collection} aria-invalid={bad('collection')} onChange={e => set({ collection: e.target.value })}><option value="">No collection</option>{collections.map(c => <option key={c.slug} value={c.slug}>{c.title}</option>)}</select></Field>
+        <Field label="Collection" error={err('collection')}><Select label="Collection" value={f.collection} invalid={bad('collection')} onChange={v => set({ collection: v })}
+          options={[{ v: '', n: 'No collection' }, ...collections.map(c => ({ v: c.slug, n: c.title }))]} /></Field>
       </Section>
 
       <Section title="Details">

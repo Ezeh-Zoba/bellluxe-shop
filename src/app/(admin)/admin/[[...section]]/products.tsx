@@ -7,9 +7,11 @@ import type { Product } from '@/lib/types'
 import { DEFAULT_CATEGORIES, money, productStatus, stockState } from '../../_lib/shared'
 import { deleteProductAction, patchProductAction } from './actions'
 import ProductForm from './product-form'
-import { Badge, btnPrimary, Chips, Confirm, DataTable, Empty, nm, PageHead, SearchBox, Thumb, useAction } from './ui'
+import { Badge, btnPrimary, Chips, Confirm, DataTable, Empty, FilterSummary, nm, PageHead, SearchBox, Select, Thumb, Toolbar, useAction } from './ui'
 
 type Filter = 'all' | 'available' | 'archive' | 'featured'
+type Sort = 'newest' | 'name' | 'price-high' | 'price-low' | 'stock-low'
+const SORTS = [{ v: 'newest', n: 'Newest first' }, { v: 'name', n: 'Name A to Z' }, { v: 'price-high', n: 'Price: high to low' }, { v: 'price-low', n: 'Price: low to high' }, { v: 'stock-low', n: 'Lowest stock first' }] as { v: Sort; n: string }[]
 type FormState = { product: Product | null; template: Product | null }
 
 export default function Products({ products, collections, initialEdit, initialQuery }: {
@@ -18,6 +20,7 @@ export default function Products({ products, collections, initialEdit, initialQu
   const { run, pending } = useAction()
   const [q, setQ] = useState(initialQuery ?? '')
   const [filter, setFilter] = useState<Filter>('all')
+  const [sort, setSort] = useState<Sort>('newest')
   const [form, setForm] = useState<FormState | null>(() => {
     if (initialEdit === 'new') return { product: null, template: null }
     const p = initialEdit ? products.find(x => x.slug === initialEdit) : undefined
@@ -32,7 +35,9 @@ export default function Products({ products, collections, initialEdit, initialQu
     const needle = q.trim().toLowerCase()
     return products.filter(p => (filter === 'all' || (filter === 'featured' ? p.featured : p.availability === filter))
       && (!needle || `${p.name} ${p.reference ?? ''} ${p.slug} ${p.categories.join(' ')}`.toLowerCase().includes(needle)))
-  }, [products, filter, q])
+      .sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'price-high' ? b.price - a.price : sort === 'price-low' ? a.price - b.price
+        : sort === 'stock-low' ? (a.stock ?? Infinity) - (b.stock ?? Infinity) : b.date.localeCompare(a.date))
+  }, [products, filter, q, sort])
 
   const patch = (p: Product, change: { featured?: boolean; fresh?: boolean; availability?: 'available' | 'archive' }, ok: string) => run(() => patchProductAction(p.slug, change), ok)
 
@@ -40,10 +45,12 @@ export default function Products({ products, collections, initialEdit, initialQu
     <PageHead title="Products" sub={`${products.length} product${products.length === 1 ? '' : 's'} in the catalogue. Changes show on the store straight away.`}>
       <button type="button" className={btnPrimary} onClick={() => setForm({ product: null, template: null })}>+ Add product</button>
     </PageHead>
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <Chips label="Filter products" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: counts.all }, { v: 'available', n: 'On sale', count: counts.available }, { v: 'archive', n: 'Archive', count: counts.archive }, { v: 'featured', n: 'Featured', count: counts.featured }]} />
-      <SearchBox value={q} onChange={setQ} label="Search products" />
-    </div>
+    <Toolbar
+      tabs={<Chips label="Filter products" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: counts.all }, { v: 'available', n: 'On sale', count: counts.available }, { v: 'archive', n: 'Archive', count: counts.archive }, { v: 'featured', n: 'Featured', count: counts.featured }]} />}
+      search={<SearchBox value={q} onChange={setQ} label="Search products" />}>
+      <Select compact label="Sort products" prefix="Sort" value={sort} onChange={setSort} options={SORTS} />
+    </Toolbar>
+    <FilterSummary shown={shown.length} total={products.length} active={filter !== 'all' || !!q.trim()} onClear={() => { setFilter('all'); setQ('') }} />
 
     <DataTable head={['Product', 'Price', 'Stock', 'Status', '']} minWidth={600}
       empty={products.length === 0
