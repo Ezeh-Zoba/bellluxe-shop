@@ -5,6 +5,7 @@ import { getStorefrontData, noIndex } from '../_lib/data'
 import { safeNext } from '../_lib/safe-next'
 import { currentSession } from '../_lib/session'
 import { LoginForm } from '../auth-forms'
+import { devToolsAllowed } from '../dev/guard'
 import AuthFrame from '../auth-frame'
 import Storefront from '../storefront'
 
@@ -22,8 +23,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (!stale && (await currentSession())) redirect(next)
   const data = await getStorefrontData()
   return <Storefront {...data} route="login">
-    <AuthFrame title="Sign in" intro="Track orders, save your addresses and collect rewards.">
-      <LoginForm next={next} stale={stale} demo={modes.auth === 'mock'} />
+    <AuthFrame title="Sign in" intro="Track orders, save your addresses and collect rewards." benefits="list" discount={data.settings.newsletterDiscountPercent}>
+      <LoginForm next={next} stale={stale} demo={modes.auth === 'mock' && devToolsAllowed()} />
     </AuthFrame>
   </Storefront>
 }

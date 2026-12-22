@@ -1,4 +1,5 @@
 import type { StoreSettings } from '@/lib/types'
+import { ngn } from './business'
 import { A, P, Table, Ul, type LegalSection } from './legal-page'
 
 export function termsSections(settings: StoreSettings): LegalSection[] {
@@ -41,8 +42,8 @@ export function termsSections(settings: StoreSettings): LegalSection[] {
           caption="Shipping zones and rates"
           head={['Destination', 'Rate']}
           rows={[
-            ['Within Lagos', 'NGN 4,000'],
-            ['Other states in Nigeria', 'NGN 6,000'],
+            ['Within Lagos', ngn(settings.shippingLagos)],
+            ['Other states in Nigeria', ngn(settings.shippingNigeria)],
             ['International', 'Quoted by email before we ship'],
           ]}
         />

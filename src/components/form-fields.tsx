@@ -11,6 +11,8 @@ type InputProps = {
   type?: string
   autoComplete?: string
   inputMode?: 'text' | 'email' | 'tel' | 'numeric' | 'url'
+  autoCapitalize?: 'none' | 'sentences' | 'words'
+  spellCheck?: boolean
   placeholder?: string
   maxLength?: number
   list?: string
@@ -37,7 +39,7 @@ function Messages({ id, error, hint }: { id: string; error?: string; hint?: Reac
   </>
 }
 
-export function TextField({ name, label, type = 'text', autoComplete, inputMode, placeholder, maxLength, list, optional, readOnly, error, hint, defaultValue, value, onChange }: InputProps) {
+export function TextField({ name, label, type = 'text', autoComplete, inputMode, autoCapitalize, spellCheck, placeholder, maxLength, list, optional, readOnly, error, hint, defaultValue, value, onChange }: InputProps) {
   const id = useId()
   return <div className="grid gap-1.5">
     <label htmlFor={id} className="text-sm font-semibold">{label}{optional && <span className="ml-1.5 text-xs text-muted" style={plain}>optional</span>}</label>
@@ -47,6 +49,8 @@ export function TextField({ name, label, type = 'text', autoComplete, inputMode,
       type={type}
       autoComplete={autoComplete}
       inputMode={inputMode}
+      autoCapitalize={autoCapitalize ?? (type === 'email' ? 'none' : undefined)}
+      spellCheck={spellCheck ?? (type === 'email' ? false : undefined)}
       placeholder={placeholder}
       maxLength={maxLength}
       list={list}
@@ -76,7 +80,7 @@ export function PasswordField({ name, label, autoComplete, error, hint }: Pick<I
         aria-describedby={describedBy(id, error, hint)}
         className={`${inputClass} pr-16`}
       />
-      <button type="button" onClick={() => setShow(s => !s)} aria-pressed={show} aria-label="Show password" className="absolute inset-y-0 right-0 min-w-14 px-3 text-xs text-muted hover:text-ink">{show ? 'Hide' : 'Show'}</button>
+      <button type="button" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute right-0 top-0 grid min-h-11 min-w-14 place-items-center rounded-r-xl px-3 text-xs text-muted hover:text-ink">{show ? 'Hide' : 'Show'}</button>
     </div>
     <Messages id={id} error={error} hint={hint} />
   </div>

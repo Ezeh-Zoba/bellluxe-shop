@@ -4,7 +4,7 @@
 // Sign-in, account, checkout and order confirmation are server-rendered routes now:
 // see login/, signup/, account/, checkout/ and order-confirmation/ next to this file.
 import Link from 'next/link'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { money } from '@/components/money'
 import { readNewsletter, subscribeToNewsletter, writeNewsletter } from '@/components/newsletter-client'
 import type { StoreSettings } from '@/lib/types'
@@ -30,9 +30,24 @@ const ICONS: Record<string, string> = {
 export function Ico({ n, size = 20, className = '' }: { n: string; size?: number; className?: string }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`}><path d={ICONS[n] ?? ''} /></svg>
 }
-/** Shared card (same look as the account area). */
+/**
+ * Sample-content gate for the client pages. The "Mock mode" badge (DevBanner) is rendered by the server layout only
+ * when a service is mocked and dev tools are allowed, so its presence in the DOM is the single source of truth.
+ * Default is "off": live and production builds never show sample notes, even for a frame.
+ */
+const noopSubscribe = () => () => {}
+export function useSampleMode(): boolean {
+  return useSyncExternalStore(noopSubscribe, () => Boolean(document.querySelector('aside[aria-label="Mock services are active"]')), () => false)
+}
+/** An editor-facing "this copy is placeholder" note. Renders nothing outside mock mode. */
+export function SampleNote({ children, className = 'mt-8' }: { children: ReactNode; className?: string }) {
+  if (!useSampleMode()) return null
+  return <p role="note" className={`${className} rounded-2xl border border-dashed border-line bg-panel px-4 py-3 text-sm text-muted`} style={plain}>{children}</p>
+}
+
+/** Shared card (same look as the account area). An `action` wraps under the heading when there is no room. */
 export function Card({ title, icon, action, children, className = '', id }: { title?: string; icon?: string; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
-  return <div id={id} className={`min-w-0 rounded-3xl border border-line bg-paper p-4 sm:p-6 ${className}`}>{title && <div className="mb-4 flex items-center justify-between gap-3"><h2 className="flex min-w-0 items-center gap-3 font-editorial text-xl sm:text-2xl">{icon && <span className="grid size-9 shrink-0 place-items-center rounded-full bg-panel"><Ico n={icon} size={18} /></span>}<span className="min-w-0">{title}</span></h2>{action}</div>}{children}</div>
+  return <div id={id} className={`min-w-0 rounded-3xl border border-line bg-paper p-4 sm:p-6 ${className}`}>{title && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-3"><h2 className="flex min-w-0 items-center gap-3 font-editorial text-xl sm:text-2xl">{icon && <span className="grid size-9 shrink-0 place-items-center rounded-full bg-panel"><Ico n={icon} size={18} /></span>}<span className="min-w-0">{title}</span></h2>{action}</div>}{children}</div>
 }
 export function PageHead({ kick, title, intro }: { kick: string; title: string; intro?: string }) {
   return <header className="min-w-0"><p className={`${kicker} text-muted`}>{kick}</p><h1 className="mt-3 font-editorial text-4xl leading-[1.02] sm:text-5xl">{title}</h1>{intro && <p className="mt-4 max-w-xl text-muted" style={plain}>{intro}</p>}</header>
@@ -41,9 +56,6 @@ export const pageWrap = 'mx-auto w-full max-w-[1200px] px-4 py-10 sm:px-9 sm:py-
 const col1 = 'grid grid-cols-[minmax(0,1fr)]'
 function FieldErr({ id, msg }: { id: string; msg?: string }) {
   return msg ? <span id={id} role="alert" className="flex items-center gap-1.5 text-xs font-medium text-danger" style={plain}><Ico n="info" size={14} />{msg}</span> : null
-}
-function Notice({ children }: { children: ReactNode }) {
-  return <p role="note" className="rounded-xl border border-line bg-panel px-4 py-3 text-sm text-muted">{children}</p>
 }
 
 /* ---------- Newsletter band (footer sign-up; the same endpoint as the first-visit popup) ---------- */
@@ -147,19 +159,20 @@ export function ContactForm({ settings }: { settings: StoreSettings }) {
     setSending(false)
   }
   const cls = (k: keyof typeof errs) => `${inputBase} ${errs[k] ? 'border-danger' : 'border-line'}`
+  // No phone or WhatsApp number exists in the store settings, so none is shown (add one there, then a row here).
   const info: { icon: string; t: string; d: ReactNode }[] = [
     { icon: 'mail', t: 'Email', d: <a href={`mailto:${supportEmail}`} className="underline underline-offset-4">{supportEmail}</a> },
-    { icon: 'clock', t: 'Response time', d: 'We reply within 2 business days (sample).' },
+    { icon: 'clock', t: 'Response time', d: 'We reply within 2 business days.' },
   ]
   return <section className={pageWrap}>
     <PageHead kick="Client services" title="Contact" intro="Order questions, returns or general enquiries. We’re happy to help." />
-    <div className="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-      <div className={`${col1} gap-4 max-lg:order-2`}>
+    <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-stretch">
+      <div className="flex min-w-0 flex-col gap-4 max-lg:order-2">
         {info.map(i => <Card key={i.t}><div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-panel"><Ico n={i.icon} size={18} /></span><div className="min-w-0"><p className="font-editorial text-xl">{i.t}</p><p className="mt-1 break-words text-sm text-muted" style={plain}>{i.d}</p></div></div></Card>)}
-        <Card title="Quick answers" icon="help"><ul className="grid gap-1 text-sm" style={plain}>
+        <Card title="Quick answers" icon="help" className="lg:flex-1"><ul className="grid gap-1 text-sm" style={plain}>
           {[['/faq', 'Read the FAQ'], ['/track-order', 'Track an order'], ['/shipping-returns', 'Shipping & returns'], ['/size-guide', 'Size guide']].map(([h, l]) => <li key={h}><Link href={h} className="flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 hover:bg-panel">{l}<Ico n="chev" size={15} className="text-muted" /></Link></li>)}
         </ul></Card>
-        <Notice>Sample content. Contact details will be confirmed by the Belluxe team.</Notice>
+        <SampleNote className="">Sample content. Contact details and response times will be confirmed by the Belluxe team.</SampleNote>
       </div>
       <Card className="max-lg:order-1 !p-5 sm:!p-8">
         {sent ? <div className="grid justify-items-center gap-3 py-6 text-center"><span className="grid size-14 place-items-center rounded-full bg-panel"><Ico n="check" size={26} /></span><p role="status" className="font-editorial text-2xl">Message sent. Thank you.</p><p className="max-w-sm text-sm text-muted" style={plain}>We have your message and will reply to {v.email.trim()} within 2 business days.</p><button type="button" className={pillOutline} onClick={() => { setSent(false); setV({ name: '', email: '', topic: 'General enquiry', message: '' }) }}>Write another</button></div> :
@@ -168,11 +181,11 @@ export function ContactForm({ settings }: { settings: StoreSettings }) {
             {formError && <p role="alert" className="rounded-xl border border-danger/40 bg-panel px-4 py-3 text-sm font-medium text-danger" style={plain}>{formError}</p>}
             <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden"><input name="website" tabIndex={-1} autoComplete="off" defaultValue="" /></div>
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
-              <div className="grid min-w-0 content-start gap-1.5 text-sm font-semibold"><label htmlFor="c-name">Name</label><input id="c-name" autoComplete="name" value={v.name} onChange={e => set('name', e.target.value)} aria-invalid={!!errs.name || undefined} aria-describedby={errs.name ? 'c-name-e' : undefined} className={cls('name')} /><FieldErr id="c-name-e" msg={errs.name} /></div>
-              <div className="grid min-w-0 content-start gap-1.5 text-sm font-semibold"><label htmlFor="c-email">Email</label><input id="c-email" type="email" autoComplete="email" value={v.email} onChange={e => set('email', e.target.value)} aria-invalid={!!errs.email || undefined} aria-describedby={errs.email ? 'c-email-e' : undefined} className={cls('email')} /><FieldErr id="c-email-e" msg={errs.email} /></div>
+              <div className="grid min-w-0 content-start gap-1.5 text-sm font-semibold"><label htmlFor="c-name">Name</label><input id="c-name" autoComplete="name" placeholder="Your full name" value={v.name} onChange={e => set('name', e.target.value)} aria-invalid={!!errs.name || undefined} aria-describedby={errs.name ? 'c-name-e' : undefined} className={cls('name')} /><FieldErr id="c-name-e" msg={errs.name} /></div>
+              <div className="grid min-w-0 content-start gap-1.5 text-sm font-semibold"><label htmlFor="c-email">Email</label><input id="c-email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="name@example.com" value={v.email} onChange={e => set('email', e.target.value)} aria-invalid={!!errs.email || undefined} aria-describedby={errs.email ? 'c-email-e' : 'c-email-h'} className={cls('email')} />{errs.email ? <FieldErr id="c-email-e" msg={errs.email} /> : <span id="c-email-h" className="text-xs font-normal text-muted" style={plain}>We only use this to reply to you.</span>}</div>
             </div>
-            <div className="grid gap-1.5 text-sm font-semibold"><label htmlFor="c-topic">Topic</label><select id="c-topic" value={v.topic} onChange={e => set('topic', e.target.value)} className={`${inputBase} border-line`}><option>General enquiry</option><option>Order enquiry</option><option>Returns enquiry</option></select></div>
-            <div className="grid gap-1.5 text-sm font-semibold"><label htmlFor="c-msg">Message</label><textarea id="c-msg" rows={6} maxLength={1200} value={v.message} onChange={e => set('message', e.target.value)} aria-invalid={!!errs.message || undefined} aria-describedby={errs.message ? 'c-msg-e' : undefined} className={`${cls('message')} py-3`} /><FieldErr id="c-msg-e" msg={errs.message} /></div>
+            <div className="grid gap-1.5 text-sm font-semibold"><label htmlFor="c-topic">Topic</label><div className="relative"><select id="c-topic" value={v.topic} onChange={e => set('topic', e.target.value)} className={`${inputBase} cursor-pointer appearance-none border-line pr-10`}><option>General enquiry</option><option>Order enquiry</option><option>Returns enquiry</option></select><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted"><path d="M6 9l6 6 6-6" /></svg></div></div>
+            <div className="grid gap-1.5 text-sm font-semibold"><label htmlFor="c-msg">Message</label><textarea id="c-msg" rows={6} maxLength={1200} placeholder="How can we help? Include your order number if you have one." value={v.message} onChange={e => set('message', e.target.value)} aria-invalid={!!errs.message || undefined} aria-describedby={errs.message ? 'c-msg-e' : undefined} className={`${cls('message')} py-3`} /><FieldErr id="c-msg-e" msg={errs.message} /></div>
             <button type="submit" disabled={sending} className={pillPrimary}>{sending ? 'Sending…' : 'Send message'}</button>
           </form>}
       </Card>
@@ -180,20 +193,20 @@ export function ContactForm({ settings }: { settings: StoreSettings }) {
   </section>
 }
 
-const faqCats = ['Shipping', 'Returns', 'Sizing', 'Orders', 'Payments', 'Care'] as const
+const faqCats = ['Shipping', 'Returns', 'Sizing', 'Orders', 'Payments', 'Discounts', 'Care', 'Contact'] as const
 const faqs = (s: StoreSettings): [string, string, string][] => [
-  ['Orders', 'What currency are prices in?', 'All prices are in Nigerian naira (₦) and are final at checkout, with no hidden fees.'],
+  ['Payments', 'What currency are prices in?', 'All prices are in Nigerian naira (₦) and are final at checkout, with no hidden fees.'],
   ['Shipping', 'How much is shipping?', `Delivery within Lagos is ${money(s.shippingLagos)} and delivery to other states in Nigeria is ${money(s.shippingNigeria)}.${s.freeShippingThreshold > 0 ? ` It is free anywhere in Nigeria on orders of ${money(s.freeShippingThreshold)} or more, and your bag shows how close you are.` : ''}`],
-  ['Shipping', 'How long does shipping take?', 'Within Lagos delivery usually takes 2 to 4 business days, and 5 to 10 business days to other Nigerian states. See Shipping & returns for details. (Sample copy.)'],
+  ['Shipping', 'How long does shipping take?', 'Within Lagos delivery usually takes 2 to 4 business days, and 5 to 10 business days to other Nigerian states. See Shipping & returns for details.'],
   ['Shipping', 'Do you ship internationally?', `Yes, but international delivery is quoted by email rather than sold at checkout. Write to ${s.supportEmail} with your address and the items you want and we will send a quote. Any import duties are the buyer’s responsibility.`],
-  ['Returns', 'What is your returns policy?', 'Unworn items with tags can be returned within 14 days of delivery. Archive pieces are final sale. (Sample copy.)'],
+  ['Returns', 'What is your returns policy?', 'Unworn items with tags can be returned within 14 days of delivery. Archive pieces are final sale.'],
   ['Sizing', 'How do I choose a size?', 'See the size guide. Belluxe pieces have a relaxed, slightly oversized fit. Size down for a closer fit.'],
   ['Orders', 'Are sold-out pieces coming back?', 'Sold-out pieces stay listed so you can see them, and the Archive keeps past pieces. Use "Notify me" on a sold-out piece and we will email you when it is back.'],
   ['Orders', 'How do I track my order?', 'Sign in and open Orders in your account to follow every step, or use Track an order with your order number and email. We also email you when your order ships and when it is delivered.'],
-  ['Orders', 'Is there a discount for new customers?', `Yes. Join the newsletter and we send you a ${s.newsletterDiscountPercent}% code for your first order. Friends who sign up with your referral link earn you both a reward credit of ${money(s.referralReward)}.`],
+  ['Discounts', 'Is there a discount for new customers?', `Yes. Join the newsletter and we send you a ${s.newsletterDiscountPercent}% code for your first order. Friends who sign up with your referral link earn you both a reward credit of ${money(s.referralReward)}.`],
   ['Payments', 'Which payment methods do you accept?', 'Payments are processed securely by Paystack. Depending on your bank you can pay by card, bank transfer or USSD. We never see or store your card details.'],
-  ['Care', 'How do I care for my pieces?', 'Wash inside out in cold water and hang dry to protect prints. (Sample copy.)'],
-  ['Orders', 'How can I contact you?', `Use the contact form or email ${s.supportEmail}. We reply within 2 business days. (Sample copy.)`],
+  ['Care', 'How do I care for my pieces?', 'Wash inside out in cold water and hang dry to protect prints.'],
+  ['Contact', 'How can I contact you?', `Use the contact form or email ${s.supportEmail}. We reply within 2 business days.`],
 ]
 export function Faq({ settings }: { settings: StoreSettings }) {
   const [q, setQ] = useState('')
@@ -205,18 +218,21 @@ export function Faq({ settings }: { settings: StoreSettings }) {
     <div className="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className={`${col1} gap-4`}>
         <div className="relative"><span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"><Ico n="search" size={18} /></span><input type="search" aria-label="Search questions" placeholder="Search questions" value={q} onChange={e => setQ(e.target.value)} className={`${inputBase} min-h-12 rounded-full border-line pl-11`} /></div>
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" style={plain}>{['All', ...faqCats].map(c => <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={chip(cat === c)}>{c}</button>)}</div>
+        <div className="relative">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" style={plain}>{['All', ...faqCats].map(c => <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={chip(cat === c)}>{c}</button>)}</div>
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -right-4 w-12 bg-gradient-to-l from-paper to-transparent sm:hidden" />
+        </div>
         <Card className="!p-2 sm:!p-3">
           {shown.length === 0 ? <div className="grid justify-items-center gap-2 px-4 py-10 text-center"><span className="grid size-12 place-items-center rounded-full bg-panel text-muted"><Ico n="search" size={22} /></span><p className="font-editorial text-xl">No matches</p><p className="text-sm text-muted" style={plain}>Try another word, or ask us directly.</p><button type="button" className={pillOutline} onClick={() => { setQ(''); setCat('All') }}>Clear filters</button></div> :
             <ul className="divide-y divide-line">{shown.map(([c, qq, a]) => <li key={qq}><details className="group">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-3 py-2 hover:bg-panel sm:px-4 [&::-webkit-details-marker]:hidden"><span className="min-w-0 font-semibold" style={plain}>{qq}<span className="ml-2 text-xs font-normal text-muted">{c}</span></span><Ico n="chev" size={16} className="text-muted transition-transform group-open:rotate-90" /></summary>
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-3 py-2 hover:bg-panel sm:px-4 [&::-webkit-details-marker]:hidden"><span className="grid min-w-0 gap-0.5 font-semibold" style={plain}>{cat === 'All' && <span className="text-[11px] font-medium uppercase tracking-[.14em] text-muted">{c}</span>}<span>{qq}</span></span><Ico n="chev" size={16} className="text-muted transition-transform group-open:rotate-90" /></summary>
               <p className="px-3 pb-4 text-sm leading-relaxed text-muted sm:px-4" style={plain}>{a}</p>
             </details></li>)}</ul>}
         </Card>
       </div>
       <div className={`${col1} gap-4 lg:sticky lg:top-24`}>
         <Card title="Still need help?" icon="mail"><p className="text-sm text-muted" style={plain}>Can’t find your answer? Send us a message and we’ll get back to you.</p><Link href="/contact" className={`${pillPrimary} mt-4 w-full`}>Contact us</Link></Card>
-        <Notice>Sample content. Final answers will be confirmed by the Belluxe team.</Notice>
+        <SampleNote className="">Sample content. Final answers will be confirmed by the Belluxe team.</SampleNote>
       </div>
     </div>
   </section>

@@ -35,6 +35,7 @@ export function cookieSections(settings: StoreSettings): LegalSection[] {
       body: <>
         <Table
           caption="Storage we set directly"
+          mono
           head={['Name', 'Purpose', 'Lasts']}
           rows={[
             ['bl_consent', 'Remembers your cookie choice (first-party cookie, mirrored in local storage).', '12 months'],

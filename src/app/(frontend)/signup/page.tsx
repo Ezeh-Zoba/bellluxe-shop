@@ -20,7 +20,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   const ref = typeof sp.ref === 'string' ? sp.ref.trim().slice(0, 64) : ''
   const data = await getStorefrontData()
   return <Storefront {...data} route="signup">
-    <AuthFrame title="Create account" intro="Join Belluxe to track orders, save addresses and earn rewards when friends shop.">
+    <AuthFrame title="Create account" intro="Join Belluxe to track orders, save addresses and earn rewards when friends shop." benefits="list" summary discount={data.settings.newsletterDiscountPercent}>
       <SignupForm next={next} refFromUrl={ref} reward={data.settings.referralReward} />
     </AuthFrame>
   </Storefront>

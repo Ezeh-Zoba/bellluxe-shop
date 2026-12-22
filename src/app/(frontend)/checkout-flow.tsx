@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 // Checkout: contact + delivery address + discount code -> POST /api/checkout -> redirect to the payment page.
 // Prices are NEVER sent. The bag only contributes (slug, colour, size, qty); the server re-prices everything,
@@ -10,7 +10,7 @@ import { FormNotice, SelectField, TextField } from '@/components/form-fields'
 import { INTERNATIONAL_COUNTRY_OPTION, NIGERIAN_STATES, canonicalState, isNigeria, shippingFor, shippingZone } from '@/lib/shipping'
 import { money } from '@/components/money'
 import { isLowStock, maxQty } from '@/components/stock'
-import { inputClass, kicker, outline, pageWidth, plain, primary } from '@/components/ui'
+import { inputClass, kicker, outline, pageWidth, plain, primary, productTitle } from '@/components/ui'
 import type { Address, StoreSettings } from '@/lib/types'
 import { previewQuoteAction, type QuotePreview } from './_actions/checkout'
 import { PaymentBanner } from './payment-banner'
@@ -261,7 +261,20 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
   }
 
   if (!ready) return <section className={`${pageWidth} py-16`} aria-busy="true"><div className="skeleton h-10 w-56" /><div className="skeleton mt-8 h-72 w-full" /></section>
-  if (!lines.length) return <section className={`${pageWidth} py-16`}><h1 className="font-editorial text-4xl">Checkout</h1><PaymentBanner className="mt-6" /><p className="mt-4 text-muted">Your bag is empty.</p><Link href="/shop" className={`${primary} mt-6`}>Explore the shop</Link></section>
+  if (!lines.length) return <section className={`${pageWidth} py-12 sm:py-20`}>
+    <div className="mx-auto max-w-xl text-center">
+      <p className={`${kicker} text-muted`}>Checkout</p>
+      <h1 className="mt-4 font-editorial text-4xl sm:text-5xl">Your bag is empty</h1>
+      <PaymentBanner className="mt-6 text-left" />
+      <p className="mt-4 text-muted" style={plain}>Add a piece to your bag and it will wait for you here. Nothing is charged until you confirm payment.</p>
+      <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row"><Link href="/shop" className={primary}>Continue shopping</Link><Link href="/track-order" className={outline}>Track an order</Link></div>
+      <ul className="mx-auto mt-9 grid max-w-md gap-2 border-t border-line pt-6 text-left text-sm text-muted" style={plain}>
+        <li className="flex gap-2"><span aria-hidden="true">—</span>Secure payment through Paystack by card, bank transfer or USSD.</li>
+        <li className="flex gap-2"><span aria-hidden="true">—</span>{settings.freeShippingThreshold > 0 ? `Free delivery in Nigeria on orders of ${money(settings.freeShippingThreshold)} or more.` : 'Delivery across Nigeria, with tracking by email.'}</li>
+        <li className="flex gap-2"><span aria-hidden="true">—</span>Returns within 14 days on unworn pieces.</li>
+      </ul>
+    </div>
+  </section>
 
   const unknownErrors = Object.entries(errors).filter(([k]) => !(FIELDS as string[]).includes(k) && k !== 'discountCode')
   const countryValue = intl ? INTERNATIONAL_COUNTRY_OPTION : 'Nigeria'
@@ -413,7 +426,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
         <ul className="mt-4 divide-y divide-line">{lines.map(l => {
           const over = l.qty > maxQty(l.p)
           return <li key={`${l.slug}-${l.variant}-${l.size}`} className="flex justify-between gap-3 py-3 text-sm">
-            <span className="min-w-0">{l.p.name}<br /><span className="text-muted" style={plain}>{[l.p.variants[l.variant]?.color ?? l.p.reference, l.size].filter(Boolean).join(' / ')}{[l.p.variants[l.variant]?.color ?? l.p.reference, l.size].some(Boolean) ? ' · ' : ''}Qty {l.qty}</span>
+            <span className="min-w-0">{productTitle(l.p)}<br /><span className="text-muted" style={plain}>{[l.p.variants[l.variant]?.color ?? l.p.reference, l.size].filter(Boolean).join(' / ')}{[l.p.variants[l.variant]?.color ?? l.p.reference, l.size].some(Boolean) ? ' · ' : ''}Qty {l.qty}</span>
               {(over || isLowStock(l.p)) && <span className="block text-xs text-warn" style={plain}>{over ? `Only ${maxQty(l.p)} available` : `Only ${l.p.stock} left`}</span>}</span>
             <span className="shrink-0">{money(l.p.price * l.qty)}</span>
           </li>
