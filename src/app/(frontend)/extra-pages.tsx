@@ -197,7 +197,7 @@ const faqCats = ['Shipping', 'Returns', 'Sizing', 'Orders', 'Payments', 'Discoun
 const faqs = (s: StoreSettings): [string, string, string][] => [
   ['Payments', 'What currency are prices in?', 'All prices are in Nigerian naira (₦) and are final at checkout, with no hidden fees.'],
   ['Shipping', 'How much is shipping?', `Delivery within Lagos is ${money(s.shippingLagos)} and delivery to other states in Nigeria is ${money(s.shippingNigeria)}.${s.freeShippingThreshold > 0 ? ` It is free anywhere in Nigeria on orders of ${money(s.freeShippingThreshold)} or more, and your bag shows how close you are.` : ''}`],
-  ['Shipping', 'How long does shipping take?', 'Within Lagos delivery usually takes 2 to 4 business days, and 5 to 10 business days to other Nigerian states. See Shipping & returns for details.'],
+  ['Shipping', 'How long does shipping take?', 'Delivery within Nigeria usually takes 2 to 5 days. See Shipping & returns for details.'],
   ['Shipping', 'Do you ship internationally?', `Yes, but international delivery is quoted by email rather than sold at checkout. Write to ${s.supportEmail} with your address and the items you want and we will send a quote. Any import duties are the buyer’s responsibility.`],
   ['Returns', 'What is your returns policy?', 'Unworn items with tags can be returned within 14 days of delivery. Archive pieces are final sale.'],
   ['Sizing', 'How do I choose a size?', 'See the size guide. Belluxe pieces have a relaxed, slightly oversized fit. Size down for a closer fit.'],

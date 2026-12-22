@@ -61,8 +61,8 @@ export function SizeGuide() {
 // The delivery table reads the live store settings (admin > Settings), so the prices here always match checkout.
 function DeliveryTable({ s }: { s: StoreSettings }) {
   const rows: [zone: string, cost: string, time: string][] = [
-    ['Within Lagos', money(s.shippingLagos), '2 to 4 business days'],
-    ['Other states in Nigeria', money(s.shippingNigeria), '5 to 10 business days'],
+    ['Within Lagos', money(s.shippingLagos), '2 to 5 days'],
+    ['Other states in Nigeria', money(s.shippingNigeria), '2 to 5 days'],
     ['International', 'Quoted by email', 'Confirmed in your quote'],
   ]
   return <>

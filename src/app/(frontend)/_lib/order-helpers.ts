@@ -4,9 +4,9 @@ import type { Order, OrderLine, Product } from '@/lib/types'
 
 /* ---------- delivery estimate ---------- */
 
-// Same windows the Shipping & returns page publishes: Lagos 2 to 4 business days, other Nigerian states 5 to 10.
+// Same window the Shipping & returns page publishes: 2 to 5 days within Nigeria.
 // International orders are quoted by email, so they get no estimate.
-const WINDOWS = { lagos: [2, 4], nigeria: [5, 10] } as const
+const WINDOW = [2, 5] as const
 
 const shortDay = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short' })
 const shortParts = (d: Date) => ({ day: new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric' }).format(d), month: new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', month: 'short' }).format(d) })
@@ -18,14 +18,9 @@ export function formatShort(iso: string | undefined): string {
   return Number.isNaN(d.getTime()) ? '' : shortDay.format(d)
 }
 
-function addBusinessDays(from: Date, n: number): Date {
+function addDays(from: Date, n: number): Date {
   const d = new Date(from)
-  let left = n
-  while (left > 0) {
-    d.setUTCDate(d.getUTCDate() + 1)
-    const weekday = d.getUTCDay()
-    if (weekday !== 0 && weekday !== 6) left--
-  }
+  d.setUTCDate(d.getUTCDate() + n)
   return d
 }
 
@@ -39,9 +34,9 @@ export function deliveryEstimate(order: Pick<Order, 'status' | 'address' | 'hist
   if (!/nigeria/i.test(order.address.country)) return null
   const shipped = new Date(statusAt(order, 'shipped') ?? order.updatedAt)
   if (Number.isNaN(shipped.getTime())) return null
-  const [min, max] = /lagos/i.test(order.address.state) ? WINDOWS.lagos : WINDOWS.nigeria
-  const a = shortParts(addBusinessDays(shipped, min))
-  const b = shortParts(addBusinessDays(shipped, max))
+  const [min, max] = WINDOW
+  const a = shortParts(addDays(shipped, min))
+  const b = shortParts(addDays(shipped, max))
   return { range: a.month === b.month ? `${a.day} to ${b.day} ${b.month}` : `${a.day} ${a.month} to ${b.day} ${b.month}` }
 }
 
