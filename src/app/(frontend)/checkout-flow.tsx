@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 // Checkout: contact + delivery address + discount code -> POST /api/checkout -> redirect to the payment page.
 // Prices are NEVER sent. The bag only contributes (slug, colour, size, qty); the server re-prices everything,
@@ -25,6 +25,17 @@ const FIELD_ALIASES: Record<string, string> = {
   address: 'line1', code: 'discountCode', discount: 'discountCode',
 }
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+// Three steps. Each step owns a set of fields; "Continue" only validates the current step.
+const STEPS = [
+  { id: 'contact', label: 'Contact', fields: ['email', 'name'] },
+  { id: 'delivery', label: 'Delivery', fields: ['country', 'state', 'line1', 'line2', 'city', 'phone'] },
+  { id: 'payment', label: 'Payment', fields: ['discountCode'] },
+] as const
+// Required details counted by the progress meter (country is always valid once Nigeria is chosen).
+const REQUIRED: (keyof Form)[] = ['email', 'name', 'state', 'line1', 'city', 'phone']
+const stepOf = (key: string) => Math.max(0, STEPS.findIndex(s => (s.fields as readonly string[]).includes(key)))
+const Tick = () => <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>
 
 /** Server field errors may use several key styles ("address.city", "city"); fold them onto our input names. */
 function normalizeErrors(raw: unknown): Record<string, string> {
@@ -72,6 +83,10 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [step, setStep] = useState(0)
+  const [summaryOpen, setSummaryOpen] = useState(false)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const firstStep = useRef(true)
 
   const [code, setCode] = useState('')
   const [appliedCode, setAppliedCode] = useState<string | undefined>()
@@ -127,9 +142,28 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
 
   useEffect(() => { formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus() }, [errors])
 
+  // Move to the new step's heading so screen readers announce it and phones scroll back to the top of the step.
+  useEffect(() => {
+    if (firstStep.current) { firstStep.current = false; return }
+    headingRef.current?.focus({ preventScroll: true })
+    headingRef.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }, [step])
+
+  // Live completeness (drives the progress meter and the step ticks; error text only shows after "Continue").
+  const live = validate(form)
+  const filled = REQUIRED.filter(k => !live[k]).length
+  const contactOk = !live.email && !live.name
+  const deliveryOk = !live.state && !live.line1 && !live.city && !live.phone && !intl
+  const stepOk = [contactOk, deliveryOk, contactOk && deliveryOk]
+  const canOpen = (i: number) => i <= step || stepOk.slice(0, i).every(Boolean)
+
   const set = (key: keyof Form) => (e: { target: { value: string } }) => {
     setForm(f => ({ ...f, [key]: e.target.value }))
-    if (errors[key]) setErrors(({ [key]: _gone, ...rest }) => rest)
+    if (errors[key]) {
+      const { [key]: _gone, ...rest } = errors
+      setErrors(rest)
+      if (Object.keys(rest).length === 0) setFormError('') // last highlighted field fixed: drop the banner too
+    }
   }
   const bind = (key: keyof Form) => ({ name: key, value: form[key], onChange: set(key), error: errors[key] })
 
@@ -171,11 +205,30 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
     setErrors({})
   }
 
+  /** Validate only the current step; on success move forward, otherwise show that step's errors. */
+  function goNext() {
+    const all = validate(form)
+    const mine = Object.fromEntries(Object.entries(all).filter(([k]) => (STEPS[step].fields as readonly string[]).includes(k)))
+    if (Object.keys(mine).length) { setErrors(mine); setFormError('Please complete the highlighted fields to continue.'); return }
+    if (step === 1 && intl) return
+    setErrors({}); setFormError('')
+    setStep(s => Math.min(2, s + 1))
+  }
+  function goTo(i: number) {
+    if (i === step || !canOpen(i)) return
+    setErrors({}); setFormError(''); setStep(i)
+  }
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (submitting || !lines.length || intl) return
+    if (step < 2) { goNext(); return } // Enter on an earlier step continues instead of paying
     const local = validate(form)
-    if (Object.keys(local).length) { setErrors(local); setFormError('Please check the highlighted fields.'); return }
+    if (Object.keys(local).length) {
+      setErrors(local); setFormError('Some details are missing. Please complete the highlighted fields.')
+      setStep(Math.min(...Object.keys(local).map(stepOf)))
+      return
+    }
     setSubmitting(true)
     setFormError('')
     setErrors({})
@@ -198,6 +251,8 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
       const fieldErrors = normalizeErrors(data?.fieldErrors)
       if (fieldErrors.discountCode) setCodeMsg({ kind: 'error', text: fieldErrors.discountCode })
       setErrors(fieldErrors)
+      const known = Object.keys(fieldErrors).filter(k => STEPS.some(s => (s.fields as readonly string[]).includes(k)))
+      if (known.length) setStep(Math.min(...known.map(stepOf)))
       setFormError(typeof data?.error === 'string' && data.error ? data.error : res.ok ? 'We could not start your payment. Please try again.' : 'Something went wrong on our side. Please try again in a moment.')
     } catch {
       setFormError('Network problem. Check your connection and try again.')
@@ -217,29 +272,64 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
     `My email: ${form.email.trim() || '(please add)'}`,
   ].join('\n'))}`
   const toFree = freeAt > 0 ? Math.max(0, freeAt - totals.subtotal) : 0
+  const pct = Math.round((filled / REQUIRED.length) * 100)
+  const itemCount = lines.reduce((n, l) => n + l.qty, 0)
+  const lastStep = step === 2
+  const addressLine = [form.line1, form.line2, form.city, form.state].map(s => s.trim()).filter(Boolean).join(', ')
 
-  return <section className={`${pageWidth} py-12 sm:py-16`}>
+  // [animation:none]: the site's section reveal animation leaves a transform behind, which would pin the "fixed" action bar to the page bottom instead of the screen.
+  return <section className={`${pageWidth} pb-32 pt-8 animate-none! sm:py-16 lg:pb-16`}>
     <p className={`${kicker} text-muted`}>Secure checkout · {signedIn ? 'Signed in' : 'Guest or signed in'}</p>
-    <h1 className="mt-3 font-editorial text-4xl leading-[1.02] sm:text-5xl">Checkout</h1>
-    <PaymentBanner className="mt-6" />
-    {!signedIn && <p className="mt-3 text-sm text-muted">Have an account? <Link href="/login?next=%2Fcheckout" className="underline underline-offset-4">Sign in</Link> for faster checkout and order tracking. Or just continue as a guest.</p>}
+    <h1 className="mt-2 font-editorial text-3xl leading-[1.02] sm:mt-3 sm:text-5xl">Checkout</h1>
+    <PaymentBanner className="mt-4" />
 
-    <div className="mt-8 grid gap-10 lg:grid-cols-[1.3fr_1fr]">
-      <form ref={formRef} onSubmit={submit} noValidate className="order-2 grid content-start gap-8 lg:order-1">
-        {(formError || unknownErrors.length > 0) && <div className="grid gap-2">
+    {/* Progress: stays pinned under the site header on phones so people always see where they are. */}
+    <div className="sticky top-[72px] z-20 -mx-5 mt-5 border-b border-line/60 bg-paper px-5 py-3 sm:-mx-9 sm:px-9 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
+      <ol aria-label="Checkout progress" className="flex items-center gap-2">
+        {STEPS.map((s, i) => {
+          const done = i < step && stepOk[i]
+          const current = i === step
+          return <li key={s.id} className={`flex items-center gap-2 ${i < STEPS.length - 1 ? 'flex-1' : ''}`}>
+            <button type="button" onClick={() => goTo(i)} disabled={!canOpen(i) && !current} aria-current={current ? 'step' : undefined} className="flex min-h-11 items-center gap-2 rounded-full pr-1 text-left disabled:cursor-not-allowed disabled:opacity-60">
+              <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold transition-colors ${done ? 'border-ink bg-ink text-paper' : current ? 'border-ink text-ink' : 'border-line text-muted'}`}>{done ? <Tick /> : i + 1}</span>
+              <span className={`text-sm ${current ? 'font-semibold' : 'text-muted'} ${current ? '' : 'max-sm:sr-only'}`} style={plain}>{s.label}{done && <span className="sr-only"> (complete)</span>}</span>
+            </button>
+            {i < STEPS.length - 1 && <span aria-hidden="true" className={`h-px flex-1 transition-colors ${i < step ? 'bg-ink' : 'bg-line'}`} />}
+          </li>
+        })}
+      </ol>
+      <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted" style={plain}>
+        <span aria-live="polite">Step {step + 1} of {STEPS.length} · {STEPS[step].label}</span>
+        <span>{filled} of {REQUIRED.length} details complete</span>
+      </div>
+      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Checkout details completed" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><div className="h-full rounded-full bg-ink transition-[width] duration-500 ease-out" style={{ width: `${pct}%` }} /></div>
+    </div>
+
+    {/* Phones: the order summary folds away so the form is the first thing people see. */}
+    <button type="button" onClick={() => setSummaryOpen(o => !o)} aria-expanded={summaryOpen} aria-controls="order-summary" className="mt-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-line px-4 text-sm lg:hidden">
+      <span className="flex items-center gap-2"><span aria-hidden="true" className={`inline-block transition-transform ${summaryOpen ? 'rotate-180' : ''}`}>▾</span>Order summary<span className="sr-only">, {summaryOpen ? 'hide' : 'show'}</span><span className="text-muted">({itemCount})</span></span>
+      <span className="font-semibold">{intl ? 'On quote' : money(totals.total)}</span>
+    </button>
+
+    <div className="mt-5 grid gap-6 lg:mt-8 lg:grid-cols-[1.3fr_1fr] lg:gap-10">
+      <form id="checkout-form" ref={formRef} onSubmit={submit} noValidate className="order-2 grid content-start gap-6 lg:order-1">
+        {(formError || unknownErrors.length > 0) && <div className="grid gap-2" role="alert">
           {formError && <FormNotice kind="error">{formError}</FormNotice>}
           {unknownErrors.map(([k, v]) => <FormNotice key={k} kind="error">{v}</FormNotice>)}
-          <p className="text-sm text-muted" style={plain}>Something wrong with the items? <Link href="/cart" className="underline underline-offset-4">Review your bag</Link>.</p>
+          {unknownErrors.length > 0 && <p className="text-sm text-muted" style={plain}>Something wrong with the items? <Link href="/cart" className="underline underline-offset-4">Review your bag</Link>.</p>}
         </div>}
 
-        <fieldset className="grid gap-4">
-          <legend className="mb-1 font-editorial text-2xl">Contact</legend>
+        {step === 0 && <fieldset className="grid gap-4">
+          <legend className="sr-only">Contact</legend>
+          <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-40 font-editorial text-2xl outline-none">1. Contact</h2>
+          {!signedIn && <p className="-mt-2 text-sm text-muted" style={plain}>Have an account? <Link href="/login?next=%2Fcheckout" className="underline underline-offset-4">Sign in</Link> for faster checkout, or continue as a guest.</p>}
           <TextField {...bind('email')} label="Email" type="email" autoComplete="email" inputMode="email" hint="Your order confirmation and tracking updates go here." />
           <TextField {...bind('name')} label="Full name" autoComplete="name" />
-        </fieldset>
+        </fieldset>}
 
-        <fieldset className="grid gap-4">
-          <legend className="mb-1 font-editorial text-2xl">Delivery address</legend>
+        {step === 1 && <fieldset className="grid gap-4">
+          <legend className="sr-only">Delivery address</legend>
+          <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-40 font-editorial text-2xl outline-none">2. Delivery address</h2>
           {saved.length > 1 && <div className="grid gap-1.5"><label htmlFor="saved-address" className="text-sm font-semibold">Use a saved address</label>
             <select id="saved-address" defaultValue="" onChange={e => { if (e.target.value !== '') pickSaved(Number(e.target.value)) }} className={inputClass}>
               <option value="">Choose…</option>
@@ -255,7 +345,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
               </select>
               {errors.state && <p id="checkout-state-error" className="text-sm text-danger" style={plain}>{errors.state}</p>}
             </div>}
-            {intl && <div className="sm:col-span-2 rounded-2xl border border-line bg-panel p-5" role="status" style={plain}>
+            {intl && <div className="rounded-2xl border border-line bg-panel p-5 sm:col-span-2" role="status" style={plain}>
               <p className="font-editorial text-xl">International orders are quoted by email</p>
               <p className="mt-2 text-sm leading-relaxed text-muted">{settings.internationalNote || 'International delivery is quoted by email.'}</p>
               <p className="mt-2 text-sm leading-relaxed text-muted">Send us your address and the items in your bag and we will reply with a delivery quote.</p>
@@ -271,17 +361,53 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
               <TextField {...bind('phone')} label="Phone" type="tel" inputMode="tel" autoComplete="tel" hint="For the delivery rider." />
             </>}
           </div>
-        </fieldset>
+        </fieldset>}
 
-        <fieldset className="grid gap-4">
-          <legend className="mb-1 font-editorial text-2xl">Payment</legend>
+        {step === 2 && <fieldset className="grid gap-5">
+          <legend className="sr-only">Review and pay</legend>
+          <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-40 font-editorial text-2xl outline-none">3. Review and pay</h2>
+
+          <div className="grid gap-3 text-sm" style={plain}>
+            <div className="flex items-start justify-between gap-3 rounded-2xl border border-line p-4"><div className="min-w-0"><p className="text-xs uppercase tracking-wide text-muted">Contact</p><p className="mt-1 break-words">{form.name.trim()}<br />{form.email.trim()}</p></div><button type="button" onClick={() => goTo(0)} className="shrink-0 underline underline-offset-4">Edit</button></div>
+            <div className="flex items-start justify-between gap-3 rounded-2xl border border-line p-4"><div className="min-w-0"><p className="text-xs uppercase tracking-wide text-muted">Deliver to</p><p className="mt-1 break-words">{addressLine}<br />{form.phone.trim()}</p></div><button type="button" onClick={() => goTo(1)} className="shrink-0 underline underline-offset-4">Edit</button></div>
+          </div>
+
+          {/* Discount code and referral credit sit right before paying so nobody misses them on a phone. */}
+          <div className="grid gap-3 rounded-2xl border border-line p-4">
+            {appliedCode
+              ? <div className="flex items-center justify-between gap-3 rounded-xl bg-panel px-4 py-3 text-sm"><span style={plain}>Code <strong>{appliedCode}</strong> applied</span><button type="button" onClick={removeCode} className="text-sm underline underline-offset-4">Remove</button></div>
+              : <div className="grid gap-2">
+                <label htmlFor="discount-code" className="text-sm font-semibold">Discount code</label>
+                <div className="flex gap-2">
+                  <input id="discount-code" name="discountCode" value={code} onChange={e => { setCode(e.target.value); if (codeMsg) setCodeMsg(null) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void applyCode(code) } }} autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-invalid={codeMsg?.kind === 'error' ? true : undefined} aria-describedby="discount-msg" className={inputClass} />
+                  <button type="button" onClick={() => void applyCode(code)} disabled={!code.trim() || applying} className={outline}>{applying ? '…' : 'Apply'}</button>
+                </div>
+                {offered && <button type="button" onClick={() => { setCode(offered); void applyCode(offered) }} className="justify-self-start text-left text-sm underline underline-offset-4" style={plain}>Use your welcome code {offered}</button>}
+              </div>}
+            <p id="discount-msg" role={codeMsg?.kind === 'error' ? 'alert' : 'status'} className={`text-sm ${codeMsg?.kind === 'error' ? 'text-danger' : 'text-ok'} ${codeMsg ? '' : 'sr-only'}`} style={plain}>{codeMsg?.text}</p>
+            {signedIn && credit > 0 && <label htmlFor="use-credit" className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl bg-panel px-4 py-3 text-sm" style={plain}>
+              <input id="use-credit" type="checkbox" checked={useCredit} onChange={e => setUseCredit(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-ink" />
+              <span>Use my {money(credit)} credit<span className="block text-xs text-muted">Referral credit comes off your total. Anything left stays in your account.</span></span>
+            </label>}
+          </div>
+
           <p className="text-sm leading-relaxed text-muted">You will pay securely with Paystack. Pressing the button takes you to the payment page, and you come back here when it is done.</p>
-          <p className="text-xs leading-relaxed text-muted sm:basis-full">By placing your order you agree to our <Link href="/terms" className="underline underline-offset-4">Terms of service</Link> and <Link href="/privacy" className="underline underline-offset-4">Privacy policy</Link>.</p>
-          <button type="submit" disabled={submitting || quoting || Boolean(quoteError) || intl} className={`${primary} w-full sm:w-auto`}>{submitting ? 'Redirecting to payment…' : intl ? 'Quote by email for international orders' : `Pay ${money(totals.total)}`}</button>
-        </fieldset>
+          <p className="text-xs leading-relaxed text-muted">By placing your order you agree to our <Link href="/terms" className="underline underline-offset-4">Terms of service</Link> and <Link href="/privacy" className="underline underline-offset-4">Privacy policy</Link>.</p>
+        </fieldset>}
+
+        {/* Action bar: pinned to the bottom on phones so the next step is always one thumb-tap away. */}
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line/60 bg-paper/95 px-5 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:px-9 lg:static lg:z-auto lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+          <div className="mx-auto flex max-w-[1600px] items-center gap-3">
+            {step > 0 && <button type="button" onClick={() => goTo(step - 1)} className={`${outline} shrink-0 px-5`}>Back</button>}
+            <div className={`min-w-0 flex-1 lg:hidden ${lastStep ? 'sr-only' : ''}`} style={plain}><p className="text-xs text-muted">Total</p><p className="truncate font-semibold">{intl ? 'On quote' : money(totals.total)}</p></div>
+            {lastStep
+              ? <button type="submit" disabled={submitting || quoting || Boolean(quoteError) || intl} className={`${primary} min-w-0 flex-1 sm:min-w-56 sm:flex-none`}>{submitting ? 'Redirecting…' : intl ? 'Quote by email' : <>Pay {money(totals.total)}</>}</button>
+              : <button type="button" onClick={goNext} disabled={step === 1 && intl} className={`${primary} shrink-0 sm:min-w-56`}>{step === 0 ? 'Continue to delivery' : 'Continue to payment'}</button>}
+          </div>
+        </div>
       </form>
 
-      <aside className="order-1 h-fit rounded-2xl border border-line p-6 lg:order-2" aria-label="Order summary" aria-busy={quoting}>
+      <aside id="order-summary" className={`order-1 h-fit rounded-2xl border border-line p-5 sm:p-6 lg:sticky lg:top-24 lg:order-2 lg:block ${summaryOpen ? 'block' : 'hidden'}`} aria-label="Order summary" aria-busy={quoting}>
         <div className="flex items-baseline justify-between gap-3"><h2 className="font-editorial text-2xl">Order summary</h2><Link href="/cart" className="text-sm underline underline-offset-4">Edit bag</Link></div>
         {quoteError && <div className="mt-3"><FormNotice kind="error">{quoteError} <Link href="/cart" className="underline underline-offset-4">Review your bag</Link></FormNotice></div>}
         <ul className="mt-4 divide-y divide-line">{lines.map(l => {
@@ -293,26 +419,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
           </li>
         })}</ul>
 
-        <div className="mt-4 border-t border-line pt-4">
-          {appliedCode
-            ? <div className="flex items-center justify-between gap-3 rounded-xl bg-panel px-4 py-3 text-sm"><span style={plain}>Code <strong>{appliedCode}</strong> applied</span><button type="button" onClick={removeCode} className="text-sm underline underline-offset-4">Remove</button></div>
-            : <div className="grid gap-2">
-              <label htmlFor="discount-code" className="text-sm font-semibold">Discount code</label>
-              <div className="flex gap-2">
-                <input id="discount-code" name="discountCode" value={code} onChange={e => { setCode(e.target.value); if (codeMsg) setCodeMsg(null) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void applyCode(code) } }} autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-invalid={codeMsg?.kind === 'error' ? true : undefined} aria-describedby="discount-msg" className={inputClass} />
-                <button type="button" onClick={() => void applyCode(code)} disabled={!code.trim() || applying} className={outline}>{applying ? '…' : 'Apply'}</button>
-              </div>
-              {offered && <button type="button" onClick={() => { setCode(offered); void applyCode(offered) }} className="justify-self-start text-left text-sm underline underline-offset-4" style={plain}>Use your welcome code {offered}</button>}
-            </div>}
-          <p id="discount-msg" role={codeMsg?.kind === 'error' ? 'alert' : 'status'} className={`mt-2 text-sm ${codeMsg?.kind === 'error' ? 'text-danger' : 'text-ok'} ${codeMsg ? '' : 'sr-only'}`} style={plain}>{codeMsg?.text}</p>
-        </div>
-
-        {signedIn && credit > 0 && <label htmlFor="use-credit" className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 rounded-xl bg-panel px-4 py-3 text-sm" style={plain}>
-          <input id="use-credit" type="checkbox" checked={useCredit} onChange={e => setUseCredit(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-ink" />
-          <span>Use my {money(credit)} credit<span className="block text-xs text-muted">Referral credit comes off your total. Anything left stays in your account.</span></span>
-        </label>}
-
-        <dl className="mt-4 grid gap-1.5 text-sm" style={plain}>
+        <dl className="mt-4 grid gap-1.5 border-t border-line pt-4 text-sm" style={plain}>
           <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(totals.subtotal)}</dd></div>
           <div className="flex justify-between"><dt>Shipping</dt><dd>{intl ? 'Quoted by email' : totals.shipping > 0 ? money(totals.shipping) : 'Free'}</dd></div>
           {totals.discount > 0 && <div className="flex justify-between text-ok"><dt>Discount</dt><dd>-{money(totals.discount)}</dd></div>}
