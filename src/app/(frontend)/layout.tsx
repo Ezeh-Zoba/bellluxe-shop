@@ -1,11 +1,15 @@
 import React from "react"
 import type { Metadata } from "next"
 import Script from "next/script"
+import CookieConsent from "@/components/cookie-consent"
+import NewsletterPopup from "@/components/newsletter-popup"
 import { BodyCustomCode, renderHeadCustomCode } from "@/lib/make-custom-code"
 import {
   makeSiteSettings,
   sanitizeHtmlAttribute,
 } from "@/lib/make-site-settings"
+import { getDb, mockedServices } from "@/lib/services"
+import { DevBanner } from "./dev/dev-banner"
 import "./styles.css"
 
 const defaultTitle = "Belluxe Studios — Knowledge Is Power"
@@ -18,6 +22,8 @@ const socialImage = makeSiteSettings.openGraph?.image
 const googleAnalyticsId = sanitizeHtmlAttribute(
   makeSiteSettings.analytics?.googleAnalyticsId,
 )
+
+const THEME_SCRIPT = "try{var t=localStorage.getItem('belluxe-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}"
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -43,31 +49,44 @@ export const metadata: Metadata = {
     : undefined,
 }
 
-export default function RootLayout({
+/** The popup's headline number comes from the store settings (admin > Settings), defaulting to the brief's 5%. */
+async function welcomeDiscountPercent(): Promise<number> {
+  try {
+    const percent = (await (await getDb()).getSettings()).newsletterDiscountPercent
+    return Number.isFinite(percent) && percent > 0 && percent < 100 ? percent : 5
+  } catch {
+    return 5
+  }
+}
+
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
   const language = sanitizeHtmlAttribute(makeSiteSettings.language) || "en"
-  const addBypassLinks = makeSiteSettings.accessibility?.addBypassLinks === true
   const customScripts = makeSiteSettings.customScripts
+  const percent = await welcomeDiscountPercent()
 
   return (
-    <html lang={language}>
+    <html lang={language} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {renderHeadCustomCode(customScripts?.headStart, "head-start")}
         {renderHeadCustomCode(customScripts?.headEnd, "head-end")}
       </head>
       <body className="min-h-screen bg-white text-zinc-950 antialiased">
         <BodyCustomCode html={customScripts?.bodyStart} />
-        {addBypassLinks && (
-          <a className="figma-bypass-link" href="#root">
-            Skip to content
-          </a>
-        )}
+        <a className="figma-bypass-link" href="#main">
+          Skip to content
+        </a>
         <div id="root" tabIndex={-1}>
           {children}
         </div>
+        {/* Mock-mode badge: only while any service is mocked (and never on a real production deployment). */}
+        {mockedServices().length > 0 && <DevBanner />}
+        <NewsletterPopup percent={percent} />
+        <CookieConsent />
         {googleAnalyticsId && (
           <>
             <Script

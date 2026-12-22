@@ -1,0 +1,65 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { getDb } from '@/lib/services'
+import { plain, primary } from '@/components/ui'
+import { getStorefrontData, noIndex } from '../../_lib/data'
+import { loadAccountOrders } from '../../_lib/orders'
+import { requireCustomer } from '../../_lib/session'
+import AccountShell, { Card, EmptyState } from '../../account-shell'
+import { isActiveStatus, OrderCard } from '../../order-parts'
+import Storefront from '../../storefront'
+
+export const metadata: Metadata = {
+  title: 'My orders | Belluxe Studios',
+  description: 'Track and review your Belluxe Studios orders.',
+  robots: noIndex,
+}
+
+const FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'active', label: 'Active' },
+  { key: 'delivered', label: 'Delivered' },
+  { key: 'closed', label: 'Cancelled or refunded' },
+] as const
+type FilterKey = (typeof FILTERS)[number]['key']
+
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ filter?: string; abandoned?: string }> }) {
+  const { user } = await requireCustomer('/account/orders')
+  const sp = await searchParams
+  const filter: FilterKey = FILTERS.some(f => f.key === sp.filter) ? (sp.filter as FilterKey) : 'all'
+  const showAbandoned = sp.abandoned === '1'
+  const [data, loaded] = await Promise.all([getStorefrontData(), getDb().then(db => loadAccountOrders(db, user.id))])
+  // Checkouts that were never paid are hidden by default; the toggle below keeps them visible for transparency.
+  const orders = showAbandoned ? loaded.all : loaded.visible
+  const toggleHref = (on: boolean, f: FilterKey) => `/account/orders${[f !== 'all' ? `filter=${f}` : '', on ? 'abandoned=1' : ''].filter(Boolean).map((q, i) => `${i ? '&' : '?'}${q}`).join('')}`
+
+  const sorted = orders
+  const shown = sorted.filter(o => filter === 'all' || (filter === 'active' ? isActiveStatus(o.status) : filter === 'delivered' ? o.status === 'delivered' : o.status === 'cancelled' || o.status === 'refunded'))
+
+  return <Storefront {...data} route="account">
+    <AccountShell user={user} active="orders" orderCount={orders.length}>
+      <div className="grid gap-5">
+        <div>
+          <h1 className="font-editorial text-3xl sm:text-4xl">Orders</h1>
+          <p className="mt-1 text-sm text-muted" style={plain}>Track and review everything you have ordered.</p>
+        </div>
+
+        {orders.length > 0 && <nav aria-label="Filter orders" className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
+          {FILTERS.map(f => <Link key={f.key} href={toggleHref(showAbandoned, f.key)} aria-current={filter === f.key ? 'page' : undefined} className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm transition-colors ${filter === f.key ? 'border-ink bg-ink text-paper' : 'border-line hover:bg-panel'}`} style={plain}>{f.label}</Link>)}
+        </nav>}
+
+        {orders.length === 0
+          ? <Card><EmptyState title="No orders yet" body="Your orders and tracking will show up here." cta={<Link href="/shop" className={`${primary} mt-2`}>Start shopping</Link>} /></Card>
+          : shown.length === 0
+            ? <Card><p className="text-sm text-muted" style={plain}>No orders in this view.</p></Card>
+            : <div className="grid gap-4">{shown.map(o => <OrderCard key={o.id} order={o} />)}</div>}
+
+        {(loaded.abandoned > 0 || showAbandoned) && <p className="text-xs text-muted" style={plain}>
+          {showAbandoned
+            ? <>Showing abandoned checkouts too (never paid). <Link href={toggleHref(false, filter)} className="underline underline-offset-4">Hide abandoned</Link></>
+            : <>{loaded.abandoned} abandoned checkout{loaded.abandoned === 1 ? '' : 's'} hidden (never paid). <Link href={toggleHref(true, filter)} className="underline underline-offset-4">Show abandoned</Link></>}
+        </p>}
+      </div>
+    </AccountShell>
+  </Storefront>
+}

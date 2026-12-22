@@ -1,169 +1,223 @@
 'use client'
 
-// Visual-only storefront pages. Nothing here talks to a backend yet:
-// forms validate locally and show a clearly labelled "preview" state.
+// Shared page furniture (Ico, Card, PageHead, pageWrap), the newsletter band, the contact page and the FAQ.
+// Sign-in, account, checkout and order confirmation are server-rendered routes now:
+// see login/, signup/, account/, checkout/ and order-confirmation/ next to this file.
 import Link from 'next/link'
-import { useState, type FormEvent, type ReactNode } from 'react'
-import type { Item } from '@/lib/store-data'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { money } from '@/components/money'
+import { readNewsletter, subscribeToNewsletter, writeNewsletter } from '@/components/newsletter-client'
+import type { StoreSettings } from '@/lib/types'
 
-const kicker = 'text-sm font-semibold uppercase tracking-[.22em]'
-const button = 'inline-flex min-h-12 items-center justify-center gap-3 px-5 text-sm font-semibold uppercase tracking-[.12em] transition-colors'
-const primary = `${button} bg-ink text-paper hover:bg-muted disabled:opacity-50`
-const outline = `${button} border border-line text-ink hover:bg-panel`
-const input = 'min-h-11 w-full border border-line bg-paper px-3 text-sm text-ink'
-const cash = (n: number) => `$${n.toFixed(2)}`
+const kicker = 'font-display text-xs font-medium uppercase tracking-[.18em]'
+const button = 'font-display uppercase inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-medium transition-all duration-200 active:scale-[.98]'
+const primary = `${button} bg-ink text-paper hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50`
+const input = 'min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink aria-[invalid=true]:border-danger'
+const plain = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' } as const
+const pill = 'font-display uppercase inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm transition-all active:scale-[.98]'
+const pillPrimary = `${pill} bg-ink text-paper hover:opacity-85 disabled:opacity-50`
+const pillOutline = `${pill} border border-line hover:bg-panel`
+const inputBase = 'min-h-11 w-full rounded-xl border bg-paper px-3 text-sm text-ink focus:border-ink focus:outline-none'
 
-export type BagLine = { slug: string; variant: number; size: string; qty: number; p: Item }
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="grid gap-1.5 text-sm font-semibold">{label}{children}</label>
+const ICONS: Record<string, string> = {
+  mail: 'M3 6h18v12H3ZM3 7l9 7 9-7', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2', check: 'M5 12l5 5 9-10', chev: 'M9 6l6 6-6 6',
+  bag: 'M6 8h12l1 13H5ZM9 8a3 3 0 0 1 6 0', truck: 'M3 6h11v10H3ZM14 10h4l3 3v3h-7ZM7 19a1.5 1.5 0 1 0 0-.1ZM17 19a1.5 1.5 0 1 0 0-.1Z',
+  pin: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11ZM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z', user: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 8 0 0 1 16 0',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4', ruler: 'M3 17 17 3l4 4L7 21ZM8 12l2 2M11 9l2 2M14 6l2 2', ret: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5M12 8h0', box: 'M3 7l9-4 9 4v10l-9 4-9-4ZM3 7l9 4 9-4M12 11v10', card: 'M3 6h18v12H3ZM3 10h18', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h0',
+  edit: 'M4 20h4L19 9l-4-4L4 16Z', tag: 'M3 12V3h9l9 9-9 9Z', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6Z', spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18',
+}
+export function Ico({ n, size = 20, className = '' }: { n: string; size?: number; className?: string }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`}><path d={ICONS[n] ?? ''} /></svg>
+}
+/** Shared card (same look as the account area). */
+export function Card({ title, icon, action, children, className = '', id }: { title?: string; icon?: string; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
+  return <div id={id} className={`min-w-0 rounded-3xl border border-line bg-paper p-4 sm:p-6 ${className}`}>{title && <div className="mb-4 flex items-center justify-between gap-3"><h2 className="flex min-w-0 items-center gap-3 font-editorial text-xl sm:text-2xl">{icon && <span className="grid size-9 shrink-0 place-items-center rounded-full bg-panel"><Ico n={icon} size={18} /></span>}<span className="min-w-0">{title}</span></h2>{action}</div>}{children}</div>
+}
+export function PageHead({ kick, title, intro }: { kick: string; title: string; intro?: string }) {
+  return <header className="min-w-0"><p className={`${kicker} text-muted`}>{kick}</p><h1 className="mt-3 font-editorial text-4xl leading-[1.02] sm:text-5xl">{title}</h1>{intro && <p className="mt-4 max-w-xl text-muted" style={plain}>{intro}</p>}</header>
+}
+export const pageWrap = 'mx-auto w-full max-w-[1200px] px-4 py-10 sm:px-9 sm:py-16'
+const col1 = 'grid grid-cols-[minmax(0,1fr)]'
+function FieldErr({ id, msg }: { id: string; msg?: string }) {
+  return msg ? <span id={id} role="alert" className="flex items-center gap-1.5 text-xs font-medium text-danger" style={plain}><Ico n="info" size={14} />{msg}</span> : null
 }
 function Notice({ children }: { children: ReactNode }) {
-  return <p role="note" className="border border-line bg-panel px-4 py-3 text-sm text-muted">{children}</p>
+  return <p role="note" className="rounded-xl border border-line bg-panel px-4 py-3 text-sm text-muted">{children}</p>
 }
 
-/* ---------- Newsletter ---------- */
-export function Newsletter() {
-  const [done, setDone] = useState(false)
+/* ---------- Newsletter band (footer sign-up; the same endpoint as the first-visit popup) ---------- */
+export function Newsletter({ percent = 5 }: { percent?: number }) {
   const [email, setEmail] = useState('')
-  function submit(e: FormEvent) { e.preventDefault(); if (email.includes('@')) setDone(true) }
-  return <section className="border-t border-line bg-panel px-5 py-16 text-center sm:py-24">
+  const [phase, setPhase] = useState<'idle' | 'sending' | 'done'>('idle')
+  const [error, setError] = useState('')
+  const [already, setAlready] = useState(false)
+
+  // Someone who already joined (from the popup, or earlier from here) sees the thank-you state instead of the form.
+  useEffect(() => {
+    if (readNewsletter()?.state === 'subscribed') {
+      setAlready(true)
+      setPhase('done')
+    }
+  }, [])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const value = email.trim()
+    if (!/^\S+@\S+\.\S+$/.test(value)) {
+      setError('Enter a valid email address, like name@example.com.')
+      return
+    }
+    setError('')
+    setPhase('sending')
+    const result = await subscribeToNewsletter(value, 'footer')
+    if (!result.ok) {
+      setError(result.error)
+      setPhase('idle')
+      return
+    }
+    writeNewsletter({ state: 'subscribed', at: Date.now() })
+    setAlready(Boolean(result.already))
+    setPhase('done')
+  }
+
+  return <section aria-labelledby="newsletter-heading" className="border-t border-line bg-panel px-5 py-16 text-center sm:py-24">
     <p className={`${kicker} text-muted`}>The Belluxe list</p>
-    <h2 className="mx-auto mt-3 max-w-2xl font-editorial text-5xl sm:text-6xl">Stay Ahead of the <em>Culture.</em></h2>
-    <p className="mx-auto mt-4 max-w-md text-muted">New collections, exclusive releases, early access and brand updates.</p>
-    {done ? <p role="status" className="mt-7 text-sm font-semibold">Thank you. This is a preview, so nothing has been saved yet.</p> :
-      <form onSubmit={submit} className="mx-auto mt-7 flex max-w-md flex-col gap-2 sm:flex-row"><input aria-label="Email address" type="email" required placeholder="Email address" value={email} onChange={e => setEmail(e.target.value)} className={input} /><button className={primary}>Subscribe</button></form>}
-  </section>
-}
-
-/* ---------- Account: sign in / sign up / forgot ---------- */
-export function AccountPanel() {
-  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>('in')
-  const [sent, setSent] = useState(false)
-  const submit = (e: FormEvent) => { e.preventDefault(); setSent(true) }
-  return <section className="mx-auto w-full max-w-[1600px] px-5 py-16 sm:px-9 lg:px-14">
-    <div className="grid gap-12 md:grid-cols-[1fr_1fr]">
-      <div>
-        <p className={`${kicker} text-muted`}>Customer account</p>
-        <h1 className="mt-3 font-editorial text-5xl leading-[1.02] sm:text-6xl">{mode === 'in' ? 'Sign in' : mode === 'up' ? 'Create account' : 'Reset password'}</h1>
-        <p className="mt-4 max-w-md text-muted">Track orders, save addresses and sizes, and keep your wishlist across devices.</p>
-        <ul className="mt-8 grid gap-2 text-sm text-muted">{['Order history and tracking', 'Saved addresses and sizes', 'Wishlist and restock alerts', 'Newsletter preferences'].map(x => <li key={x}>— {x}</li>)}</ul>
-        <Link href="/account/orders" className={`${outline} mt-8`}>Track an order as a guest</Link>
+    <h2 id="newsletter-heading" className="mx-auto mt-3 max-w-2xl font-editorial text-4xl sm:text-5xl">Stay Ahead of the <em>Culture.</em></h2>
+    <p className="mx-auto mt-4 max-w-md text-muted">New collections, exclusive releases, early access and brand updates. Join today and get {percent}% off your first order.</p>
+    {phase === 'done'
+      ? <div role="status" className="mx-auto mt-7 grid max-w-md justify-items-center gap-3" style={plain}>
+        <p className="text-base font-semibold">{already ? 'You are already on the list.' : 'You are on the list. Thank you.'}</p>
+        <p className="text-sm text-muted">Check your inbox for your {percent}% code. If it is not there, look in spam or promotions.</p>
       </div>
-      <form onSubmit={submit} className="grid content-start gap-4 border border-line p-6 sm:p-8">
-        {sent ? <><p role="status" className="font-semibold">Preview only</p><Notice>Accounts aren’t connected yet. Once authentication is added, this form will {mode === 'forgot' ? 'email a reset link' : mode === 'up' ? 'create your account and send a verification email' : 'sign you in'}.</Notice><button type="button" className={outline} onClick={() => setSent(false)}>Back</button></> : <>
-          {mode === 'up' && <Field label="Full name"><input required className={input} autoComplete="name" /></Field>}
-          <Field label="Email"><input required type="email" className={input} autoComplete="email" /></Field>
-          {mode !== 'forgot' && <Field label="Password"><input required type="password" minLength={8} className={input} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} /></Field>}
-          <button className={primary}>{mode === 'in' ? 'Sign in' : mode === 'up' ? 'Create account' : 'Send reset link'}</button>
-          {mode !== 'forgot' && <><div className="flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></div>
-            <button type="button" disabled className={`${outline} disabled:opacity-50`}>Continue with Google (coming soon)</button>
-            <button type="button" disabled className={`${outline} disabled:opacity-50`}>Continue with Apple (coming soon)</button></>}
-          <div className="flex flex-wrap justify-between gap-2 text-sm underline underline-offset-4">
-            {mode !== 'in' && <button type="button" onClick={() => setMode('in')}>Have an account? Sign in</button>}
-            {mode !== 'up' && <button type="button" onClick={() => setMode('up')}>Create an account</button>}
-            {mode === 'in' && <button type="button" onClick={() => setMode('forgot')}>Forgot password?</button>}
-          </div></>}
-      </form>
-    </div>
+      : <form onSubmit={submit} noValidate className="mx-auto mt-7 max-w-md">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <label htmlFor="footer-news-email" className="sr-only">Email address</label>
+          <input id="footer-news-email" type="email" inputMode="email" autoComplete="email" placeholder="Email address" value={email} onChange={e => { setEmail(e.target.value); if (error) setError('') }} aria-invalid={error ? true : undefined} aria-describedby={error ? 'footer-news-error' : undefined} className={input} />
+          <button type="submit" disabled={phase === 'sending'} className={primary}>{phase === 'sending' ? 'Joining…' : 'Subscribe'}</button>
+        </div>
+        {error && <p id="footer-news-error" role="alert" className="mt-3 text-sm font-medium text-danger" style={plain}>{error}</p>}
+      </form>}
   </section>
-}
-
-/* ---------- Account: orders + guest tracking ---------- */
-const demoOrders = [
-  { id: 'BLX-1042', date: 'Dec 14, 2026', status: 'Shipped', total: 249.98, items: 'BLX Stripe Rugby Polo, Snapback Hat' },
-  { id: 'BLX-1017', date: 'Nov 29, 2026', status: 'Delivered', total: 119.99, items: 'Belluxe Studios — Edition 01' },
-]
-const steps = ['Pending', 'Processing', 'Paid', 'Shipped', 'Delivered']
-export function OrdersPanel() {
-  const [track, setTrack] = useState<{ id: string; status: string } | null>(null)
-  const [open, setOpen] = useState<string | null>(null)
-  return <section className="mx-auto w-full max-w-[1600px] px-5 py-16 sm:px-9 lg:px-14">
-    <p className={`${kicker} text-muted`}>Customer account</p>
-    <h1 className="mt-3 font-editorial text-5xl leading-[1.02] sm:text-6xl">Orders</h1>
-    <div className="mt-6"><Notice>Sample orders shown for design preview. Real order history arrives with the backend.</Notice></div>
-    <div className="mt-8 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
-      <div className="divide-y divide-line border-y border-line">
-        {demoOrders.map(o => <div key={o.id} className="py-5">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-bold">{o.id}</p><p className="text-sm text-muted">{o.date} · {o.items}</p></div><div className="text-right"><p>{cash(o.total)}</p><p className="text-sm text-muted">{o.status}</p></div></div>
-          <button className="mt-2 text-sm underline underline-offset-4" aria-expanded={open === o.id} onClick={() => setOpen(open === o.id ? null : o.id)}>{open === o.id ? 'Hide' : 'View'} tracking</button>
-          {open === o.id && <ol className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">{steps.map((s, i) => <li key={s} className={i <= steps.indexOf(o.status) ? 'font-bold' : 'text-muted'}>{i <= steps.indexOf(o.status) ? '● ' : '○ '}{s}</li>)}</ol>}
-        </div>)}
-      </div>
-      <form className="grid content-start gap-4 border border-line p-6" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); setTrack({ id: String(f.get('order')), status: 'Processing' }) }}>
-        <h2 className="font-editorial text-2xl">Track without an account</h2>
-        <Field label="Order number"><input name="order" required placeholder="BLX-0000" className={input} /></Field>
-        <Field label="Email"><input type="email" required className={input} /></Field>
-        <button className={primary}>Track order</button>
-        {track && <Notice>Preview: order {track.id} would show live status here.</Notice>}
-      </form>
-    </div>
-  </section>
-}
-
-/* ---------- Checkout (visual flow, no payment taken) ---------- */
-const stepNames = ['Contact', 'Shipping', 'Delivery', 'Payment', 'Review']
-export function CheckoutFlow({ lines, subtotal }: { lines: BagLine[]; subtotal: number }) {
-  const [step, setStep] = useState(0)
-  const [delivery, setDelivery] = useState('standard')
-  const [pay, setPay] = useState('card')
-  const [code, setCode] = useState('')
-  const ship = delivery === 'express' ? 25 : subtotal >= 150 || !lines.length ? 0 : 12
-  const total = subtotal + ship
-  if (!lines.length) return <section className="mx-auto w-full max-w-[1600px] px-5 py-16 sm:px-9 lg:px-14"><h1 className="font-editorial text-5xl">Checkout</h1><p className="mt-4 text-muted">Your bag is empty.</p><Link href="/shop" className={`${primary} mt-6`}>Explore the shop</Link></section>
-  const next = (e: FormEvent) => { e.preventDefault(); setStep(s => Math.min(s + 1, 4)) }
-  return <section className="mx-auto w-full max-w-[1600px] px-5 py-12 sm:px-9 sm:py-16 lg:px-14">
-    <p className={`${kicker} text-muted`}>Secure checkout · Guest or signed in</p>
-    <h1 className="mt-3 font-editorial text-5xl leading-[1.02] sm:text-6xl">Checkout</h1>
-    <ol className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm">{stepNames.map((s, i) => <li key={s}><button type="button" disabled={i > step} onClick={() => setStep(i)} className={i === step ? 'font-bold underline underline-offset-4' : i < step ? '' : 'text-muted'}>{i + 1}. {s}</button></li>)}</ol>
-    <div className="mt-8 grid gap-10 lg:grid-cols-[1.3fr_1fr]">
-      <form onSubmit={step === 4 ? e => { e.preventDefault(); location.assign('/order-confirmation') } : next} className="grid content-start gap-4">
-        {step === 0 && <><Field label="Email"><input required type="email" className={input} autoComplete="email" /></Field><label className="flex items-center gap-3 text-sm"><input type="checkbox" /> Email me news and early access</label></>}
-        {step === 1 && <div className="grid gap-4 sm:grid-cols-2"><Field label="First name"><input required className={input} autoComplete="given-name" /></Field><Field label="Last name"><input required className={input} autoComplete="family-name" /></Field><div className="sm:col-span-2"><Field label="Address"><input required className={input} autoComplete="street-address" /></Field></div><Field label="City"><input required className={input} /></Field><Field label="Postal code"><input required className={input} /></Field><Field label="Country"><select className={input}><option>United States</option><option>Canada</option><option>United Kingdom</option><option>Nigeria</option></select></Field><Field label="Phone"><input type="tel" className={input} /></Field></div>}
-        {step === 2 && <fieldset className="grid gap-2"><legend className="mb-2 text-sm font-semibold">Delivery method</legend>{[['standard', 'Standard', ship === 0 && delivery === 'standard' ? 'Free' : '$12.00', 'Rates are placeholders'], ['express', 'Express', '$25.00', 'Rates are placeholders']].map(([v, n, p, d]) => <label key={v} className={`flex min-h-14 items-center justify-between gap-3 border px-4 text-sm ${delivery === v ? 'border-ink bg-panel' : 'border-line'}`}><span className="flex items-center gap-3"><input type="radio" name="d" checked={delivery === v} onChange={() => setDelivery(v)} /><span><b>{n}</b><br /><span className="text-muted">{d}</span></span></span>{p}</label>)}</fieldset>}
-        {step === 3 && <><Notice>No payment provider is connected yet, so nothing is charged. Available methods will depend on the customer’s country and the store’s payment provider.</Notice><fieldset className="grid gap-2"><legend className="mb-2 text-sm font-semibold">Payment method</legend>{[['card', 'Credit or debit card'], ['paypal', 'PayPal'], ['wallet', 'Apple Pay / Google Pay'], ['transfer', 'Bank transfer (manual confirmation)']].map(([v, n]) => <label key={v} className={`flex min-h-12 items-center gap-3 border px-4 text-sm ${pay === v ? 'border-ink bg-panel' : 'border-line'}`}><input type="radio" name="p" checked={pay === v} onChange={() => setPay(v)} />{n}</label>)}</fieldset></>}
-        {step === 4 && <><h2 className="font-editorial text-2xl">Review your order</h2><Notice>This is a design preview. Placing the order will not charge you or create a real order.</Notice></>}
-        <div className="flex gap-3">{step > 0 && <button type="button" className={outline} onClick={() => setStep(step - 1)}>Back</button>}<button className={primary}>{step === 4 ? 'Place preview order' : 'Continue'}</button></div>
-      </form>
-      <aside className="h-fit border border-line p-6" aria-label="Order summary">
-        <h2 className="font-editorial text-2xl">Order summary</h2>
-        <ul className="mt-4 divide-y divide-line">{lines.map(l => <li key={`${l.slug}-${l.variant}-${l.size}`} className="flex justify-between gap-3 py-3 text-sm"><span>{l.p.name}<br /><span className="text-muted">{[l.p.variants[l.variant]?.color ?? l.p.reference, l.size].filter(Boolean).join(' / ')} × {l.qty}</span></span><span>{cash(l.p.price * l.qty)}</span></li>)}</ul>
-        <div className="mt-3 flex gap-2"><input aria-label="Discount code" placeholder="Discount code" value={code} onChange={e => setCode(e.target.value)} className={input} /><button type="button" className={outline} disabled={!code}>Apply</button></div>
-        <dl className="mt-4 grid gap-1 text-sm"><div className="flex justify-between"><dt>Subtotal</dt><dd>{cash(subtotal)}</dd></div><div className="flex justify-between"><dt>Shipping</dt><dd>{ship ? cash(ship) : 'Free'}</dd></div><div className="flex justify-between"><dt>Tax</dt><dd className="text-muted">Calculated later</dd></div><div className="flex justify-between border-t border-line pt-2 text-base font-bold"><dt>Total</dt><dd>{cash(total)} USD</dd></div></dl>
-        <p className="mt-3 text-xs text-muted">Free standard shipping over $150 (placeholder rule).</p>
-      </aside>
-    </div>
-  </section>
-}
-
-export function OrderConfirmation() {
-  return <section className="mx-auto w-full max-w-[1600px] px-5 py-16 sm:px-9 lg:px-14"><div className="max-w-xl">
-    <p className={`${kicker} text-muted`}>Preview</p>
-    <h1 className="mt-3 font-editorial text-5xl leading-[1.02] sm:text-6xl">Order preview complete</h1>
-    <p className="mt-4 text-muted">This screen shows how your order confirmation will look. No payment was taken and no order was placed.</p>
-    <div className="mt-6"><Notice>Real confirmations, emails and tracking numbers arrive once payments and the backend are connected.</Notice></div>
-    <div className="mt-6 flex flex-wrap gap-3"><Link href="/account/orders" className={primary}>Track an order</Link><Link href="/shop" className={outline}>Continue shopping</Link></div>
-  </div></section>
 }
 
 /* ---------- Contact + FAQ ---------- */
-export function ContactForm() {
+export function ContactForm({ settings }: { settings: StoreSettings }) {
+  const supportEmail = settings.supportEmail
   const [sent, setSent] = useState(false)
-  return <section className="mx-auto w-full max-w-[1600px] px-5 py-16 sm:px-9 lg:px-14"><div className="grid gap-12 md:grid-cols-2">
-    <div><p className={`${kicker} text-muted`}>Client services</p><h1 className="mt-3 font-editorial text-5xl leading-[1.02] sm:text-6xl">Contact</h1><p className="mt-4 max-w-md text-muted">Order questions, returns or general enquiries. Support email and social links will be added by the store team.</p></div>
-    <form onSubmit={e => { e.preventDefault(); setSent(true) }} className="grid gap-4 border border-line p-6 sm:p-8">
-      {sent ? <><p role="status" className="font-semibold">Thanks, your message is ready to send.</p><Notice>Preview only: the form isn’t connected to email yet.</Notice></> : <>
-        <Field label="Name"><input required className={input} /></Field><Field label="Email"><input required type="email" className={input} /></Field>
-        <Field label="Topic"><select className={input}><option>General enquiry</option><option>Order enquiry</option><option>Returns enquiry</option></select></Field>
-        <Field label="Message"><textarea required rows={5} className={input} /></Field><button className={primary}>Send message</button></>}
-    </form></div></section>
+  const [sending, setSending] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [v, setV] = useState({ name: '', email: '', topic: 'General enquiry', message: '' })
+  const [errs, setErrs] = useState<Partial<Record<'name' | 'email' | 'message', string>>>({})
+  const set = (k: keyof typeof v, val: string) => { setV(p => ({ ...p, [k]: val })); setErrs(p => ({ ...p, [k]: undefined })) }
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (sending) return
+    const form = e.currentTarget
+    const er: typeof errs = {}
+    if (!v.name.trim()) er.name = 'Tell us your name.'
+    if (!v.email.trim()) er.email = 'Enter your email so we can reply.'
+    else if (!/^\S+@\S+\.\S+$/.test(v.email.trim())) er.email = 'That email doesn’t look right.'
+    if (!v.message.trim()) er.message = 'Write a short message.'
+    else if (v.message.trim().length < 10) er.message = 'Add a few more details (at least 10 characters).'
+    setErrs(er)
+    const focusInvalid = () => requestAnimationFrame(() => (form.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus())
+    if (Object.keys(er).length) { focusInvalid(); return }
+    setSending(true)
+    setFormError('')
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          name: v.name.trim(), email: v.email.trim(), subject: v.topic, message: v.message.trim(),
+          website: String(new FormData(form).get('website') ?? ''), // honeypot: real visitors leave it empty
+        }),
+      })
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: unknown; fieldErrors?: Record<string, unknown> } | null
+      if (data?.ok === true) { setSent(true); setSending(false); return }
+      const fe: typeof errs = {}
+      for (const k of ['name', 'email', 'message'] as const) { const m = data?.fieldErrors?.[k]; if (typeof m === 'string' && m) fe[k] = m }
+      setErrs(fe)
+      if (Object.keys(fe).length) focusInvalid()
+      setFormError(res.status === 429 ? 'Too many messages. Please try again in a few minutes.' : typeof data?.error === 'string' && data.error ? data.error : 'We could not send your message. Please try again in a moment.')
+    } catch {
+      setFormError('Network problem. Check your connection and try again.')
+    }
+    setSending(false)
+  }
+  const cls = (k: keyof typeof errs) => `${inputBase} ${errs[k] ? 'border-danger' : 'border-line'}`
+  const info: { icon: string; t: string; d: ReactNode }[] = [
+    { icon: 'mail', t: 'Email', d: <a href={`mailto:${supportEmail}`} className="underline underline-offset-4">{supportEmail}</a> },
+    { icon: 'clock', t: 'Response time', d: 'We reply within 2 business days (sample).' },
+  ]
+  return <section className={pageWrap}>
+    <PageHead kick="Client services" title="Contact" intro="Order questions, returns or general enquiries. We’re happy to help." />
+    <div className="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className={`${col1} gap-4 max-lg:order-2`}>
+        {info.map(i => <Card key={i.t}><div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-panel"><Ico n={i.icon} size={18} /></span><div className="min-w-0"><p className="font-editorial text-xl">{i.t}</p><p className="mt-1 break-words text-sm text-muted" style={plain}>{i.d}</p></div></div></Card>)}
+        <Card title="Quick answers" icon="help"><ul className="grid gap-1 text-sm" style={plain}>
+          {[['/faq', 'Read the FAQ'], ['/track-order', 'Track an order'], ['/shipping-returns', 'Shipping & returns'], ['/size-guide', 'Size guide']].map(([h, l]) => <li key={h}><Link href={h} className="flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 hover:bg-panel">{l}<Ico n="chev" size={15} className="text-muted" /></Link></li>)}
+        </ul></Card>
+        <Notice>Sample content. Contact details will be confirmed by the Belluxe team.</Notice>
+      </div>
+      <Card className="max-lg:order-1 !p-5 sm:!p-8">
+        {sent ? <div className="grid justify-items-center gap-3 py-6 text-center"><span className="grid size-14 place-items-center rounded-full bg-panel"><Ico n="check" size={26} /></span><p role="status" className="font-editorial text-2xl">Message sent. Thank you.</p><p className="max-w-sm text-sm text-muted" style={plain}>We have your message and will reply to {v.email.trim()} within 2 business days.</p><button type="button" className={pillOutline} onClick={() => { setSent(false); setV({ name: '', email: '', topic: 'General enquiry', message: '' }) }}>Write another</button></div> :
+          <form onSubmit={submit} noValidate className="grid gap-4">
+            <h2 className="font-editorial text-2xl">Send us a message</h2>
+            {formError && <p role="alert" className="rounded-xl border border-danger/40 bg-panel px-4 py-3 text-sm font-medium text-danger" style={plain}>{formError}</p>}
+            <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden"><input name="website" tabIndex={-1} autoComplete="off" defaultValue="" /></div>
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+              <div className="grid min-w-0 content-start gap-1.5 text-sm font-semibold"><label htmlFor="c-name">Name</label><input id="c-name" autoComplete="name" value={v.name} onChange={e => set('name', e.target.value)} aria-invalid={!!errs.name || undefined} aria-describedby={errs.name ? 'c-name-e' : undefined} className={cls('name')} /><FieldErr id="c-name-e" msg={errs.name} /></div>
+              <div className="grid min-w-0 content-start gap-1.5 text-sm font-semibold"><label htmlFor="c-email">Email</label><input id="c-email" type="email" autoComplete="email" value={v.email} onChange={e => set('email', e.target.value)} aria-invalid={!!errs.email || undefined} aria-describedby={errs.email ? 'c-email-e' : undefined} className={cls('email')} /><FieldErr id="c-email-e" msg={errs.email} /></div>
+            </div>
+            <div className="grid gap-1.5 text-sm font-semibold"><label htmlFor="c-topic">Topic</label><select id="c-topic" value={v.topic} onChange={e => set('topic', e.target.value)} className={`${inputBase} border-line`}><option>General enquiry</option><option>Order enquiry</option><option>Returns enquiry</option></select></div>
+            <div className="grid gap-1.5 text-sm font-semibold"><label htmlFor="c-msg">Message</label><textarea id="c-msg" rows={6} maxLength={1200} value={v.message} onChange={e => set('message', e.target.value)} aria-invalid={!!errs.message || undefined} aria-describedby={errs.message ? 'c-msg-e' : undefined} className={`${cls('message')} py-3`} /><FieldErr id="c-msg-e" msg={errs.message} /></div>
+            <button type="submit" disabled={sending} className={pillPrimary}>{sending ? 'Sending…' : 'Send message'}</button>
+          </form>}
+      </Card>
+    </div>
+  </section>
 }
-const faqs = [
-  ['What currency are prices in?', 'All prices are shown in USD.'],
-  ['Are sold-out pieces coming back?', 'Past pieces live in the Archive. Restock alerts are planned.'],
-  ['How do I choose a size?', 'See the size guide. Measurements are added as they are confirmed for each piece.'],
-  ['Where do I find shipping and returns details?', 'On the Shipping & returns page. The final policy will be confirmed by the store.'],
+
+const faqCats = ['Shipping', 'Returns', 'Sizing', 'Orders', 'Payments', 'Care'] as const
+const faqs = (s: StoreSettings): [string, string, string][] => [
+  ['Orders', 'What currency are prices in?', 'All prices are in Nigerian naira (₦) and are final at checkout, with no hidden fees.'],
+  ['Shipping', 'How much is shipping?', `Delivery within Lagos is ${money(s.shippingLagos)} and delivery to other states in Nigeria is ${money(s.shippingNigeria)}.${s.freeShippingThreshold > 0 ? ` It is free anywhere in Nigeria on orders of ${money(s.freeShippingThreshold)} or more, and your bag shows how close you are.` : ''}`],
+  ['Shipping', 'How long does shipping take?', 'Within Lagos delivery usually takes 2 to 4 business days, and 5 to 10 business days to other Nigerian states. See Shipping & returns for details. (Sample copy.)'],
+  ['Shipping', 'Do you ship internationally?', `Yes, but international delivery is quoted by email rather than sold at checkout. Write to ${s.supportEmail} with your address and the items you want and we will send a quote. Any import duties are the buyer’s responsibility.`],
+  ['Returns', 'What is your returns policy?', 'Unworn items with tags can be returned within 14 days of delivery. Archive pieces are final sale. (Sample copy.)'],
+  ['Sizing', 'How do I choose a size?', 'See the size guide. Belluxe pieces have a relaxed, slightly oversized fit. Size down for a closer fit.'],
+  ['Orders', 'Are sold-out pieces coming back?', 'Sold-out pieces stay listed so you can see them, and the Archive keeps past pieces. Use "Notify me" on a sold-out piece and we will email you when it is back.'],
+  ['Orders', 'How do I track my order?', 'Sign in and open Orders in your account to follow every step, or use Track an order with your order number and email. We also email you when your order ships and when it is delivered.'],
+  ['Orders', 'Is there a discount for new customers?', `Yes. Join the newsletter and we send you a ${s.newsletterDiscountPercent}% code for your first order. Friends who sign up with your referral link earn you both a reward credit of ${money(s.referralReward)}.`],
+  ['Payments', 'Which payment methods do you accept?', 'Payments are processed securely by Paystack. Depending on your bank you can pay by card, bank transfer or USSD. We never see or store your card details.'],
+  ['Care', 'How do I care for my pieces?', 'Wash inside out in cold water and hang dry to protect prints. (Sample copy.)'],
+  ['Orders', 'How can I contact you?', `Use the contact form or email ${s.supportEmail}. We reply within 2 business days. (Sample copy.)`],
 ]
-export function Faq() {
-  return <section className="mx-auto w-full max-w-[900px] px-5 py-16 sm:px-9"><p className={`${kicker} text-muted`}>Client services</p><h1 className="mt-3 font-editorial text-5xl leading-[1.02] sm:text-6xl">Frequently asked questions</h1><div className="mt-8 border-t border-line">{faqs.map(([q, a]) => <details key={q} className="border-b border-line"><summary className="flex min-h-14 items-center justify-between font-semibold">{q}</summary><p className="pb-5 text-muted">{a}</p></details>)}</div></section>
+export function Faq({ settings }: { settings: StoreSettings }) {
+  const [q, setQ] = useState('')
+  const [cat, setCat] = useState<string>('All')
+  const shown = faqs(settings).filter(([c, qq, a]) => (cat === 'All' || c === cat) && (!q.trim() || `${qq} ${a}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const chip = (on: boolean) => `inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm transition-colors ${on ? 'border-ink bg-ink text-paper' : 'border-line hover:bg-panel'}`
+  return <section className={pageWrap}>
+    <PageHead kick="Client services" title="Frequently asked questions" intro="Quick answers about orders, delivery, returns and sizing." />
+    <div className="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={`${col1} gap-4`}>
+        <div className="relative"><span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"><Ico n="search" size={18} /></span><input type="search" aria-label="Search questions" placeholder="Search questions" value={q} onChange={e => setQ(e.target.value)} className={`${inputBase} min-h-12 rounded-full border-line pl-11`} /></div>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" style={plain}>{['All', ...faqCats].map(c => <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={chip(cat === c)}>{c}</button>)}</div>
+        <Card className="!p-2 sm:!p-3">
+          {shown.length === 0 ? <div className="grid justify-items-center gap-2 px-4 py-10 text-center"><span className="grid size-12 place-items-center rounded-full bg-panel text-muted"><Ico n="search" size={22} /></span><p className="font-editorial text-xl">No matches</p><p className="text-sm text-muted" style={plain}>Try another word, or ask us directly.</p><button type="button" className={pillOutline} onClick={() => { setQ(''); setCat('All') }}>Clear filters</button></div> :
+            <ul className="divide-y divide-line">{shown.map(([c, qq, a]) => <li key={qq}><details className="group">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-3 py-2 hover:bg-panel sm:px-4 [&::-webkit-details-marker]:hidden"><span className="min-w-0 font-semibold" style={plain}>{qq}<span className="ml-2 text-xs font-normal text-muted">{c}</span></span><Ico n="chev" size={16} className="text-muted transition-transform group-open:rotate-90" /></summary>
+              <p className="px-3 pb-4 text-sm leading-relaxed text-muted sm:px-4" style={plain}>{a}</p>
+            </details></li>)}</ul>}
+        </Card>
+      </div>
+      <div className={`${col1} gap-4 lg:sticky lg:top-24`}>
+        <Card title="Still need help?" icon="mail"><p className="text-sm text-muted" style={plain}>Can’t find your answer? Send us a message and we’ll get back to you.</p><Link href="/contact" className={`${pillPrimary} mt-4 w-full`}>Contact us</Link></Card>
+        <Notice>Sample content. Final answers will be confirmed by the Belluxe team.</Notice>
+      </div>
+    </div>
+  </section>
 }
