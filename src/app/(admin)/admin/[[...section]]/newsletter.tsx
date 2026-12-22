@@ -41,14 +41,14 @@ export default function Newsletter({ subscribers, newsletters, discounts, produc
 
   return <>
     <PageHead title="Newsletter" sub="Write emails, send them to your subscribers, and manage who is on the list." />
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Newsletter sections" onKeyDown={onKey} className="inline-flex max-w-full overflow-x-auto rounded-full bg-panel p-1">{tabs.map(t => <button key={t.v} id={`${uid}-${t.v}`} role="tab" type="button" aria-selected={tab === t.v} aria-controls={`${uid}-panel`} tabIndex={tab === t.v ? 0 : -1} onClick={() => setTab(t.v)}
           className={`min-h-10 shrink-0 rounded-full px-5 text-sm transition-colors ${tab === t.v ? 'bg-ink text-paper' : 'text-muted hover:text-ink'}`}>{t.n}</button>)}</div>
         <button type="button" className={btnPrimary} onClick={startNew}>+ New newsletter</button>
       </div>
 
-      <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-${tab}`} className="grid gap-6">
+      <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-${tab}`} className="grid grid-cols-[minmax(0,1fr)] gap-6">
         {tab === 'campaigns' && <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat compact label="Active subscribers" value={active.toLocaleString('en-US')} />

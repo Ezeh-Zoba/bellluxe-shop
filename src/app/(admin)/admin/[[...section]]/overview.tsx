@@ -45,8 +45,8 @@ export default function Overview({ stats, recent, drafts, nowIso }: { stats: Das
       <Card className="p-5 sm:p-6"><h2 className="font-editorial text-2xl">Orders by status</h2><div className="mt-4"><StatusMix byStatus={stats.byStatus} /></div></Card>
     </div>
 
-    <div className="mt-4 grid gap-4 lg:grid-cols-2">
-      <Card className="p-5 sm:p-6"><h2 className="font-editorial text-2xl">Top products</h2>
+    <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+      <Card className="min-w-0 p-5 sm:p-6"><h2 className="font-editorial text-2xl">Top products</h2>
         {stats.topProducts.length === 0 ? <Empty title="No sales yet" body="Best sellers appear here once orders are paid." /> :
           <ol className="mt-3 divide-y divide-line">{stats.topProducts.map((p, i) => <li key={p.slug} className="flex items-center gap-3 py-3">
             <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-panel text-xs">{i + 1}</span>
