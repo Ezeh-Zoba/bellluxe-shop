@@ -29,13 +29,21 @@ const mailtrapMail: Mail = {
     if (!token) throw new Error('MAILTRAP_API_TOKEN is not set. Add it to the environment (see .env.example and docs/going-live.md).')
     const inboxId = process.env.MAILTRAP_INBOX_ID
 
-    const res = await fetch(inboxId ? sandboxUrl(inboxId) : SEND_URL, {
+    const request = () => fetch(inboxId ? sandboxUrl(inboxId) : SEND_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${token}`, 'Api-Token': token },
       body: JSON.stringify({ from: sender(), to: [{ email: to }], subject, html, text, category: kind }),
       cache: 'no-store',
       signal: AbortSignal.timeout(20_000),
     })
+    // One paid order sends two or three emails at once, and Mailtrap's sandbox (and sending API) answers 429 when mail
+    // arrives faster than the plan allows. Wait as long as it asks (Retry-After), or a growing pause, and try again.
+    let res = await request()
+    for (let attempt = 1; res.status === 429 && attempt <= 4; attempt++) {
+      const asked = Number(res.headers.get('retry-after'))
+      await new Promise(r => setTimeout(r, Math.min(10_000, Number.isFinite(asked) && asked > 0 ? asked * 1000 : 1200 * attempt)))
+      res = await request()
+    }
     const json = (await res.json().catch(() => null)) as { success?: boolean; errors?: unknown; message?: string } | null
     if (!res.ok || json?.success === false) {
       const why = Array.isArray(json?.errors) ? json.errors.join('; ') : (json?.message ?? res.statusText)
