@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { money } from '@/components/money'
 import { isSoldOut } from '@/components/stock'
+import { productTitle } from '@/components/ui'
 import type { Item } from '@/lib/store-data'
 
 const KEY = 'belluxe-recent-searches'
@@ -138,8 +139,8 @@ export default function SearchPanel({ products, onOpen, onSeeAll, onGo, thumb }:
             className={`grid cursor-pointer grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 py-2 sm:grid-cols-[4rem_minmax(0,1fr)_auto] ${i === idx ? 'bg-panel' : ''}`}>
             <span className="cutout relative block aspect-[4/5] w-full bg-[#eeece6]">{thumb(p)}</span>
             <span className="min-w-0">
-              <span className="line-clamp-2 text-sm font-semibold leading-snug" style={sans}><Highlight text={p.name} query={query} /></span>
-              <span className="block truncate text-xs text-muted">{[p.reference, p.categories[0], p.collection].filter(Boolean).join(' · ') || 'Belluxe Studios'}</span>
+              <span className="line-clamp-2 text-sm font-semibold leading-snug" style={sans}><Highlight text={productTitle(p)} query={query} /></span>
+              <span className="block truncate text-xs text-muted">{[productTitle(p) === p.name ? p.reference : null, p.categories[0], p.collection].filter(Boolean).join(' · ') || 'Belluxe Studios'}</span>
             </span>
             <span className="flex flex-col items-end gap-1 text-sm">
               <span className={sold ? 'text-muted' : ''}>{cash(p.price)}</span>

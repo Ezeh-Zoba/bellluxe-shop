@@ -3,7 +3,7 @@
 // Buying-confidence helpers for the product page. The most-picked size and delivery dates are SAMPLE
 // figures; Notify me is real (POST /api/stock-alerts).
 import Link from 'next/link'
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { money } from '@/components/money'
 import type { StoreSettings } from '@/lib/types'
 import { reviewStats } from './reviews-page'
@@ -76,38 +76,22 @@ export function NotifyMe({ slug, name, color, size, compact = false }: { slug: s
   </div>
 }
 
-function addBusinessDays(from: Date, n: number) {
-  const d = new Date(from)
-  while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n-- }
-  return d
-}
-
-export function DeliveryInfo({ price, settings }: { price: number; settings: StoreSettings }) {
-  const [range, setRange] = useState('')
-  useEffect(() => {
-    const f = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-    const now = new Date()
-    setRange(`${f(addBusinessDays(now, 3))} to ${f(addBusinessDays(now, 5))}`)
-  }, [])
-  const hasFree = settings.freeShippingThreshold > 0
-  const free = hasFree && price >= settings.freeShippingThreshold
-  return <ul className="mt-4 grid gap-2 text-sm" style={plain}>
-    <li className="flex gap-3"><Ico d="M3 7h11v9H3z M14 10h4l3 3v3h-7 M7 19a1.5 1.5 0 1 0 0-.01 M17 19a1.5 1.5 0 1 0 0-.01" /><span><b>{free ? 'Free standard shipping' : `Shipping ${money(settings.shippingLagos)} in Lagos, ${money(settings.shippingNigeria)} elsewhere in Nigeria`}</b> <span className="text-muted">· arrives {range || 'in 3 to 5 business days'} (sample estimate)</span></span></li>
-    {hasFree && <li className="flex gap-3"><Ico d="M7 19V5l10 14V5 M4.5 10h15 M4.5 14h15" /><span className="text-muted">Free shipping within Nigeria on orders over <b className="text-ink">{money(settings.freeShippingThreshold)}</b>. International delivery is quoted by email.</span></li>}
-  </ul>
-}
-
 function Ico({ d }: { d: string }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" className="mt-0.5 size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 }
 
-export function TrustRow() {
-  const items: [string, string, string][] = [
-    ['M4 12a8 8 0 1 1 3 6.2 M4 18v-5h5', 'Free returns', 'Within 30 days, unworn'],
-    ['M6 11V8a6 6 0 0 1 12 0v3 M5 11h14v10H5z', 'Secure checkout', 'Encrypted payment'],
-    ['M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4', 'Authentic quality', 'Made and checked in studio'],
+/**
+ * Compact buying-confidence rows under the add-to-bag area. Delivery numbers come from the store settings;
+ * the return window matches the Shipping & returns page (14 days, unworn, tags attached).
+ */
+export function TrustRow({ settings }: { settings: StoreSettings }) {
+  const free = settings.freeShippingThreshold > 0
+  const items: [string, string, ReactNode][] = [
+    ['M3 7h11v9H3z M14 10h4l3 3v3h-7 M7 19a1.5 1.5 0 1 0 0-.01 M17 19a1.5 1.5 0 1 0 0-.01', 'Delivery across Nigeria', <>Lagos {money(settings.shippingLagos)} · other states {money(settings.shippingNigeria)}{free && <> · free over {money(settings.freeShippingThreshold)}</>}</>],
+    ['M4 12a8 8 0 1 1 3 6.2 M4 18v-5h5', 'Easy returns', <>14 days from delivery, unworn with tags attached. <Link href="/shipping-returns" className="underline underline-offset-4 hover:text-ink">Details</Link></>],
+    ['M6 11V8a6 6 0 0 1 12 0v3 M5 11h14v10H5z', 'Secure checkout with Paystack', 'Pay by card, bank transfer or USSD.'],
   ]
-  return <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3 border-y border-line py-4 text-sm min-[480px]:grid-cols-3 sm:grid-cols-[minmax(0,1fr)] lg:grid-cols-3" style={plain}>
-    {items.map(([d, t, s]) => <li key={t} className="flex min-w-0 items-center gap-3 min-[480px]:flex-col min-[480px]:items-start sm:flex-row sm:items-center lg:flex-col lg:items-start"><Ico d={d} /><span className="min-w-0"><b className="block">{t}</b><span className="text-xs text-muted">{s}</span></span></li>)}
+  return <ul className="mt-5 grid divide-y divide-line rounded-2xl border border-line px-4 text-sm" style={plain}>
+    {items.map(([d, t, s]) => <li key={t} className="flex min-w-0 gap-3 py-3"><Ico d={d} /><span className="min-w-0"><b className="block text-ink">{t}</b><span className="text-muted">{s}</span></span></li>)}
   </ul>
 }

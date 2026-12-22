@@ -18,8 +18,8 @@
 }
 
 @layer base {
-  :root, [data-theme='light'] { --paper: #faf9f6; --panel: #eeece6; --ink: #191815; --muted: #625e55; --line: #d7d3ca; --danger: #b3261e; --ok: #1f7a4d; --warn: #9a5b00; --info: #1d5fa8; }
-  [data-theme='dark'] { --paper: #121110; --panel: #1c1b19; --ink: #f5f2ea; --muted: #b0a99c; --line: #34312c; --danger: #ff8a8f; --ok: #6fd6a0; --warn: #f0b54a; --info: #7cb7f0; color-scheme: dark; }
+  :root, [data-theme='light'] { --paper: #faf9f6; --panel: #eeece6; --ink: #191815; --muted: #54504a; --line: #d7d3ca; --danger: #b3261e; --ok: #1f7a4d; --warn: #9a5b00; --info: #1d5fa8; }
+  [data-theme='dark'] { --paper: #121110; --panel: #1c1b19; --ink: #f5f2ea; --muted: #c4bdb0; --line: #34312c; --danger: #ff8a8f; --ok: #6fd6a0; --warn: #f0b54a; --info: #7cb7f0; color-scheme: dark; }
   body { background: var(--paper); color: var(--ink); transition: background-color .3s ease, color .3s ease; }
   html { scroll-behavior: smooth; }
   button:not(:disabled), select, summary { cursor: pointer; }
@@ -74,6 +74,11 @@
 main > section { animation: reveal-up .7s ease-out both; }
 
 .cutout img { mix-blend-mode: multiply; }
+/* Edge fade on horizontally scrolling chip rows and rails (phones): the content visibly continues past the edge.
+   The left fade sits in the 20px page gutter, so the first item is never dimmed; the right fade hints at more. */
+@media (max-width: 639.98px) {
+  .fade-x { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 28px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 28px), transparent 100%); }
+}
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes bag-pop { 0%,100% { transform: scale(1); } 40% { transform: scale(1.18) rotate(-4deg); } 70% { transform: scale(.96); } }
 

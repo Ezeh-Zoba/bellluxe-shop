@@ -6,6 +6,7 @@ import { money } from '@/components/money'
 import { isSoldOut, lowStockLabel, maxQty } from '@/components/stock'
 import type { Item } from '@/lib/store-data'
 import type { StoreSettings } from '@/lib/types'
+import { fadeX, productTitle } from '@/components/ui'
 import { NotifyMe } from './product-help'
 
 // Presentational pieces for the bag, saved-for-later, wishlist and recently-viewed UI.
@@ -23,7 +24,9 @@ const textBtn = 'inline-flex min-h-11 items-center text-sm text-muted underline 
 const cash = money // whole naira
 const limitOf = maxQty
 const keyOf = (l: BagLine) => `${l.slug}-${l.variant}-${l.size}`
-const detail = (l: BagEntry) => [l.p.variants[l.variant]?.color ?? l.p.reference, l.size].filter(Boolean).join(' / ')
+// The edition is part of the title (productTitle), so the detail line only carries colour and size.
+const detail = (l: BagEntry) => [l.p.variants[l.variant]?.color, l.size].filter(Boolean).join(' / ')
+const onSale = (p: Item) => p.availability === 'available' && Boolean(p.previousPrice && p.previousPrice > p.price)
 export const soldOut = isSoldOut
 
 const Glyph = ({ d }: { d: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -46,7 +49,7 @@ export function EmptyState({ icon, title, body, cta, href, compact }: { icon: ke
 
 function Stepper({ l, setQty }: { l: BagEntry; setQty: (l: BagLine, v: number) => void }) {
   const max = limitOf(l.p)
-  return <div role="group" aria-label={`Quantity for ${l.p.name}`} className="inline-flex items-center rounded-full border border-line">
+  return <div role="group" aria-label={`Quantity for ${productTitle(l.p)}`} className="inline-flex items-center rounded-full border border-line">
     <button disabled={l.qty <= 1} className="inline-flex size-11 items-center justify-center rounded-full hover:bg-panel disabled:opacity-40" aria-label={`Decrease ${l.p.name} quantity`} onClick={() => setQty(l, l.qty - 1)}><Glyph d={paths.minus} /></button>
     <span aria-live="polite" className="min-w-7 text-center text-sm font-medium">{l.qty}</span>
     <button disabled={l.qty >= max} className="inline-flex size-11 items-center justify-center rounded-full hover:bg-panel disabled:opacity-40" aria-label={`Increase ${l.p.name} quantity`} onClick={() => setQty(l, l.qty + 1)}><Glyph d={paths.plus} /></button>
@@ -55,9 +58,9 @@ function Stepper({ l, setQty }: { l: BagEntry; setQty: (l: BagLine, v: number) =
 
 export function BagLines({ lines, thumb, setQty, onRemove, onSave }: { lines: BagEntry[]; thumb: Thumb; setQty: (l: BagLine, v: number) => void; onRemove: (l: BagLine) => void; onSave: (l: BagLine) => void }) {
   return <ul className="divide-y divide-line">{lines.map(l => <li key={keyOf(l)} className="grid grid-cols-[88px_minmax(0,1fr)] gap-4 py-5">
-    <Link href={`/shop/${l.slug}`} aria-label={`View ${l.p.name}`} className="cutout relative block aspect-[4/5] overflow-hidden rounded-2xl bg-[#eeece6]">{thumb(l.p, l.variant)}</Link>
+    <Link href={`/shop/${l.slug}`} aria-label={`View ${productTitle(l.p)}`} className="cutout relative block aspect-[4/5] overflow-hidden rounded-2xl bg-[#eeece6]">{thumb(l.p, l.variant)}</Link>
     <div className="min-w-0">
-      <div className="flex items-start justify-between gap-3"><Link href={`/shop/${l.slug}`} className="min-w-0 text-sm font-semibold leading-snug hover:underline">{l.p.name}</Link><p className="shrink-0 text-sm font-semibold" style={sans}>{cash(l.p.price * l.qty)}</p></div>
+      <div className="flex items-start justify-between gap-3"><Link href={`/shop/${l.slug}`} className="min-w-0 text-sm font-semibold leading-snug hover:underline">{productTitle(l.p)}</Link><p className="shrink-0 text-sm font-semibold" style={sans}>{cash(l.p.price * l.qty)}</p></div>
       <p className="mt-1 text-sm text-muted" style={sans}>{detail(l) || 'One size'}{l.qty > 1 && <span> · {cash(l.p.price)} each</span>}</p>
       {l.qty >= limitOf(l.p) && <p className="mt-1 text-xs text-muted" style={sans}>{lowStockLabel(l.p) ? `${lowStockLabel(l.p)}: that is every one we have.` : 'Maximum quantity for this piece.'}</p>}
       {l.qty < limitOf(l.p) && lowStockLabel(l.p) && <p className="mt-1 text-xs text-warn" style={sans}>{lowStockLabel(l.p)}</p>}
@@ -87,7 +90,7 @@ export function SavedLater({ items, thumb, onMove, onRemove, showEmpty }: { show
     {!items.length ? <div className="mt-4"><EmptyState compact icon="clock" title="Nothing saved for later" body="Use “Save for later” on a bag item to park it here without losing it." /></div> :
       <ul className="mt-2 divide-y divide-line">{items.map(l => <li key={keyOf(l)} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 py-4">
         <div className="cutout relative aspect-[4/5] overflow-hidden rounded-xl bg-[#eeece6]">{thumb(l.p, l.variant)}</div>
-        <div className="min-w-0"><div className="flex justify-between gap-2"><Link href={`/shop/${l.slug}`} className="min-w-0 text-sm font-semibold hover:underline">{l.p.name}</Link><span className="shrink-0 text-sm" style={sans}>{cash(l.p.price)}</span></div>
+        <div className="min-w-0"><div className="flex justify-between gap-2"><Link href={`/shop/${l.slug}`} className="min-w-0 text-sm font-semibold hover:underline">{productTitle(l.p)}</Link><span className="shrink-0 text-sm" style={sans}>{cash(l.p.price)}</span></div>
           <p className="text-sm text-muted" style={sans}>{[detail(l), l.qty > 1 ? `Qty ${l.qty}` : ''].filter(Boolean).join(' · ')}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-4"><button className={`${outline} mt-1 min-h-10 px-4`} onClick={() => onMove(l)}>Move to bag</button><button className={textBtn} onClick={() => onRemove(l)}>Remove</button></div></div>
       </li>)}</ul>}
@@ -105,32 +108,32 @@ export function RecentRow({ items, thumb, title = 'Recently viewed', onOpen }: {
   if (!items.length) return null
   return <section aria-label={title} className="mt-8">
     <p className={kicker}>{title}</p>
-    <ul className="-mx-5 mt-4 flex snap-x gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:px-0">{items.map(p => <li key={p.slug} className="w-28 shrink-0 snap-start sm:w-32">
+    <ul className={`${fadeX} -mx-5 mt-4 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:scroll-px-0 sm:px-0`}>{items.map(p => <li key={p.slug} className="w-32 shrink-0 snap-start sm:w-36">
       <Link href={`/shop/${p.slug}`} onClick={() => onOpen?.(p)} className="block">
         <span className="cutout relative block aspect-[4/5] overflow-hidden rounded-xl bg-[#eeece6]">{thumb(p)}</span>
-        <span className="mt-2 block truncate text-xs font-semibold">{p.name}</span><span className="block text-xs text-muted" style={sans}>{cash(p.price)}</span>
+        <span className="mt-2 line-clamp-2 block text-[13px] font-semibold leading-snug">{productTitle(p)}</span><span className="block text-[13px] text-muted" style={sans}>{cash(p.price)}</span>
       </Link></li>)}</ul>
   </section>
 }
 
 export function WishlistView({ items, thumb, onRemove, onMove }: { items: Item[]; thumb: Thumb; onRemove: (p: Item) => void; onMove: (p: Item, size: string) => void }) {
   const [picking, setPicking] = useState('')
-  if (!items.length) return <div className="mt-8 max-w-xl"><EmptyState icon="heart" title="Your wishlist is empty" body="Tap the heart on any piece to keep it here. We’ll hold your favourites on this browser." cta="Find your favorites" href="/shop" /></div>
+  if (!items.length) return <div className="mx-auto mt-8 max-w-xl"><EmptyState icon="heart" title="Your wishlist is empty" body="Tap the heart on any piece to keep it here. We’ll hold your favourites on this browser." cta="Find your favourites" href="/shop" /></div>
   return <ul className="mt-8 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-4 gap-y-8 md:grid-cols-[repeat(3,minmax(0,1fr))] lg:grid-cols-[repeat(4,minmax(0,1fr))]">{items.map(p => {
     const out = soldOut(p), sizes = p.variants[0]?.sizes ?? []
     return <li key={p.slug} className="min-w-0">
       <div className="relative">
-        <Link href={`/shop/${p.slug}`} aria-label={`View ${p.name}`} className="cutout relative block aspect-[4/5] overflow-hidden rounded-2xl bg-[#f0eee8]">{thumb(p)}</Link>
-        {out && <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-white px-3 py-1 text-xs font-medium text-[#191815]">SOLD OUT</span>}
-        <button aria-label={`Remove ${p.name} from wishlist`} onClick={() => onRemove(p)} className="absolute top-2 right-2 inline-flex size-11 items-center justify-center rounded-full bg-white text-[#191815] hover:bg-[#efebe3]"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d={paths.heart} /></svg></button>
+        <Link href={`/shop/${p.slug}`} aria-label={`View ${productTitle(p)}`} className={`cutout relative block aspect-[4/5] overflow-hidden rounded-2xl bg-[#eeece6] ${out ? '[&_img]:opacity-60' : ''}`}>{thumb(p)}</Link>
+        {out && <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-[#191815] px-3 py-1 text-xs font-medium uppercase tracking-wide text-[#faf7ee] shadow-sm">{p.availability === 'archive' ? 'Archived' : 'Sold out'}</span>}
+        <button aria-label={`Remove ${productTitle(p)} from wishlist`} onClick={() => onRemove(p)} className="absolute top-2 right-2 inline-flex size-11 items-center justify-center rounded-full bg-white text-[#191815] shadow-sm hover:bg-[#efebe3]"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d={paths.heart} /></svg></button>
       </div>
-      <Link href={`/shop/${p.slug}`} className="mt-3 block truncate text-sm font-bold hover:underline">{p.name}</Link>
-      <p className="text-sm text-muted" style={sans}>{p.previousPrice && <del className="mr-2">{cash(p.previousPrice)}</del>}{cash(p.price)}</p>
-      {out ? <NotifyMe compact slug={p.slug} name={p.name} color={p.variants[0]?.color || undefined} /> : picking === p.slug && sizes.length ? <div role="group" aria-label={`Choose a size for ${p.name}`} className="mt-3 rounded-2xl bg-panel p-3">
+      <Link href={`/shop/${p.slug}`} className="mt-3 block text-sm font-bold leading-snug hover:underline">{productTitle(p)}</Link>
+      <p className="text-sm text-muted" style={sans}>{onSale(p) && <del className="mr-2">{cash(p.previousPrice as number)}</del>}{cash(p.price)}</p>
+      {out && p.availability === 'archive' ? <Link href={`/shop/${p.slug}`} className={`${outline} mt-3 w-full px-2 text-xs sm:text-sm`}>View piece</Link> : out ? <NotifyMe compact slug={p.slug} name={productTitle(p)} color={p.variants[0]?.color || undefined} /> : picking === p.slug && sizes.length ? <div role="group" aria-label={`Choose a size for ${p.name}`} className="mt-3 rounded-2xl bg-panel p-3">
         <p className="mb-2 text-xs font-medium" style={sans}>Choose a size</p>
         <div className="flex flex-wrap gap-1.5">{sizes.map(s => <button key={s} className="min-h-10 min-w-10 rounded-full border border-line bg-paper px-2 text-xs font-medium hover:bg-ink hover:text-paper" onClick={() => { onMove(p, s); setPicking('') }}>{s}</button>)}</div>
         <button className="mt-1 min-h-10 text-xs text-muted underline underline-offset-4" onClick={() => setPicking('')}>Cancel</button>
-      </div> : <button className={`${primary} mt-3 w-full gap-1.5 px-2 text-xs sm:px-3 sm:text-sm`} onClick={() => sizes.length ? setPicking(p.slug) : onMove(p, '')}><Glyph d={paths.bag} />Move to bag</button>}
+      </div> : <button className={`${primary} mt-3 w-full gap-1.5 whitespace-nowrap px-2 text-xs sm:px-3 sm:text-sm`} onClick={() => sizes.length ? setPicking(p.slug) : onMove(p, '')}><span className="max-sm:hidden"><Glyph d={paths.bag} /></span>Move to bag</button>}
     </li>
   })}</ul>
 }
