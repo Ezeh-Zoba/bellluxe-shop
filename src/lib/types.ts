@@ -63,6 +63,8 @@ export type User = {
   rewardCredit: number // NGN credit earned from referrals
   addresses: Address[]
   createdAt: string
+  /** Set once the welcome email went out, so a repeat sign-in never sends it twice. */
+  welcomeSentAt?: string
 }
 
 export type Subscriber = {
@@ -110,7 +112,7 @@ export type Newsletter = {
 export type EmailKind =
   | 'welcome' | 'verify' | 'password-reset' | 'newsletter-welcome' | 'newsletter'
   | 'order-confirmed' | 'order-shipped' | 'order-delivered' | 'order-cancelled' | 'low-stock'
-  | 'back-in-stock' | 'contact-message'
+  | 'back-in-stock' | 'contact-message' | 'admin-new-order'
 
 export type StockAlert = {
   id: string

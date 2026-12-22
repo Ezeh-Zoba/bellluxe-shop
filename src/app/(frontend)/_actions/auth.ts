@@ -4,7 +4,9 @@
 // They only talk to the Auth + Db service interfaces (mock today, Firebase later) and the referral domain
 // function, so flipping AUTH_MODE=live needs no change here (except the Google popup, see GoogleButton).
 import { redirect } from 'next/navigation'
+import { defer } from '@/lib/domain/defer'
 import { applyReferralOnSignup } from '@/lib/domain/referrals'
+import { trySendEmail } from '@/lib/emails/send'
 import { getAuth, getDb } from '@/lib/services'
 import type { Auth, Db } from '@/lib/services'
 import type { User } from '@/lib/types'
@@ -80,24 +82,38 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
       // A referral hiccup must never block someone from getting into their new account.
       console.error('[signup] applyReferralOnSignup failed', err)
     }
+    const fresh = (await db.getUser(user.id)) ?? user // the referral step may have saved the user
+    await sendWelcomeOnce(db, fresh)
   }
   redirect(next)
 }
 
+/** Sends the welcome email once per account (marked on the user, so a repeat sign-in never sends it again). */
+async function sendWelcomeOnce(db: Db, user: User) {
+  if (user.welcomeSentAt || !user.email) return
+  try {
+    await db.saveUser({ ...user, welcomeSentAt: new Date().toISOString() })
+    defer(`welcome:${user.id}`, () => trySendEmail('welcome', user.email, { name: user.name }))
+  } catch (err) {
+    console.error('[welcome] could not send the welcome email', err) // never block a new customer from getting in
+  }
+}
+
 /** Credits the referrer when somebody arrives through a referral link and signs up with Google. */
 async function applyReferralForNewGoogleUser(auth: Auth, ref: string) {
-  if (!ref) return
   try {
     const session = await auth.getSession()
     if (!session) return
     const db = await getDb()
     const user = await db.getUser(session.userId)
-    if (!user || user.referredBy || Date.now() - Date.parse(user.createdAt) > NEW_ACCOUNT_WINDOW_MS) return
-    const referrer = await findReferrer(db, ref)
-    if (!referrer || referrer.id === user.id) return
-    await applyReferralOnSignup(user, referrer.referralCode)
+    if (!user || Date.now() - Date.parse(user.createdAt) > NEW_ACCOUNT_WINDOW_MS) return // an existing account signing in again
+    if (ref && !user.referredBy) {
+      const referrer = await findReferrer(db, ref)
+      if (referrer && referrer.id !== user.id) await applyReferralOnSignup(user, referrer.referralCode)
+    }
+    await sendWelcomeOnce(db, (await db.getUser(user.id)) ?? user)
   } catch (err) {
-    console.error('[google] referral could not be applied', err)
+    console.error('[google] new-account steps failed', err)
   }
 }
 

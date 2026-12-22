@@ -349,6 +349,31 @@ export async function updateCollectionAction(slug: unknown, input: unknown): Pro
   }
 }
 
+/** Sets exactly which products belong to a collection. Products moved in leave any other collection (one each). */
+export async function setCollectionProductsAction(slug: unknown, productSlugs: unknown): Promise<ActionResult<{ added: number; removed: number }>> {
+  await requireAdminSession()
+  if (typeof slug !== 'string' || !slug) return failMsg('Choose a collection.')
+  if (!Array.isArray(productSlugs) || productSlugs.length > 500 || productSlugs.some(s => typeof s !== 'string')) return failMsg('Choose products from the list.')
+  const wanted = new Set(productSlugs as string[])
+  try {
+    const db = await getDb()
+    if (!(await db.listCampaigns()).some(k => k.slug === slug)) return failMsg('That collection no longer exists. Refresh the page.')
+    let added = 0, removed = 0
+    for (const p of await db.listProducts()) {
+      const inNow = p.collection === slug, want = wanted.has(p.slug)
+      if (inNow === want) continue
+      const fresh = await db.getProduct(p.slug) // re-read so a concurrent stock change is not overwritten
+      if (!fresh) continue
+      await db.saveProduct(clean({ ...fresh, collection: want ? slug : undefined }))
+      if (want) added++; else removed++
+    }
+    refreshStorefront()
+    return { ok: true, added, removed }
+  } catch {
+    return failMsg('Could not update the collection’s products. Please try again.')
+  }
+}
+
 /** Products in the deleted collection stay in the catalogue; they just lose the collection. */
 export async function deleteCollectionAction(slug: unknown): Promise<ActionResult<{ detached: number }>> {
   await requireAdminSession()

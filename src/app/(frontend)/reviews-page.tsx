@@ -12,17 +12,12 @@ import { isSoldOut } from '@/components/stock'
 import type { Item } from '@/lib/store-data'
 
 type AddFn = (p: Item, variant: number, size: string, qty: number, from?: DOMRect) => void
-type Review = { id: number; name: string; slug: string; stars: number; title: string; text: string; date: string; verified: boolean; photos: string[]; bought: string; fit: string; helpful: number }
+type Review = { id: number; name: string; slug: string; stars: number; title: string; text: string; date?: string; verified: boolean; photos: string[]; bought?: string; fit?: string; helpful: number }
 
 const reviews: Review[] = [
-  { id: 1, name: 'Amara O.', slug: 'belluxe-studios', stars: 5, title: 'The print is unreal', text: 'The graphic looks even better in person. Heavy cotton, sits nicely oversized and the colours haven’t faded after several washes.', date: 'Dec 18, 2026', verified: true, photos: [], bought: 'M', fit: 'Runs true to size', helpful: 14 },
-  { id: 2, name: 'Jordan K.', slug: 'blx-stripe-rugby-polo', stars: 5, title: 'Instant favourite', text: 'The stripes are bold without being loud. The collar holds its shape and the fit is relaxed exactly as described.', date: 'Dec 16, 2026', verified: true, photos: [], bought: 'L', fit: 'Relaxed fit', helpful: 9 },
-  { id: 3, name: 'Tomi A.', slug: 'snapback-hat', stars: 4, title: 'Great quality cap', text: 'Embroidery is clean and the red is rich. Runs a touch snug on a bigger head, but the strap helps.', date: 'Dec 12, 2026', verified: true, photos: [], bought: 'One size', fit: 'Slightly snug', helpful: 6 },
-  { id: 4, name: 'Chris M.', slug: 'lightweight-cotton-bucket-hat', stars: 5, title: 'Perfect for summer', text: 'Light, breathable and it packs flat. I’ve worn it nearly every day.', date: 'Dec 9, 2026', verified: false, photos: [], bought: 'One size', fit: 'Comfortable', helpful: 3 },
-  { id: 5, name: 'Dayo B.', slug: 'belluxe-studios-2', stars: 5, title: 'Worth every dollar', text: 'Packaging felt premium and shipping was quick. The edition 02 graphic is even sharper in daylight. Already eyeing the next drop.', date: 'Dec 4, 2026', verified: true, photos: [], bought: 'L', fit: 'Runs true to size', helpful: 11 },
-  { id: 6, name: 'Sam R.', slug: 'blx-stripe-rugby-polo', stars: 4, title: 'Thick and well made', text: 'Heavier than I expected, in a good way. I sized down for a slimmer fit and it worked.', date: 'Nov 29, 2026', verified: true, photos: [], bought: 'M', fit: 'Runs large', helpful: 5 },
-  { id: 7, name: 'Kemi A.', slug: 'belluxe-studios', stars: 5, title: 'Gifted it, he loved it', text: 'Bought this for my brother’s birthday. The box and fold made it feel like a proper gift.', date: 'Nov 22, 2026', verified: true, photos: [], bought: 'XL', fit: 'Runs true to size', helpful: 4 },
-  { id: 8, name: 'Leo P.', slug: 'snapback-hat', stars: 3, title: 'Nice, but the brim is stiff', text: 'Looks great and the colour is spot on. The brim needed a few wears to soften up.', date: 'Nov 15, 2026', verified: false, photos: [], bought: 'One size', fit: 'Slightly snug', helpful: 2 },
+  { id: 1, name: 'Amara O.', slug: 'belluxe-studios', stars: 5, title: 'Elite quality', text: 'Elite quality. The heavyweight fabric and the print on the Belluxe Studios tee are both incredible. 10/10.', verified: false, photos: [], helpful: 0 },
+  { id: 2, name: 'Balogun A.', slug: 'belluxe-studios-2', stars: 5, title: 'Like wearing art', text: 'Love the ‘Culture & Society’ vibe. It feels like wearing a piece of art. Shipping was super fast!', verified: false, photos: [], helpful: 0 },
+  { id: 3, name: 'Francis T.', slug: 'snapback-hat', stars: 5, title: 'A perfect fit', text: 'The red 5-panel is a perfect fit. The embroidery is flawless and the silhouette is super clean.', verified: false, photos: [], helpful: 0 },
 ]
 
 const plain = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' } as const
@@ -87,10 +82,10 @@ function Viewer({ review, product, start, add, onClose }: { review: Review; prod
 
       <div className="flex min-w-0 flex-col p-5 sm:p-7">
         <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-paper/90 text-xl text-ink shadow hover:bg-paper md:bg-transparent md:shadow-none">×</button>
-        <div className="flex items-center gap-3"><Stars n={review.stars} size={18} /><span className="text-sm text-muted" style={plain}>{review.date}</span></div>
+        <div className="flex items-center gap-3"><Stars n={review.stars} size={18} />{review.date && <span className="text-sm text-muted" style={plain}>{review.date}</span>}</div>
         <h2 className="mt-3 pr-10 font-editorial text-2xl sm:text-3xl">{review.title}</h2>
         <p className="mt-3 leading-relaxed text-muted">{review.text}</p>
-        <p className="mt-4 flex flex-wrap items-center gap-2 text-sm" style={plain}><span className="font-semibold">{review.name}</span>{review.verified && <span className="rounded-full bg-panel px-2.5 py-0.5 text-xs">Verified buyer</span>}<span className="text-muted">Bought {review.bought} · {review.fit}</span></p>
+        <p className="mt-4 flex flex-wrap items-center gap-2 text-sm" style={plain}><span className="font-semibold">{review.name}</span>{review.verified && <span className="rounded-full bg-panel px-2.5 py-0.5 text-xs">Verified buyer</span>}{review.bought && <span className="text-muted">Bought {review.bought}{review.fit ? ` · ${review.fit}` : ''}</span>}</p>
 
         <div className="mt-6 rounded-2xl border border-line p-4">
           <div className="flex items-center gap-3"><span className="cutout relative size-16 shrink-0 overflow-hidden rounded-xl bg-[#eeece6]">{product.photos[0] && <Image src={product.photos[0].url} alt="" fill sizes="64px" className="object-contain p-1" />}</span>
@@ -118,7 +113,7 @@ export default function ReviewsPage({ products, add, sample = false }: { product
   const slugs = useMemo(() => [...new Set(reviews.map(r => r.slug))], [])
 
   const forProduct = reviews.filter(r => product === 'All' || r.slug === product)
-  const shown = forProduct.filter(r => (!stars || r.stars === stars) && (!withPhotos || r.photos.length > 0)).sort((a, b) => sort === 'high' ? b.stars - a.stars : sort === 'low' ? a.stars - b.stars : sort === 'helpful' ? b.helpful - a.helpful : new Date(b.date).getTime() - new Date(a.date).getTime())
+  const shown = forProduct.filter(r => (!stars || r.stars === stars) && (!withPhotos || r.photos.length > 0)).sort((a, b) => sort === 'high' ? b.stars - a.stars : sort === 'low' ? a.stars - b.stars : sort === 'helpful' ? b.helpful - a.helpful : (new Date(b.date ?? 0).getTime() || 0) - (new Date(a.date ?? 0).getTime() || 0))
   const avg = forProduct.reduce((n, r) => n + r.stars, 0) / Math.max(forProduct.length, 1)
   const dist = [5, 4, 3, 2, 1].map(s => ({ s, n: forProduct.filter(r => r.stars === s).length }))
   const strip = forProduct.flatMap(r => r.photos.map((url, i) => ({ r, i, url })))
@@ -161,11 +156,11 @@ export default function ReviewsPage({ products, add, sample = false }: { product
     <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 md:block md:columns-2 md:gap-4">
       {shown.length === 0 && <p className="rounded-2xl border border-dashed border-line p-8 text-center text-muted md:[column-span:all]">No reviews match these filters.</p>}
       {shown.map(r => { const p = bySlug(r.slug); if (!p) return null; return <article key={r.id} className="flex min-w-0 flex-col rounded-3xl border border-line bg-paper p-5 sm:p-6 md:mb-4 md:break-inside-avoid">
-        <div className="flex items-center justify-between gap-3"><Stars n={r.stars} /><time className="text-sm text-muted" style={plain}>{r.date}</time></div>
+        <div className="flex items-center justify-between gap-3"><Stars n={r.stars} />{r.date && <time className="text-sm text-muted" style={plain}>{r.date}</time>}</div>
         <h2 className="mt-3 font-display text-lg uppercase">{r.title}</h2>
         <p className="mt-2 leading-relaxed text-muted">{r.text}</p>
         {r.photos.length > 0 && <div className="mt-4 flex gap-2">{r.photos.map((url, i) => <button key={url} onClick={() => setViewer({ id: r.id, start: i })} aria-label={`View photo ${i + 1} from ${r.name}`} className="relative size-20 overflow-hidden rounded-xl bg-panel transition-transform hover:scale-[1.04]"><Image src={url} alt="" fill sizes="80px" className="object-cover" /></button>)}</div>}
-        <p className="mt-4 flex flex-wrap items-center gap-2 text-sm" style={plain}><span className="font-semibold">{r.name}</span>{r.verified && <span className="rounded-full bg-panel px-2.5 py-0.5 text-xs">Verified buyer</span>}<span className="text-muted">Bought {r.bought} · {r.fit}</span></p>
+        <p className="mt-4 flex flex-wrap items-center gap-2 text-sm" style={plain}><span className="font-semibold">{r.name}</span>{r.verified && <span className="rounded-full bg-panel px-2.5 py-0.5 text-xs">Verified buyer</span>}{r.bought && <span className="text-muted">Bought {r.bought}{r.fit ? ` · ${r.fit}` : ''}</span>}</p>
 
         <div className="pt-5"><div className="flex items-center gap-3 rounded-2xl bg-panel p-2.5 pr-3">
           <span className="cutout relative size-14 shrink-0 overflow-hidden rounded-xl bg-[#eeece6]">{p.photos[0] && <Image src={p.photos[0].url} alt="" fill sizes="56px" className="object-contain p-1" />}</span>

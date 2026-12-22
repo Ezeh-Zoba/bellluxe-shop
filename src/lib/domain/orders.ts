@@ -277,6 +277,8 @@ export async function markOrderPaid(db: Db, order: Order, opts: { note?: string 
   const supportEmail = normalizeEmail(settings.supportEmail)
   await defer(`order-paid:${saved.id}`, async () => {
     await trySendEmail('order-confirmed', saved.email, { order: saved }) // 5
+    if (isValidEmail(supportEmail)) await trySendEmail('admin-new-order', supportEmail, { order: saved }) // tell the store a paid order is waiting
+    else console.warn('[orders] new-order notice not sent: settings.supportEmail is not a valid email')
     if (stock.low.length === 0 && stock.failed.length === 0) return
     if (!isValidEmail(supportEmail)) {
       console.warn('[orders] low-stock alert not sent: settings.supportEmail is not a valid email')

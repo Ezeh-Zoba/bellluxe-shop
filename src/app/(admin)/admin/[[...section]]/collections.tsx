@@ -1,11 +1,11 @@
 'use client'
 
 // Collections (campaigns): the groups and edits shown on the storefront. Products join a collection from the product form.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import type { Campaign } from '@/lib/types'
 import { uniqueSlug, type CollectionInput, type ProductLite } from '../../_lib/shared'
-import { createCollectionAction, deleteCollectionAction, updateCollectionAction } from './actions'
+import { createCollectionAction, deleteCollectionAction, setCollectionProductsAction, updateCollectionAction } from './actions'
 import ImageUpload from './image-upload'
 import { Badge, btn, btnPrimary, Card, Confirm, Empty, Field, fieldClass, Notice, nm, PageHead, Sheet, Switch, Thumb, useAction } from './ui'
 
@@ -20,7 +20,7 @@ export default function Collections({ campaigns, products }: { campaigns: Campai
       <button type="button" className={btnPrimary} onClick={() => setForm('new')}>+ New collection</button>
     </PageHead>
     {campaigns.length === 0
-      ? <Card><Empty title="No collections yet" body="Create one, then pick it in the product form to add products to it." action={<button type="button" className={btnPrimary} onClick={() => setForm('new')}>+ New collection</button>} /></Card>
+      ? <Card><Empty title="No collections yet" body="Create a collection, give it a title (its link is made automatically) and tick the products to include. You can also set a product’s collection from the product form." action={<button type="button" className={btnPrimary} onClick={() => setForm('new')}>+ New collection</button>} /></Card>
       : <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] sm:gap-4">{campaigns.map(c => {
         const items = members(c.slug)
         // Phones: a compact card with a 4:3 image on the left so several fit on a screen; larger screens: image band on top.
@@ -42,20 +42,24 @@ export default function Collections({ campaigns, products }: { campaigns: Campai
         </Card>
       }).concat([<button key="__new" type="button" onClick={() => setForm('new')} className="grid min-h-16 place-items-center rounded-3xl border-2 border-dashed border-line p-4 text-sm text-muted transition-colors hover:border-ink hover:bg-panel hover:text-ink sm:min-h-52" style={nm}><span className="inline-flex items-center gap-2"><span aria-hidden="true" className="text-xl leading-none">+</span>New collection</span></button>])}</div>}
 
-    {form && <CollectionForm campaign={form === 'new' ? null : form} takenSlugs={campaigns.map(c => c.slug)} onClose={() => setForm(null)} />}
+    {form && <CollectionForm campaign={form === 'new' ? null : form} takenSlugs={campaigns.map(c => c.slug)} products={products} onClose={() => setForm(null)} />}
     {del && <Confirm danger busy={pending} title="Delete this collection?" confirmLabel="Delete collection" onCancel={() => setDel(null)}
       body={<>“{del.title}” is removed from the store. {members(del.slug).length > 0 ? `Its ${members(del.slug).length} product${members(del.slug).length === 1 ? '' : 's'} stay in the shop but are no longer in a collection.` : 'It has no products.'}</>}
       onConfirm={async () => { const r = await run(() => deleteCollectionAction(del.slug), 'Collection deleted'); if (r?.ok) setDel(null) }} />}
   </>
 }
 
-function CollectionForm({ campaign, takenSlugs, onClose }: { campaign: Campaign | null; takenSlugs: string[]; onClose: () => void }) {
+function CollectionForm({ campaign, takenSlugs, products, onClose }: { campaign: Campaign | null; takenSlugs: string[]; products: ProductLite[]; onClose: () => void }) {
   const { run, pending } = useAction()
   const editing = campaign !== null
   const [f, setF] = useState({
     title: campaign?.title ?? '', slug: '', slugTouched: false, eyebrow: campaign?.eyebrow ?? '', description: campaign?.description ?? '',
     imageUrl: campaign?.image?.url ?? '', imageAlt: campaign?.image?.alt ?? '', hero: campaign?.hero ?? false,
   })
+  const [picked, setPicked] = useState(() => new Set(products.filter(p => campaign && p.collection === campaign.slug).map(p => p.slug)))
+  const [copied, setCopied] = useState(false)
+  const [origin, setOrigin] = useState('')
+  useEffect(() => setOrigin(window.location.origin), [])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [summary, setSummary] = useState('')
   const set = (patch: Partial<typeof f>) => setF(x => ({ ...x, ...patch }))
@@ -65,7 +69,12 @@ function CollectionForm({ campaign, takenSlugs, onClose }: { campaign: Campaign 
   async function submit() {
     const payload: CollectionInput = { slug, title: f.title, eyebrow: f.eyebrow, description: f.description, imageUrl: f.imageUrl, imageAlt: f.imageAlt, hero: f.hero }
     setErrors({}); setSummary('')
-    const r = await run(() => (editing ? updateCollectionAction(campaign.slug, payload) : createCollectionAction(payload)), editing ? 'Collection saved' : 'Collection created')
+    const r = await run(async () => {
+      const saved = editing ? await updateCollectionAction(campaign.slug, payload) : await createCollectionAction(payload)
+      if (!saved.ok) return saved
+      const sp = await setCollectionProductsAction(saved.slug, [...picked])
+      return sp.ok ? saved : sp
+    }, editing ? 'Collection saved' : 'Collection created')
     if (r?.ok) onClose()
     else if (r && !r.ok) { setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? '') }
   }
@@ -75,8 +84,11 @@ function CollectionForm({ campaign, takenSlugs, onClose }: { campaign: Campaign 
     <div className="grid gap-5">
       {summary && <Notice tone="error">{summary}</Notice>}
       <Field label="Title" error={errors.title}><input className={fieldClass} value={f.title} maxLength={80} aria-invalid={bad('title')} onChange={e => set({ title: e.target.value })} /></Field>
+      {!editing && <Notice tone="info">How it works: create the collection first, then choose which products go in it below (or later, from a product’s Collection field). Products and their stock already exist independently; a product can be in one collection.</Notice>}
       {editing ? <p className="text-sm text-muted" style={nm}>Link: <code>/collections/{campaign.slug}</code>. It stays the same after creation.</p>
-        : <Field label="Link" hint={`Shown as /collections/${slug || '…'}.`} error={errors.slug}><input className={fieldClass} value={slug} maxLength={80} aria-invalid={bad('slug')} onChange={e => set({ slug: e.target.value, slugTouched: true })} /></Field>}
+        : <Field label="Link" hint="Made from the title automatically (letters, numbers and dashes). You can edit it now; it is locked once the collection is saved." error={errors.slug}><input className={fieldClass} value={slug} maxLength={80} aria-invalid={bad('slug')} onChange={e => set({ slug: e.target.value, slugTouched: true })} /></Field>}
+      {slug && <div className="flex flex-wrap items-center gap-2 text-sm text-muted" style={nm}><span>Page address:</span><code className="break-all">{origin}/collections/{slug}</code>
+        <button type="button" className="underline underline-offset-4" onClick={() => navigator.clipboard?.writeText(`${origin}/collections/${slug}`).then(() => setCopied(true), () => {})}>{copied ? 'Copied' : 'Copy'}</button></div>}
       <Field label="Eyebrow" hint="Small line above the title, for example Belluxe Studios / Campaign 02." error={errors.eyebrow}><input className={fieldClass} value={f.eyebrow} maxLength={80} aria-invalid={bad('eyebrow')} onChange={e => set({ eyebrow: e.target.value })} /></Field>
       <Field label="Description" error={errors.description}><textarea rows={3} className={`${fieldClass} py-2.5`} value={f.description} maxLength={500} aria-invalid={bad('description')} onChange={e => set({ description: e.target.value })} /></Field>
       <div className="grid gap-2">
@@ -87,6 +99,14 @@ function CollectionForm({ campaign, takenSlugs, onClose }: { campaign: Campaign 
       <Field label="Image link" hint="Uploading fills this in. Or paste a full https:// link to a photo." error={errors.imageUrl}><input className={fieldClass} placeholder="https://…" value={f.imageUrl} maxLength={1000} aria-invalid={bad('imageUrl')} onChange={e => set({ imageUrl: e.target.value })} /></Field>
       <Field label="Image alt text" hint="Describes the image for people who cannot see it. Left empty, the title is used." error={errors.imageAlt}><input className={fieldClass} value={f.imageAlt} maxLength={200} aria-invalid={bad('imageAlt')} onChange={e => set({ imageAlt: e.target.value })} /></Field>
       <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-semibold">Feature in the homepage hero<Switch on={f.hero} onChange={v => set({ hero: v })} label="Feature in the homepage hero" /></label>
+      <fieldset className="grid gap-2"><legend className="text-sm font-semibold">Products in this collection ({picked.size})</legend>
+        {products.length === 0 ? <p className="text-sm text-muted" style={nm}>No products yet. Add products first, then come back to put them here.</p>
+          : <div className="max-h-64 overflow-y-auto rounded-2xl border border-line">{products.map(p => <label key={p.slug} className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-line px-3 py-1.5 text-sm last:border-b-0">
+            <input type="checkbox" className="size-4" checked={picked.has(p.slug)} onChange={e => setPicked(s => { const n = new Set(s); if (e.target.checked) n.add(p.slug); else n.delete(p.slug); return n })} />
+            {p.photo?.url ? <img src={p.photo.url} alt="" className="cutout size-9 shrink-0 object-contain" /> : <span className="size-9 shrink-0 bg-panel" />}
+            <span className="min-w-0 flex-1 truncate" style={nm}>{p.name}</span>
+            {p.collection && p.collection !== campaign?.slug && <span className="shrink-0 text-xs text-muted" style={nm}>in {p.collection}</span>}</label>)}</div>}
+        <p className="text-xs text-muted" style={nm}>Ticking a product that is in another collection moves it here.</p></fieldset>
     </div>
   </Sheet>
 }

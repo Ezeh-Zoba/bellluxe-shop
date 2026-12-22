@@ -18,6 +18,7 @@
 //   low-stock           { items: {slug,name,stock}[], orderId?, issues?: string[] }
 //   back-in-stock       { name, slug, color?, size?, image? }   (links to `${site}/shop/<slug>`)
 //   contact-message     { name, email, subject?, message, messageId? }   (sent to the store, not the customer)
+//   admin-new-order     { order }                      (sent to the store when an order is paid)
 // Optional on every kind: siteUrl, supportEmail.
 import type { Address, EmailKind, Order } from '@/lib/types'
 import { escapeHtml as esc, formatDate, formatNaira, formatNairaHtml } from './format'
@@ -614,6 +615,52 @@ const builders: Record<EmailKind, Builder> = {
         message,
         '',
         `Open messages: ${inbox}`,
+      ],
+    }
+  },
+
+  'admin-new-order'(d, ctx) {
+    const order = orderFrom('admin-new-order', d)
+    const orders = link(ctx, '/admin/orders')
+    const phone = order.address.phone ? oneLine(order.address.phone) : ''
+    const email = oneLine(order.email)
+    const safeMailto = email && !/[\s<>"]/.test(email) ? `mailto:${email}` : ''
+    const units = order.lines.reduce((n, l) => n + l.qty, 0)
+    const subject = `New order ${order.id}: ${formatNaira(order.total)} (${units} ${units === 1 ? 'item' : 'items'})`
+    return {
+      subject,
+      preheader: `${oneLine(order.name)} paid ${formatNaira(order.total)}. Pack and ship it from the admin.`,
+      title: subject,
+      body:
+        eyebrow(`Order ${order.id}`) +
+        heading('New paid order') +
+        notice(
+          `<strong>Customer:</strong> ${esc(order.name)}<br><strong>Email:</strong> ${safeMailto ? `<a href="${esc(safeMailto)}" style="color:${C.ink};">${esc(email)}</a>` : esc(email)}${phone ? `<br><strong>Phone:</strong> ${esc(phone)}` : ''}${order.paymentReference ? `<br><strong>Payment reference:</strong> <span style="font-family:${MONO};">${esc(order.paymentReference)}</span>` : ''}`,
+        ) +
+        small(`Placed ${esc(formatDate(order.createdAt))}`) +
+        itemsHtml(order, ctx) +
+        totalsHtml(order) +
+        rule +
+        spacer(22) +
+        addressHtml(order, 'Deliver to') +
+        button('Open the order', orders),
+      text: [
+        `NEW PAID ORDER ${order.id}`,
+        '',
+        `Customer: ${order.name}`,
+        `Email: ${email}`,
+        ...(phone ? [`Phone: ${phone}`] : []),
+        ...(order.paymentReference ? [`Payment reference: ${order.paymentReference}`] : []),
+        `Placed ${formatDate(order.createdAt)}`,
+        '',
+        'ITEMS',
+        ...T.items(order),
+        '',
+        ...T.totals(order),
+        '',
+        ...T.address(order, 'Deliver to'),
+        '',
+        `Open the order: ${orders}`,
       ],
     }
   },
