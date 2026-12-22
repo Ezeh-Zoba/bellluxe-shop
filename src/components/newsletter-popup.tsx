@@ -1,8 +1,10 @@
 'use client'
 
 // First-visit newsletter popup: "5% off your first order".
-//  - Opens once, ~8s after load or on desktop exit-intent (whichever is first, never before 4s).
-//  - Never on checkout, auth, order-confirmation, /admin or /dev.
+//  - Opens once, after ~20s on the page, ~40% scroll depth or desktop exit-intent (whichever is first, never before 4s),
+//    and only after the cookie notice has been decided.
+//  - Never on checkout, cart, account, auth, order-confirmation, the 404 page, /admin or /dev.
+//  - Phones get a compact bottom sheet; from sm up it is a centred card.
 //  - Dismissed: quiet for 30 days. Subscribed: never again (localStorage 'belluxe-newsletter').
 //  - Posts to POST /api/newsletter; the single-use code is emailed only (never shown here).
 //  - Native <dialog> modal with role/aria attributes, a Tab focus trap, Esc to close and focus restore.
@@ -10,19 +12,22 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { consentBannerWait } from '@/lib/consent'
+import { COOKIE_BANNER_ATTR, onConsentChange } from '@/lib/consent'
 import { isSuppressed, readNewsletter, subscribeToNewsletter, writeNewsletter } from './newsletter-client'
 import { inputClass, kicker, primary } from './ui'
 import { useSession } from './use-session'
 
-const OPEN_AFTER_MS = 8000
+const OPEN_AFTER_MS = 20000
 const MIN_DWELL_MS = 4000
-const RETRY_MS = 3000
+const SCROLL_DEPTH = 0.4
+const RETRY_MS = 1500
 const SHOWN_KEY = 'belluxe-popup-shown'
-const BLOCKED_PREFIXES = ['/checkout', '/login', '/signup', '/forgot-password', '/order-confirmation', '/admin', '/dev']
+const BLOCKED_PREFIXES = ['/checkout', '/cart', '/login', '/signup', '/forgot-password', '/order-confirmation', '/account', '/admin', '/dev']
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 const isBlocked = (path: string) => BLOCKED_PREFIXES.some(p => path === p || path.startsWith(`${p}/`))
+// The storefront 404 page renders "Error 404" inside <main id="main">; the pathname alone cannot tell us.
+const is404 = () => document.getElementById('main')?.textContent?.includes('Error 404') === true
 
 export default function NewsletterPopup({ percent = 5 }: { percent?: number }) {
   const pathname = usePathname() ?? '/'
@@ -40,39 +45,44 @@ export default function NewsletterPopup({ percent = 5 }: { percent?: number }) {
     const started = Date.now()
     let retry: ReturnType<typeof setTimeout> | undefined
     let fired = false
+    let ready = false // a trigger (20s, 40% scroll or exit intent) has happened
     const stop = () => {
       clearTimeout(timer)
       if (retry) clearTimeout(retry)
+      window.removeEventListener('scroll', onScroll)
       document.documentElement.removeEventListener('mouseleave', onLeave)
+      unsubscribe()
     }
+    const later = (ms: number) => { if (retry) clearTimeout(retry); retry = setTimeout(tryOpen, ms) }
     const tryOpen = () => {
-      if (fired) return
-      // Stay behind the cookie banner until it is decided, or for at most 10s after it appeared.
-      const bannerWait = consentBannerWait()
-      if (bannerWait > 0) {
-        if (retry) clearTimeout(retry)
-        retry = setTimeout(tryOpen, Math.min(RETRY_MS, bannerWait))
-        return
-      }
+      if (fired || !ready) return
+      // Never on the 404 page.
+      if (is404()) { stop(); return }
+      // Wait for the cookie choice: the notice stays on screen until the visitor decides.
+      if (document.querySelector(`[${COOKIE_BANNER_ATTR}]`)) { later(RETRY_MS); return }
       // Do not interrupt a drawer, a lightbox or someone who is typing.
       const active = document.activeElement?.tagName
-      if (document.querySelector('dialog[open]') || active === 'INPUT' || active === 'TEXTAREA' || active === 'SELECT') {
-        if (retry) clearTimeout(retry)
-        retry = setTimeout(tryOpen, RETRY_MS)
-        return
-      }
+      if (document.querySelector('dialog[open]') || active === 'INPUT' || active === 'TEXTAREA' || active === 'SELECT') { later(RETRY_MS); return }
       fired = true
       stop()
       try { sessionStorage.setItem(SHOWN_KEY, '1') } catch { /* ignore */ }
       setOpen(true)
     }
-    const onLeave = (e: MouseEvent) => { if (e.clientY <= 0 && Date.now() - started >= MIN_DWELL_MS) tryOpen() }
-    const timer = setTimeout(tryOpen, OPEN_AFTER_MS)
+    const arm = () => { ready = true; tryOpen() }
+    const onLeave = (e: MouseEvent) => { if (e.clientY <= 0 && Date.now() - started >= MIN_DWELL_MS) arm() }
+    const onScroll = () => {
+      const de = document.documentElement
+      const room = de.scrollHeight - window.innerHeight
+      if (room > 0 && window.scrollY / room >= SCROLL_DEPTH && Date.now() - started >= MIN_DWELL_MS) arm()
+    }
+    const timer = setTimeout(arm, OPEN_AFTER_MS)
+    // Once the cookie choice is saved, a waiting popup may follow shortly after.
+    const unsubscribe = onConsentChange(() => { if (ready) later(RETRY_MS) })
+    window.addEventListener('scroll', onScroll, { passive: true })
     // Exit intent only makes sense with a mouse.
     if (matchMedia('(hover: hover) and (pointer: fine)').matches) document.documentElement.addEventListener('mouseleave', onLeave)
     return stop
   }, [open, blocked, eligible])
-
   useEffect(() => { if (blocked) setOpen(false) }, [blocked])
 
   function dismiss() {
@@ -153,24 +163,24 @@ function PopupDialog({ percent, onDismiss, onSubscribed }: { percent: number; on
     onCancel={e => { e.preventDefault(); onDismiss() }}
     onClick={e => { if (e.target === e.currentTarget) onDismiss() }}
     onKeyDown={onKeyDown}
-    className="m-auto max-h-[92dvh] w-[min(92vw,26rem)] overflow-y-auto rounded-3xl border border-line bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/60 motion-safe:animate-[page-in_.35s_ease-out]">
+    className="m-auto max-h-[92dvh] w-[min(92vw,26rem)] overflow-y-auto rounded-3xl border border-line bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/50 max-sm:m-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[env(safe-area-inset-bottom)] motion-safe:animate-[page-in_.35s_ease-out] max-sm:motion-safe:animate-[sheet-up_.3s_ease-out]">
     <div className="relative">
       <button type="button" onClick={onDismiss} aria-label="Close" className="absolute top-3 right-3 z-10 grid size-10 place-items-center rounded-full text-paper hover:bg-paper/15">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 5 14 14M19 5 5 19" /></svg>
       </button>
 
-      <div className="rounded-t-3xl bg-ink px-7 pt-9 pb-7 text-paper">
-        <p className={`${kicker} opacity-70`}>Welcome to Belluxe Studios</p>
-        <h2 id={titleId} ref={headingRef} tabIndex={-1} className="mt-3 outline-none">
-          <span className="block font-editorial text-[5.5rem] leading-[.9]">{percent}%</span>
-          <span className="mt-2 block font-editorial text-3xl leading-tight">{phase === 'done' ? (result.already ? 'Welcome back' : 'You’re on the list') : 'off your first order'}</span>
+      <div className="rounded-t-3xl bg-ink px-5 pt-5 pb-4 pr-16 text-paper sm:px-7 sm:pt-9 sm:pb-7">
+        <p className={`${kicker} opacity-70 max-sm:text-[10px]`}>Welcome to Belluxe Studios</p>
+        <h2 id={titleId} ref={headingRef} tabIndex={-1} className="mt-2 flex items-end gap-3 outline-none sm:mt-3 sm:block">
+          <span className="block font-editorial text-6xl leading-[.9] sm:text-[5.5rem]">{percent}%</span>
+          <span className="block font-editorial text-xl leading-tight sm:mt-2 sm:text-3xl">{phase === 'done' ? (result.already ? 'Welcome back' : 'You’re on the list') : 'off your first order'}</span>
         </h2>
       </div>
 
-      <div className="px-7 pt-6 pb-7">
+      <div className="px-5 pt-4 pb-4 sm:px-7 sm:pt-6 sm:pb-7">
         {phase !== 'done' ? <>
-          <p id={descId} className="text-sm leading-relaxed text-muted">Join the Belluxe list for early access to drops and a single-use {percent}% code, sent straight to your inbox.</p>
-          <form onSubmit={submit} noValidate className="mt-5 grid gap-3">
+          <p id={descId} className="text-sm leading-snug text-muted max-sm:sr-only sm:leading-relaxed">Join the Belluxe list for early access to drops and a single-use {percent}% code, sent to your inbox.</p>
+          <form onSubmit={submit} noValidate className="grid gap-2 sm:mt-5 sm:gap-3">
             <label htmlFor={inputId} className="grid gap-1.5 text-sm font-semibold">Email address
               <input
                 ref={emailRef}
@@ -192,7 +202,7 @@ function PopupDialog({ percent, onDismiss, onSubscribed }: { percent: number; on
             <button type="submit" disabled={phase === 'sending'} className={`${primary} w-full`}>{phase === 'sending' ? 'Sending…' : `Get my ${percent}% code`}</button>
             <button type="button" onClick={onDismiss} className="min-h-11 text-sm text-muted underline underline-offset-4 hover:text-ink">No thanks</button>
           </form>
-          <p className="mt-2 text-xs leading-relaxed text-muted">Marketing emails only. Unsubscribe any time. Valid on your first order.</p>
+          <p className="text-xs leading-snug text-muted sm:mt-2 sm:leading-relaxed">Marketing emails only. Unsubscribe any time. Valid on your first order.</p>
         </> : <div role="status" aria-live="polite">
           <p id={descId} className="text-sm leading-relaxed text-muted">{result.already ? 'This email is already on the list. ' : ''}Check your inbox for your {percent}% code. If it is not there, look in spam or promotions.</p>
           <Link href="/shop" onClick={onDismiss} className={`${primary} mt-5 w-full`}>Start shopping</Link>

@@ -1,8 +1,9 @@
 'use client'
 
 // Cookie consent banner.
-//  - Compact, non-modal card at the bottom. On small screens it sits above the quick-navigation bar and the
-//    floating bag button; from xl up it sits bottom-left (the bag is bottom-right).
+//  - Compact, non-modal bar at the bottom: on phones ~120px tall (two lines of copy, two buttons, an inline
+//    "Customise" link) sitting above the floating quick-navigation bar; sm to lg a small bottom-left card; from xl
+//    a slim full-width bar that leaves the bag button (bottom-right) free. The customise panel is the full card.
 //  - Essential storage (bag, sign-in session, theme, this choice) needs no consent. Analytics and marketing are off
 //    until the visitor opts in. The choice is saved by src/lib/consent.ts (cookie `bl_consent`, 12 months).
 //  - Never shown on /admin or /dev.
@@ -24,7 +25,7 @@ const BLOCKED_PREFIXES = ['/admin', '/dev']
 const isBlocked = (path: string) => BLOCKED_PREFIXES.some(p => path === p || path.startsWith(`${p}/`))
 
 const plain = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' } as const
-const pill = 'font-display uppercase inline-flex min-h-11 items-center justify-center rounded-full px-4 text-xs transition-all active:scale-[.98]'
+const pill = 'font-display uppercase inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full px-3.5 text-xs transition-all active:scale-[.98] sm:min-h-11 sm:px-4'
 
 type Mode = 'hidden' | 'banner' | 'panel'
 
@@ -114,12 +115,15 @@ export default function CookieConsent() {
     aria-describedby={descId}
     onKeyDown={onKeyDown}
     {...(!decided ? { [COOKIE_BANNER_ATTR]: '', 'data-since': String(since) } : {})}
-    className="fixed inset-x-3 bottom-[11.5rem] z-[45] mx-auto max-h-[min(34rem,calc(100dvh-14rem))] max-w-md overflow-y-auto rounded-3xl border border-line bg-paper p-4 text-ink shadow-2xl motion-safe:animate-[page-in_.35s_ease-out] sm:bottom-[13rem] sm:left-7 sm:right-auto sm:mx-0 sm:w-[26rem] sm:p-5 xl:bottom-5">
-    <h2 id={titleId} ref={headingRef} tabIndex={-1} className={`${kicker} outline-none`}>{panel ? 'Cookie settings' : 'Cookies'}</h2>
-    <p id={descId} className="mt-2 text-sm leading-snug text-muted" style={plain}>
-      We use essential storage to keep your bag and sign-in working. Analytics and marketing only run if you say yes.{' '}
+    className={`fixed inset-x-2 bottom-[5.25rem] z-[45] mx-auto max-w-md overflow-y-auto rounded-2xl border border-line bg-paper p-3 text-ink shadow-2xl motion-safe:animate-[page-in_.35s_ease-out] sm:bottom-[13rem] sm:left-7 sm:right-auto sm:mx-0 sm:w-[26rem] sm:rounded-3xl sm:p-5 ${panel ? 'max-h-[calc(100dvh-7rem)] sm:max-h-[min(34rem,calc(100dvh-14rem))] xl:bottom-5 xl:max-h-[min(34rem,calc(100dvh-3rem))]' : 'max-h-[40dvh] sm:max-h-[min(34rem,calc(100dvh-14rem))] xl:bottom-4 xl:left-5 xl:right-36 xl:mx-0 xl:flex xl:w-auto xl:max-w-none xl:items-center xl:gap-8 xl:overflow-visible xl:px-6 xl:py-3'}`}>
+    <div className="xl:flex-1">
+    <h2 id={titleId} ref={headingRef} tabIndex={-1} className={`${kicker} outline-none ${panel ? '' : 'max-sm:sr-only xl:sr-only'}`}>{panel ? 'Cookie settings' : 'Cookies'}</h2>
+    <p id={descId} className={`text-xs leading-snug text-muted sm:mt-2 sm:text-sm ${panel ? 'mt-2' : 'xl:mt-0'}`} style={plain}>
+      <span className={panel ? 'hidden' : 'sm:hidden'}>Essential cookies keep your bag and sign-in working. Analytics and marketing are opt-in.</span>
+      <span className={panel ? '' : 'max-sm:hidden'}>We use essential storage to keep your bag and sign-in working. Analytics and marketing only run if you say yes.</span>{' '}
       <Link href="/cookies" className="whitespace-nowrap underline underline-offset-4 hover:text-ink">Cookie policy</Link>
     </p>
+    </div>
 
     {panel && <ul className="mt-3 grid gap-2" style={plain}>
       <Option title="Essential" text="Bag, sign-in, theme and this choice. Always on." on locked />
@@ -127,7 +131,7 @@ export default function CookieConsent() {
       <Option title="Marketing" text="Lets us measure our own ads and show you relevant offers." on={marketing} onChange={setMarketing} />
     </ul>}
 
-    <div className="mt-3 flex flex-wrap items-center gap-2">
+    <div className={`mt-2 flex items-center gap-1.5 sm:mt-3 sm:gap-2 ${panel ? 'flex-wrap' : 'sm:flex-wrap xl:mt-0 xl:shrink-0 xl:flex-nowrap'}`}>
       {panel ? <>
         <button type="button" onClick={() => save({ analytics, marketing })} className={`${pill} bg-ink text-paper hover:opacity-85`}>Save choices</button>
         <button type="button" onClick={() => save({ analytics: true, marketing: true })} className={`${pill} border border-line hover:bg-panel`}>Accept all</button>
@@ -139,7 +143,7 @@ export default function CookieConsent() {
           ref={customiseRef}
           type="button"
           onClick={() => { opener.current = customiseRef.current; setMode('panel') }}
-          className="min-h-11 px-2 text-xs text-muted underline underline-offset-4 hover:text-ink"
+          className="ml-auto min-h-10 px-2 text-xs text-muted underline underline-offset-4 hover:text-ink sm:ml-0 sm:min-h-11"
           style={plain}>Customise</button>
       </>}
     </div>

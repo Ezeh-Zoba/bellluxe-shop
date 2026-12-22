@@ -11,7 +11,9 @@ import type { Item } from '@/lib/store-data'
 const SLUGS = ['belluxe-studios', 'blx-stripe-rugby-polo', 'snapback-hat', 'belluxe-studios-2', 'lightweight-cotton-bucket-hat']
 const DELAY = 5500
 const glyph = { right: 'M3 12h17m-6-6 6 6-6 6', left: 'M21 12H4m6-6-6 6 6 6', play: 'M7 4l13 8-13 8Z', pause: 'M8 5v14M16 5v14' }
-const Svg = ({ d }: { d: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+// Round 44px controls with a dark glass fill so they read over any photo, light or dark theme.
+const ctrl = 'inline-flex size-11 items-center justify-center rounded-full border border-white/50 bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
+const Svg =({ d }: { d: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 
 export default function Hero({ products }: { products: Item[]; dark?: boolean }) {
   const slides = SLUGS.flatMap(s => { const p = products.find(x => x.slug === s); return p?.photos[0] ? [{ slug: s, name: p.name, photo: p.photos[0] }] : [] })
@@ -40,10 +42,12 @@ export default function Hero({ products }: { products: Item[]; dark?: boolean })
       style={{ opacity: k === i ? 1 : 0, transform: reduce || k === i ? 'scale(1)' : 'scale(1.08)', transition: reduce ? 'none' : 'opacity 1.2s ease, transform 7s ease-out' }}>
       <Image src={s.photo.url} alt="" fill priority={k === 0} sizes="100vw" className="object-cover" draggable={false} />
     </div>)}
-    <div aria-hidden="true" className="absolute inset-0 -z-[5] bg-linear-to-r from-[#181510]/92 via-[#181510]/40 to-transparent max-sm:via-[#181510]/62" />
+    <div aria-hidden="true" className="absolute inset-0 -z-[5] bg-linear-to-r from-[#181510]/92 via-[#181510]/40 to-[#181510]/12 max-sm:via-[#181510]/62" />
+    {/* Bottom scrim: keeps the dots, counter and arrows readable over bright photos in both themes */}
+    <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-[5] h-44 bg-linear-to-t from-[#181510]/80 via-[#181510]/35 to-transparent" />
 
     {/* Fixed copy */}
-    <div className="mx-auto w-full max-w-[1600px] px-5 py-20 sm:px-9 lg:px-14">
+    <div className="mx-auto w-full max-w-[1600px] px-5 pt-20 pb-28 sm:px-9 lg:px-14">
       <div className="max-w-[640px]">
         <div className="flex items-center gap-3"><span className="h-px w-8 bg-[#d2b997]" /><p className="font-display text-xs font-medium uppercase tracking-[.24em] text-[#f0d4ae]">Belluxe Studios / Campaign 01</p></div>
         <h1 className="mt-6 font-editorial text-[clamp(2.6rem,6.4vw,6.4rem)] leading-[1] text-[#fffaf0]">Knowledge<br />Is <em className="text-[#e7d3b5]">Power.</em></h1>
@@ -60,15 +64,15 @@ export default function Hero({ products }: { products: Item[]; dark?: boolean })
       <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-4 px-5 pb-5 sm:px-9 lg:px-14">
         <div className="flex items-center gap-2" role="group" aria-label="Choose background image">
           {slides.map((s, k) => <button key={s.slug} aria-label={`Show image ${k + 1}: ${s.name}`} aria-current={k === i} onClick={() => setI(k)} className="flex h-11 min-w-11 items-center justify-center px-1">
-            <span className={`relative block h-1.5 overflow-hidden rounded-full bg-white/35 transition-all duration-300 ${k === i ? 'w-12' : 'w-4'}`}>
+            <span className={`relative block h-1.5 overflow-hidden rounded-full bg-white/45 shadow-[0_0_0_1px_rgb(0_0_0/.15)] transition-all duration-300 ${k === i ? 'w-12' : 'w-4'}`}>
               {k === i && <span key={`${i}-${playing}`} className="absolute inset-0 origin-left rounded-full bg-white" style={{ animation: playing ? `hero-progress ${DELAY}ms linear forwards` : undefined }} />}
             </span></button>)}
         </div>
         <div className="flex items-center gap-1">
-          <span className="mr-2 text-sm tabular-nums text-white/80">{String(i + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}</span>
-          {!reduce && n > 1 && <button type="button" aria-label={manual ? 'Play slideshow' : 'Pause slideshow'} onClick={() => setManual(m => !m)} className="inline-flex size-11 items-center justify-center rounded-full hover:bg-white/15"><Svg d={manual ? glyph.play : glyph.pause} /></button>}
-          {n > 1 && <><button type="button" aria-label="Previous image" onClick={() => go(-1)} className="inline-flex size-11 items-center justify-center rounded-full border border-white/40 hover:bg-white/15"><Svg d={glyph.left} /></button>
-            <button type="button" aria-label="Next image" onClick={() => go(1)} className="ml-1 inline-flex size-11 items-center justify-center rounded-full border border-white/40 hover:bg-white/15"><Svg d={glyph.right} /></button></>}
+          <span className="mr-2 text-sm font-medium tabular-nums text-white [text-shadow:0_1px_6px_rgb(0_0_0/.6)]">{String(i + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}</span>
+          {!reduce && n > 1 && <button type="button" aria-label={manual ? 'Play slideshow' : 'Pause slideshow'} onClick={() => setManual(m => !m)} className={ctrl}><Svg d={manual ? glyph.play : glyph.pause} /></button>}
+          {n > 1 && <><button type="button" aria-label="Previous image" onClick={() => go(-1)} className={ctrl}><Svg d={glyph.left} /></button>
+            <button type="button" aria-label="Next image" onClick={() => go(1)} className={ctrl}><Svg d={glyph.right} /></button></>}
         </div>
       </div>
     </div>
