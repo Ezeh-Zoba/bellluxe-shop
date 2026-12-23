@@ -5,12 +5,16 @@
 // and previewQuoteAction asks the same pricing code for the totals shown here (discount code, shipping, total).
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { hideOverlay, showOverlay } from '@/components/auth-overlay'
 import { useBag } from '@/components/bag-context'
 import { FormNotice, SelectField, TextField } from '@/components/form-fields'
 import { INTERNATIONAL_COUNTRY_OPTION, NIGERIAN_STATES, canonicalState, isNigeria, shippingFor, shippingZone } from '@/lib/shipping'
 import { money } from '@/components/money'
+import { Spinner, SubmitButton } from '@/components/spinner'
 import { isLowStock, maxQty } from '@/components/stock'
+import { useToast } from '@/components/toast'
 import { inputClass, kicker, outline, pageWidth, plain, primary, productTitle } from '@/components/ui'
+import { postJson } from '@/lib/post-json'
 import type { Address, StoreSettings } from '@/lib/types'
 import { previewQuoteAction, type QuotePreview } from './_actions/checkout'
 import { PaymentBanner } from './payment-banner'
@@ -24,6 +28,8 @@ const FIELD_ALIASES: Record<string, string> = {
   'address.line1': 'line1', 'address.line2': 'line2', 'address.city': 'city', 'address.state': 'state', 'address.country': 'country', 'address.phone': 'phone',
   address: 'line1', code: 'discountCode', discount: 'discountCode',
 }
+const QUOTE_ERROR = 'Could not calculate delivery. Check the address and try again.'
+const PAY_ERROR = 'Could not start payment. You have not been charged.'
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 // Three steps. Each step owns a set of fields; "Continue" only validates the current step.
@@ -73,6 +79,9 @@ function safeCheckoutUrl(raw: unknown): string | null {
 
 export default function CheckoutFlow({ settings, prefill, saved, signedIn, suggestedCode, credit = 0 }: { settings: StoreSettings; prefill: Prefill; saved: Address[]; signedIn: boolean; suggestedCode?: string; credit?: number }) {
   const { ready, lines, subtotal } = useBag()
+  const toast = useToast()
+  const toastRef = useRef(toast)
+  toastRef.current = toast
   const a = prefill.address
   const [form, setForm] = useState<Form>({
     email: prefill.email ?? '', name: prefill.name ?? '', line1: a?.line1 ?? '', line2: a?.line2 ?? '',
@@ -123,19 +132,20 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
         setQuoting(false)
         if (res.ok) { setQuote(res); setQuoteError('') }
         else if (appliedCode) { setAppliedCode(undefined); setCodeMsg({ kind: 'error', text: res.error }) }
-        else { setQuote(null); setQuoteError(res.error) }
+        else { setQuote(null); setQuoteError(res.error); toastRef.current.error(QUOTE_ERROR) }
       })
       .catch(() => {
         if (!alive || id !== seq.current) return
         setQuoting(false)
         setQuoteError('We could not confirm your total. Please refresh the page and try again.')
+        toastRef.current.error(QUOTE_ERROR)
       })
     return () => { alive = false }
   }, [ready, linesKey, appliedCode, useCredit, signedIn, intl, form.country, form.state])
 
   // After a failed payment redirect the browser may restore this page from its back/forward cache.
   useEffect(() => {
-    const onShow = (e: PageTransitionEvent) => { if (e.persisted) setSubmitting(false) }
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) { setSubmitting(false); hideOverlay() } }
     window.addEventListener('pageshow', onShow)
     return () => window.removeEventListener('pageshow', onShow)
   }, [])
@@ -181,7 +191,15 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
     }
     setApplying(true)
     setCodeMsg(null)
-    const res = await previewQuoteAction({ lines: payloadRef.current, discountCode: value, email: form.email.trim() || undefined, useCredit: signedIn && useCredit, address: { country: form.country, state: form.state } })
+    let res: QuotePreview
+    try {
+      res = await previewQuoteAction({ lines: payloadRef.current, discountCode: value, email: form.email.trim() || undefined, useCredit: signedIn && useCredit, address: { country: form.country, state: form.state } })
+    } catch {
+      setApplying(false)
+      setCodeMsg({ kind: 'error', text: 'We could not check that code. Please try again.' })
+      toast.error('Could not apply the code. Check your connection and try again.')
+      return
+    }
     setApplying(false)
     if (!res.ok) { setCodeMsg({ kind: 'error', text: res.error }); return }
     if (res.discount <= 0) { setCodeMsg({ kind: 'error', text: 'That code does not reduce this order.' }); return }
@@ -189,6 +207,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
     setAppliedCode(res.discountCode ?? value)
     setCode('')
     setCodeMsg({ kind: 'ok', text: `Code applied. You save ${money(res.discount)}.` })
+    toast.success('Discount code applied.')
   }
 
   function removeCode() {
@@ -232,31 +251,26 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
     setSubmitting(true)
     setFormError('')
     setErrors({})
-    try {
-      const res = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          lines: payloadRef.current,
-          email: form.email.trim(),
-          name: form.name.trim(),
-          address: { line1: form.line1.trim(), ...(form.line2.trim() ? { line2: form.line2.trim() } : {}), city: form.city.trim(), state: form.state.trim(), country: form.country.trim(), phone: form.phone.trim() },
-          discountCode: appliedCode ?? (code.trim() || undefined),
-          ...(signedIn && useCredit ? { useCredit: true } : {}),
-        }),
-      })
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; checkoutUrl?: unknown; error?: unknown; fieldErrors?: unknown } | null
-      const url = data?.ok === true ? safeCheckoutUrl(data.checkoutUrl) : null
-      if (url) { window.location.assign(url); return } // stay in the "submitting" state while the browser leaves
-      const fieldErrors = normalizeErrors(data?.fieldErrors)
-      if (fieldErrors.discountCode) setCodeMsg({ kind: 'error', text: fieldErrors.discountCode })
-      setErrors(fieldErrors)
-      const known = Object.keys(fieldErrors).filter(k => STEPS.some(s => (s.fields as readonly string[]).includes(k)))
-      if (known.length) setStep(Math.min(...known.map(stepOf)))
-      setFormError(typeof data?.error === 'string' && data.error ? data.error : res.ok ? 'We could not start your payment. Please try again.' : 'Something went wrong on our side. Please try again in a moment.')
-    } catch {
-      setFormError('Network problem. Check your connection and try again.')
-    }
+    showOverlay('Taking you to payment…')
+    const res = await postJson<{ ok?: boolean; checkoutUrl?: unknown }>('/api/checkout', {
+      lines: payloadRef.current,
+      email: form.email.trim(),
+      name: form.name.trim(),
+      address: { line1: form.line1.trim(), ...(form.line2.trim() ? { line2: form.line2.trim() } : {}), city: form.city.trim(), state: form.state.trim(), country: form.country.trim(), phone: form.phone.trim() },
+      discountCode: appliedCode ?? (code.trim() || undefined),
+      ...(signedIn && useCredit ? { useCredit: true } : {}),
+    }, { fallbackError: 'Something went wrong on our side. Please try again in a moment.', timeoutMs: 30000 })
+    const url = res.ok && res.data?.ok === true ? safeCheckoutUrl(res.data.checkoutUrl) : null
+    if (url) { window.location.assign(url); return } // stay in the "submitting" state (and the overlay) while the browser leaves
+    hideOverlay() // never leave the overlay up after a failure
+    const fieldErrors = res.ok ? {} : normalizeErrors(res.fieldErrors)
+    if (fieldErrors.discountCode) setCodeMsg({ kind: 'error', text: fieldErrors.discountCode })
+    setErrors(fieldErrors)
+    const known = Object.keys(fieldErrors).filter(k => STEPS.some(s => (s.fields as readonly string[]).includes(k)))
+    if (known.length) setStep(Math.min(...known.map(stepOf)))
+    setFormError(res.ok ? 'We could not start your payment. Please try again.' : res.error)
+    // Validation problems stay inline only. Anything else (network, server, payment provider) also gets a toast.
+    if (Object.keys(fieldErrors).length === 0) toast.error(PAY_ERROR)
     setSubmitting(false)
   }
 
@@ -393,7 +407,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
                 <label htmlFor="discount-code" className="text-sm font-semibold">Discount code</label>
                 <div className="flex gap-2">
                   <input id="discount-code" name="discountCode" value={code} onChange={e => { setCode(e.target.value); if (codeMsg) setCodeMsg(null) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void applyCode(code) } }} autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-invalid={codeMsg?.kind === 'error' ? true : undefined} aria-describedby="discount-msg" className={inputClass} />
-                  <button type="button" onClick={() => void applyCode(code)} disabled={!code.trim() || applying} className={outline}>{applying ? '…' : 'Apply'}</button>
+                  <SubmitButton type="button" pending={applying} pendingLabel="Applying…" onClick={() => void applyCode(code)} disabled={!code.trim()} className={outline}>Apply</SubmitButton>
                 </div>
                 {offered && <button type="button" onClick={() => { setCode(offered); void applyCode(offered) }} className="justify-self-start text-left text-sm underline underline-offset-4" style={plain}>Use your welcome code {offered}</button>}
               </div>}
@@ -414,7 +428,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
             {step > 0 && <button type="button" onClick={() => goTo(step - 1)} className={`${outline} shrink-0 px-5`}>Back</button>}
             <div className={`min-w-0 flex-1 lg:hidden ${lastStep ? 'sr-only' : ''}`} style={plain}><p className="text-xs text-muted">Total</p><p className="truncate font-semibold">{intl ? 'On quote' : money(totals.total)}</p></div>
             {lastStep
-              ? <button type="submit" disabled={submitting || quoting || Boolean(quoteError) || intl} className={`${primary} min-w-0 flex-1 sm:min-w-56 sm:flex-none`}>{submitting ? 'Redirecting…' : intl ? 'Quote by email' : <>Pay {money(totals.total)}</>}</button>
+              ? <SubmitButton pending={submitting} pendingLabel="Redirecting…" disabled={quoting || Boolean(quoteError) || intl} className={`${primary} min-w-0 flex-1 sm:min-w-56 sm:flex-none`}>{intl ? 'Quote by email' : <>Pay {money(totals.total)}</>}</SubmitButton>
               : <button type="button" onClick={goNext} disabled={step === 1 && intl} className={`${primary} shrink-0 sm:min-w-56`}>{step === 0 ? 'Continue to delivery' : 'Continue to payment'}</button>}
           </div>
         </div>
@@ -432,12 +446,12 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
           </li>
         })}</ul>
 
-        <dl className="mt-4 grid gap-1.5 border-t border-line pt-4 text-sm" style={plain}>
+        <dl className={`mt-4 grid gap-1.5 border-t border-line pt-4 text-sm transition-opacity motion-reduce:transition-none ${quoting ? 'opacity-60' : ''}`} style={plain}>
           <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(totals.subtotal)}</dd></div>
           <div className="flex justify-between"><dt>Shipping</dt><dd>{intl ? 'Quoted by email' : totals.shipping > 0 ? money(totals.shipping) : 'Free'}</dd></div>
           {totals.discount > 0 && <div className="flex justify-between text-ok"><dt>Discount</dt><dd>-{money(totals.discount)}</dd></div>}
           {totals.creditUsed > 0 && <div className="flex justify-between text-ok"><dt>Referral credit</dt><dd>-{money(totals.creditUsed)}</dd></div>}
-          <div className="mt-1 flex items-baseline justify-between border-t border-line pt-2"><dt className="font-display uppercase">Total</dt><dd className="font-editorial text-2xl">{intl ? 'On quote' : money(totals.total)}</dd></div>
+          <div className="mt-1 flex items-baseline justify-between border-t border-line pt-2"><dt className="flex items-center gap-2 font-display uppercase">Total<span aria-hidden="true" className="inline-grid size-4 place-items-center">{quoting && <Spinner />}</span></dt><dd className="font-editorial text-2xl">{intl ? 'On quote' : money(totals.total)}</dd></div>
         </dl>
 
         {freeAt > 0 && !intl && <div className="mt-4 rounded-xl bg-panel p-4">

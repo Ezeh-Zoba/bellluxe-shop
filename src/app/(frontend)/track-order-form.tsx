@@ -5,8 +5,11 @@
 import Link from 'next/link'
 import { useRef, useState, type FormEvent } from 'react'
 import { FormNotice, TextField } from '@/components/form-fields'
+import { SubmitButton } from '@/components/spinner'
 import { StatusChip } from '@/components/status-chip'
+import { useToast } from '@/components/toast'
 import { outline, plain, primary } from '@/components/ui'
+import { postJson } from '@/lib/post-json'
 import type { PublicOrder } from '@/lib/domain' // type only: erased at build, nothing server-side reaches the browser
 import { formatStamp } from './_lib/format'
 import { OrderLines, OrderTimeline, OrderTotals, TrackingBlock } from './order-parts'
@@ -14,6 +17,7 @@ import { OrderLines, OrderTimeline, OrderTotals, TrackingBlock } from './order-p
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 export default function TrackOrderForm({ initialOrder = '' }: { initialOrder?: string }) {
+  const toast = useToast()
   const formRef = useRef<HTMLFormElement>(null)
   const [orderId, setOrderId] = useState(initialOrder)
   const [email, setEmail] = useState('')
@@ -33,20 +37,25 @@ export default function TrackOrderForm({ initialOrder = '' }: { initialOrder?: s
     setFormError('')
     if (Object.keys(next).length) { requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); return }
     setBusy(true)
-    try {
-      const res = await fetch('/api/track-order', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ orderId: id, email: email.trim() }),
-      })
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; order?: PublicOrder; error?: unknown } | null
-      if (data?.ok === true && data.order) { setOrder(data.order); setBusy(false); return }
-      setOrder(null)
-      setFormError(res.status === 429 ? 'Too many attempts. Please wait a few minutes and try again.' : typeof data?.error === 'string' && data.error ? data.error : 'We could not find an order with those details. Check the order number and email, then try again.')
-    } catch {
-      setFormError('Network problem. Check your connection and try again.')
-    }
+    const res = await postJson<{ ok?: boolean; order?: PublicOrder }>('/api/track-order', { orderId: id, email: email.trim() }, {
+      fallbackError: 'We could not find an order with those details. Check the order number and email, then try again.',
+    })
     setBusy(false)
+    if (res.ok && res.data?.ok === true && res.data.order) { setOrder(res.data.order); return }
+    setOrder(null)
+    if (res.ok) {
+      setFormError('We could not find an order with those details. Check the order number and email, then try again.')
+      toast.error('No order matches those details.')
+    } else if (res.status === 429) {
+      setFormError('Too many attempts. Please wait a few minutes and try again.')
+      toast.error('Too many attempts. Wait a few minutes and try again.')
+    } else if (res.status === 404) {
+      setFormError(res.error)
+      toast.error('No order matches those details.')
+    } else {
+      setFormError(res.error)
+      toast.error('Could not look up your order. Check your connection and try again.')
+    }
   }
 
   if (order) {
@@ -79,7 +88,7 @@ export default function TrackOrderForm({ initialOrder = '' }: { initialOrder?: s
     {formError && <FormNotice kind="error">{formError}</FormNotice>}
     <TextField name="orderId" label="Order number" autoComplete="off" placeholder="BL-10001" value={orderId} onChange={e => { setOrderId(e.target.value); if (errors.orderId) setErrors(p => ({ ...p, orderId: undefined })) }} error={errors.orderId} />
     <TextField name="email" label="Email" type="email" autoComplete="email" inputMode="email" hint="The email address you used at checkout." value={email} onChange={e => { setEmail(e.target.value); if (errors.email) setErrors(p => ({ ...p, email: undefined })) }} error={errors.email} />
-    <button type="submit" disabled={busy} className={primary}>{busy ? 'Looking up…' : 'Track order'}</button>
+    <SubmitButton pending={busy} pendingLabel="Looking up…" className={primary}>Track order</SubmitButton>
     <p className="text-sm text-muted" style={plain}>Have an account? <Link href="/login?next=%2Faccount%2Forders" className="underline underline-offset-4">Sign in</Link> to see all your orders.</p>
   </form>
 }

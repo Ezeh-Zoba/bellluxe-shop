@@ -8,7 +8,7 @@ import { kicker, outline, pageWidth, plain, primary } from '@/components/ui'
 import type { Order } from '@/lib/types'
 import { getStorefrontData, noIndex } from '../_lib/data'
 import { currentSession } from '../_lib/session'
-import { ClearBag, PendingRefresh } from '../order-confirmation-client'
+import { ClearBag, PaymentConfirmedToast, PendingRefresh } from '../order-confirmation-client'
 import { OrderLines, OrderTotals } from '../order-parts'
 import Storefront from '../storefront'
 
@@ -44,7 +44,7 @@ function Confirmed({ order, owner }: { order: Order; owner: boolean }) {
   const a = order.address
   return <Frame>
     {/* The bag is only spent once the payment is confirmed; while pending it stays, so a retry is possible. */}
-    {!pending && <ClearBag />}
+    {!pending && <><ClearBag /><PaymentConfirmedToast orderId={order.id} /></>}
     <div className="grid gap-10 lg:grid-cols-[1.2fr_1fr]">
       <div>
         <p className={`${kicker} text-muted`}>Order {order.id}</p>
