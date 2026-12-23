@@ -158,7 +158,7 @@ export type ProductInput = {
   stock: string
 }
 export type CollectionInput = { slug: string; title: string; eyebrow: string; description: string; imageUrl: string; imageAlt: string; hero: boolean }
-export type SettingsInput = { shippingLagos: string; shippingNigeria: string; internationalNote: string; freeShippingThreshold: string; newsletterDiscountPercent: string; referralReward: string; supportEmail: string }
+export type SettingsInput = { shippingLagos: string; shippingNigeria: string; internationalNote: string; freeShippingThreshold: string; newsletterDiscountPercent: string; referralReward: string; supportEmail: string; instagramUrl: string; homeVideoUrl: string }
 export type DiscountInput = { code: string; type: 'percent' | 'fixed'; value: string; email: string; singleUse: boolean; firstOrderOnly: boolean; expiresOn: string }
 export type NewsletterInput = { id: string | null; subject: string; preview: string; blocks: NlBlock[] }
 export type OrderStatusInput = { trackingNumber?: string; carrier?: string; note?: string }

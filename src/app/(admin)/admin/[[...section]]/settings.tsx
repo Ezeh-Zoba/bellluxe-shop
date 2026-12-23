@@ -32,6 +32,7 @@ function Naira({ label, hint, error, value, onChange }: { label: string; hint?: 
 const toForm = (s: StoreSettings): SettingsInput => ({
   shippingLagos: String(s.shippingLagos), shippingNigeria: String(s.shippingNigeria), internationalNote: s.internationalNote, freeShippingThreshold: String(s.freeShippingThreshold),
   newsletterDiscountPercent: String(s.newsletterDiscountPercent), referralReward: String(s.referralReward), supportEmail: s.supportEmail,
+  instagramUrl: s.instagramUrl ?? '', homeVideoUrl: s.homeVideoUrl ?? '',
 })
 
 export default function Settings({ settings, services }: { settings: StoreSettings; services: Record<string, 'mock' | 'live'> }) {
@@ -52,7 +53,7 @@ export default function Settings({ settings, services }: { settings: StoreSettin
     const r = await run(() => saveSettingsAction(f), 'Settings saved')
     if (r?.ok) { // show the values the way the server stored them (numbers without commas, email in lower case)
       const num = (v: string) => v.trim().replace(/[,\s₦]/g, '')
-      setF(x => ({ shippingLagos: num(x.shippingLagos), shippingNigeria: num(x.shippingNigeria), internationalNote: x.internationalNote.trim(), freeShippingThreshold: num(x.freeShippingThreshold), newsletterDiscountPercent: num(x.newsletterDiscountPercent), referralReward: num(x.referralReward), supportEmail: x.supportEmail.trim().toLowerCase() }))
+      setF(x => ({ shippingLagos: num(x.shippingLagos), shippingNigeria: num(x.shippingNigeria), internationalNote: x.internationalNote.trim(), freeShippingThreshold: num(x.freeShippingThreshold), newsletterDiscountPercent: num(x.newsletterDiscountPercent), referralReward: num(x.referralReward), supportEmail: x.supportEmail.trim().toLowerCase(), instagramUrl: x.instagramUrl.trim(), homeVideoUrl: x.homeVideoUrl.trim() }))
     } else if (r && !r.ok) {
       setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? 'Some fields need fixing. They are marked below.')
       if (r.fieldErrors) toast(r.error ?? 'Some fields need fixing. They are marked below.', 'error') // useAction only toasts errors that have no field errors
@@ -81,6 +82,10 @@ export default function Settings({ settings, services }: { settings: StoreSettin
       </Section>
       <Section title="Contact">
         <Field label="Support email" hint="Shown to customers and used for store notifications." error={errors.supportEmail}><input type="email" className={fieldClass} value={f.supportEmail} aria-invalid={errors.supportEmail ? true : undefined} onChange={e => up({ supportEmail: e.target.value })} /></Field>
+      </Section>
+      <Section title="Social and video">
+        <Field label="Instagram link" hint="The “In the field” photos and the footer Instagram icon open this page." error={errors.instagramUrl}><input type="url" inputMode="url" placeholder="https://www.instagram.com/__belluxe" className={fieldClass} value={f.instagramUrl} aria-invalid={errors.instagramUrl ? true : undefined} onChange={e => up({ instagramUrl: e.target.value })} /></Field>
+        <Field label="Home page video" hint="Paste a YouTube, Vimeo or Instagram reel link, or a direct .mp4 link. It appears under “In the field”. Leave empty to hide the section." error={errors.homeVideoUrl}><input type="url" inputMode="url" placeholder="https://www.youtube.com/watch?v=…" className={fieldClass} value={f.homeVideoUrl} aria-invalid={errors.homeVideoUrl ? true : undefined} onChange={e => up({ homeVideoUrl: e.target.value })} /></Field>
       </Section>
 
       {/* Saving the form: always visible, sticks to the bottom of the screen while the form is longer than the window. */}

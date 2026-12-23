@@ -13,6 +13,7 @@ import { requireAdminSession } from '../../_lib/guard'
 import { ORDER_STATUSES, slugify, type ActionResult } from '../../_lib/shared'
 import { readImage } from '../../_lib/upload'
 import { Check, clean, fail, failMsg, isRecord, type Fields } from '../../_lib/validate'
+import { cleanInstagramUrl, isInstagramUrl, parseVideoUrl } from '@/lib/video-embed'
 
 type Variant = Product['variants'][number]
 
@@ -465,11 +466,16 @@ export async function saveSettingsAction(input: unknown): Promise<ActionResult> 
   const newsletterDiscountPercent = c.whole('newsletterDiscountPercent', v.newsletterDiscountPercent, { label: 'Newsletter discount', min: 0, max: 100, required: true })
   const referralReward = c.whole('referralReward', v.referralReward, { label: 'Referral reward', min: 0, max: 10_000_000, required: true })
   const supportEmail = c.email('supportEmail', v.supportEmail, { label: 'Support email', required: true })
+  let instagramUrl = c.url('instagramUrl', v.instagramUrl, { label: 'Instagram link' })
+  if (instagramUrl && !isInstagramUrl(instagramUrl)) { c.fail('instagramUrl', 'Instagram link: use a link to instagram.com, for example https://www.instagram.com/yourname.'); instagramUrl = '' }
+  if (instagramUrl) instagramUrl = cleanInstagramUrl(instagramUrl)
+  const homeVideoUrl = c.url('homeVideoUrl', v.homeVideoUrl, { label: 'Home page video' })
+  if (homeVideoUrl && !parseVideoUrl(homeVideoUrl)) c.fail('homeVideoUrl', 'Home page video: paste a YouTube, Vimeo or Instagram reel link, or a direct .mp4 / .webm file link.')
   if (!c.ok || shippingLagos === null || shippingNigeria === null || freeShippingThreshold === null || newsletterDiscountPercent === null || referralReward === null) return fail(c.errors)
   try {
     const db = await getDb()
     const current = await db.getSettings()
-    const next: StoreSettings = { ...current, shippingLagos, shippingNigeria, internationalNote, freeShippingThreshold, newsletterDiscountPercent, referralReward, supportEmail }
+    const next: StoreSettings = { ...current, shippingLagos, shippingNigeria, internationalNote, freeShippingThreshold, newsletterDiscountPercent, referralReward, supportEmail, instagramUrl, homeVideoUrl }
     await db.saveSettings(next)
     refreshStorefront() // shipping and discount copy is shown across the storefront
     return { ok: true }

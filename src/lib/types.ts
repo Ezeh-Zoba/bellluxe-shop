@@ -155,4 +155,8 @@ export type StoreSettings = {
   newsletterDiscountPercent: number // 5
   referralReward: number // NGN credit for both sides
   supportEmail: string
+  /** Instagram profile the "In the field" photos and the footer icon link to. */
+  instagramUrl?: string
+  /** Home-page video: YouTube, Vimeo, Instagram reel/post, or a direct video file. Empty hides the section. */
+  homeVideoUrl?: string
 }

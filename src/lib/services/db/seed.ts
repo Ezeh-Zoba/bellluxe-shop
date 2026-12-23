@@ -91,7 +91,9 @@ export const defaultSettings = (): StoreSettings => ({
   freeShippingThreshold: 150000,
   newsletterDiscountPercent: 5,
   referralReward: 2000,
-  supportEmail: 'hello@belluxe.test',
+  supportEmail: 'belluxemedia@gmail.com',
+  instagramUrl: 'https://www.instagram.com/__belluxe',
+  homeVideoUrl: '',
 })
 
 /**
