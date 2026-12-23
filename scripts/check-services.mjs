@@ -11,8 +11,14 @@ if (env.ALLOW_MOCK === '1') {
   process.exit(0)
 }
 
-const MODES = ['DATA_MODE', 'AUTH_MODE', 'PAYMENTS_MODE', 'MAIL_MODE', 'STORAGE_MODE']
+// TEMPORARILY NOT REQUIRED (owner's decision, 2026-12-24): payments and image uploads may stay on their mocks
+// for a production build until the owner says they are ready. To re-enable the full guard, empty DEFERRED.
+// While PAYMENTS_MODE is not live, checkout cannot take real payments (the mock checkout at /dev/pay is hidden in production).
+const DEFERRED = ['PAYMENTS_MODE', 'STORAGE_MODE']
+const MODES = ['DATA_MODE', 'AUTH_MODE', 'PAYMENTS_MODE', 'MAIL_MODE', 'STORAGE_MODE'].filter(name => !DEFERRED.includes(name))
 const notLive = MODES.filter(name => env[name] !== 'live')
+const deferredNotLive = DEFERRED.filter(name => env[name] !== 'live')
+if (deferredNotLive.length > 0) console.warn(`[check-services] Not blocking the build: ${deferredNotLive.join(', ')} not live yet (deferred on purpose).`)
 const problems = []
 
 if (notLive.length > 0) {

@@ -21,7 +21,11 @@ export async function register() {
   if (process.env.NEXT_PHASE === 'phase-production-build') return
 
   const { modes, mockedServices } = await import('./lib/services')
-  const mocked = mockedServices()
+  // Payments and image uploads are allowed to stay mocked in production for now (owner's decision, 2026-12-24); they get a
+  // quiet warning instead of the loud error. Empty this list to treat every mock as an error again.
+  const DEFERRED = ['payments', 'storage']
+  const allMocked = mockedServices()
+  const mocked = allMocked.filter(k => !DEFERRED.includes(k))
 
   // 1. Live services missing credentials.
   const problems = Object.entries(LIVE_REQUIREMENTS)
@@ -53,8 +57,13 @@ export async function register() {
     return
   }
 
+  const deferredMocked = allMocked.filter(k => DEFERRED.includes(k))
+  if (deferredMocked.length > 0 && productionDeploy && process.env.ALLOW_MOCK !== '1') {
+    console.warn(`[belluxe] Still on mocks in production (deferred): ${deferredMocked.join(', ')}. Real payments and image uploads are not connected yet.`)
+  }
+
   // 3. A friendly note in local development.
-  if (mocked.length > 0 && process.env.NODE_ENV !== 'production') {
-    console.info(`[belluxe] mock services: ${mocked.join(', ')} (set the *_MODE variables to live to connect the real ones)`)
+  if (allMocked.length > 0 && process.env.NODE_ENV !== 'production') {
+    console.info(`[belluxe] mock services: ${allMocked.join(', ')} (set the *_MODE variables to live to connect the real ones)`)
   }
 }
