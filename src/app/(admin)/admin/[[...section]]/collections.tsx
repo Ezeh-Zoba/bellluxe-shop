@@ -6,8 +6,9 @@ import ActionMenu from '@/components/action-menu'
 import type { Campaign } from '@/lib/types'
 import { uniqueSlug, type CollectionInput, type ProductLite } from '../../_lib/shared'
 import { createCollectionAction, deleteCollectionAction, setCollectionProductsAction, updateCollectionAction } from './actions'
+import { SubmitButton } from '@/components/spinner'
 import ImageUpload from './image-upload'
-import { Badge, btn, btnPrimary, Card, Confirm, Empty, Field, fieldClass, Notice, nm, PageHead, Sheet, Switch, Thumb, useAction } from './ui'
+import { Badge, btn, btnPrimary, Card, Confirm, Empty, Field, fieldClass, Notice, nm, PageHead, Sheet, Switch, Thumb, useAction, useToast } from './ui'
 
 export default function Collections({ campaigns, products }: { campaigns: Campaign[]; products: ProductLite[] }) {
   const { run, pending } = useAction()
@@ -51,6 +52,7 @@ export default function Collections({ campaigns, products }: { campaigns: Campai
 
 function CollectionForm({ campaign, takenSlugs, products, onClose }: { campaign: Campaign | null; takenSlugs: string[]; products: ProductLite[]; onClose: () => void }) {
   const { run, pending } = useAction()
+  const toast = useToast()
   const editing = campaign !== null
   const [f, setF] = useState({
     title: campaign?.title ?? '', slug: '', slugTouched: false, eyebrow: campaign?.eyebrow ?? '', description: campaign?.description ?? '',
@@ -76,11 +78,14 @@ function CollectionForm({ campaign, takenSlugs, products, onClose }: { campaign:
       return sp.ok ? saved : sp
     }, editing ? 'Collection saved' : 'Collection created')
     if (r?.ok) onClose()
-    else if (r && !r.ok) { setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? '') }
+    else if (r && !r.ok) {
+      setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? '')
+      if (r.fieldErrors) toast.error(r.error ?? 'Some fields need fixing. They are marked in the form.')
+    }
   }
 
   return <Sheet title={editing ? 'Edit collection' : 'New collection'} subtitle={campaign?.title} onClose={onClose}
-    footer={<><button type="button" className={btn} onClick={onClose}>Cancel</button><button type="button" className={btnPrimary} disabled={pending} onClick={submit}>{pending ? 'Saving…' : 'Save collection'}</button></>}>
+    footer={<><button type="button" className={btn} onClick={onClose}>Cancel</button><SubmitButton type="button" className={btnPrimary} pending={pending} pendingLabel="Saving…" onClick={submit}>Save collection</SubmitButton></>}>
     <div className="grid gap-5">
       {summary && <Notice tone="error">{summary}</Notice>}
       <Field label="Title" error={errors.title}><input className={fieldClass} value={f.title} maxLength={80} aria-invalid={bad('title')} onChange={e => set({ title: e.target.value })} /></Field>

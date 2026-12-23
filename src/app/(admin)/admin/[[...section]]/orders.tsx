@@ -7,8 +7,9 @@ import { useMemo, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import type { Order, OrderStatus } from '@/lib/types'
 import { fmtDate, fmtDateTime, isAbandoned, money, ORDER_STATUSES, statusLabel } from '../../_lib/shared'
+import { SubmitButton } from '@/components/spinner'
 import { updateOrderStatusAction, updateTrackingAction } from './actions'
-import { Avatar, Badge, Block, btn, btnPrimary, btnSmall, Chips, Confirm, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, PageHead, Row, SearchBox, Select, Sheet, Thumb, Toolbar, useAction, useToast } from './ui'
+import { Avatar, Badge, Block, btn, btnPrimary, btnSmall, Chips, Confirm, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, PageHead, Row, SearchBox, Select, Sheet, Thumb, Toolbar, useAction, useCopy, useToast } from './ui'
 
 const PAGE = 50
 type Range = 'all' | 'today' | '7d' | '30d'
@@ -29,7 +30,7 @@ const shortDate = (iso: string) => { const d = new Date(iso); return d.toLocaleD
 const STEPS: OrderStatus[] = ['pending', 'paid', 'processing', 'shipped', 'delivered']
 
 export default function Orders({ orders, initialQuery, initialStatus, initialOpen }: { orders: Order[]; initialQuery?: string; initialStatus?: OrderStatus; initialOpen?: string }) {
-  const toast = useToast()
+  const copy = useCopy()
   const { run, pending } = useAction()
   const [q, setQ] = useState(initialQuery ?? '')
   // Orders still waiting for payment (the overview links to them) live under the Abandoned chip.
@@ -58,7 +59,7 @@ export default function Orders({ orders, initialQuery, initialStatus, initialOpe
   const quickAction = (o: Order) => (o.status === 'paid' ? { label: 'Start processing' } : o.status === 'processing' ? { label: 'Mark shipped' } : null)
   const doQuick = (o: Order) => {
     if (o.status === 'processing') { setOpenId(o.id); return }
-    void run(() => updateOrderStatusAction(o.id, 'processing', {}), `${o.id} is now processing`)
+    void run(() => updateOrderStatusAction(o.id, 'processing', {}), `Order ${o.id} marked processing.`)
   }
 
   return <>
@@ -81,7 +82,7 @@ export default function Orders({ orders, initialQuery, initialStatus, initialOpe
           ...(quick ? [{ label: quick.label, disabled: pending, onSelect: () => doQuick(o) }] : []),
           { label: 'View details', onSelect: () => setOpenId(o.id) },
           { label: 'Email customer', onSelect: () => window.location.assign(`mailto:${o.email}?subject=${encodeURIComponent(`Your Belluxe order ${o.id}`)}`) },
-          { label: 'Copy order number', onSelect: () => { void navigator.clipboard?.writeText(o.id); toast('Order number copied') } },
+          { label: 'Copy order number', onSelect: () => { copy(o.id, 'Order number copied') } },
         ]} />
         return {
         key: o.id,
@@ -185,9 +186,13 @@ function StatusUpdate({ order }: { order: Order }) {
     const r = await run(() => updateOrderStatusAction(order.id, next, { trackingNumber: tracking, carrier, note }))
     if (!r) return
     if (r.ok) {
-      toast(`${order.id} is now ${next}.${['shipped', 'delivered', 'cancelled'].includes(next) ? ' The customer has been emailed.' : ''}${r.notified > 0 ? ` Notified ${r.notified} customer${r.notified === 1 ? '' : 's'} waiting for restock.` : ''}`)
+      toast(`Order ${order.id} marked ${next}.${['shipped', 'delivered', 'cancelled'].includes(next) ? ' The customer has been emailed.' : ''}${r.notified > 0 ? ` Notified ${r.notified} customer${r.notified === 1 ? '' : 's'} waiting for restock.` : ''}`)
       setConfirm(false)
-    } else { setError(Object.values(r.fieldErrors ?? {})[0] ?? r.error ?? 'Could not update the order.'); setConfirm(false) }
+    } else {
+      const msg = Object.values(r.fieldErrors ?? {})[0] ?? r.error ?? 'Could not update the order.'
+      setError(msg); setConfirm(false)
+      if (r.fieldErrors) toast.error(msg) // useAction only toasts errors without field errors
+    }
   }
 
   return <section className="rounded-2xl border border-line p-4" aria-label="Update status">
@@ -205,7 +210,7 @@ function StatusUpdate({ order }: { order: Order }) {
         {error && <Notice tone="error">{error}</Notice>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-sm text-xs text-muted" style={nm}>Customers are emailed automatically when an order is shipped, delivered or cancelled. Cancelling or refunding puts the items back in stock.</p>
-          <button type="button" className={btnPrimary} disabled={!next || pending} onClick={() => (risky ? setConfirm(true) : apply())}>{pending ? 'Updating…' : next ? `Mark as ${next}` : 'Update status'}</button></div>
+          <SubmitButton type="button" className={btnPrimary} pending={pending} pendingLabel="Updating…" disabled={!next} onClick={() => (risky ? setConfirm(true) : apply())}>{next ? `Mark as ${next}` : 'Update status'}</SubmitButton></div>
       </div>}
     {confirm && next && <Confirm danger busy={pending} title={next === 'refunded' ? 'Refund this order?' : 'Cancel this order?'} confirmLabel={next === 'refunded' ? 'Refund order' : 'Cancel order'} onCancel={() => setConfirm(false)} onConfirm={apply}
       body={<>{order.id} for {order.name} ({money(order.total)}) will be marked {next}. {next === 'cancelled' ? 'The customer is emailed. ' : ''}The items go back into stock. This cannot be undone.</>} />}
@@ -215,6 +220,7 @@ function StatusUpdate({ order }: { order: Order }) {
 /* ---------- fix tracking details after shipping ---------- */
 function TrackingEdit({ order }: { order: Order }) {
   const { run, pending } = useAction()
+  const toast = useToast()
   const [carrier, setCarrier] = useState(order.carrier ?? '')
   const [tracking, setTracking] = useState(order.trackingNumber ?? '')
   const [error, setError] = useState('')
@@ -225,10 +231,14 @@ function TrackingEdit({ order }: { order: Order }) {
       <Field label="Tracking number"><input className={fieldClass} value={tracking} maxLength={80} onChange={e => setTracking(e.target.value)} /></Field>
     </div>
     {error && <div className="mt-3"><Notice tone="error">{error}</Notice></div>}
-    <div className="mt-3"><button type="button" className={btn} disabled={!dirty || pending} onClick={async () => {
+    <div className="mt-3"><SubmitButton type="button" className={btn} pending={pending} pendingLabel="Saving…" disabled={!dirty} onClick={async () => {
       setError('')
-      const r = await run(() => updateTrackingAction(order.id, tracking, carrier), 'Tracking details saved')
-      if (r && !r.ok) setError(Object.values(r.fieldErrors ?? {})[0] ?? r.error ?? 'Could not save.')
-    }}>{pending ? 'Saving…' : 'Save tracking details'}</button></div>
+      const r = await run(() => updateTrackingAction(order.id, tracking, carrier), 'Tracking saved')
+      if (r && !r.ok) {
+        const msg = Object.values(r.fieldErrors ?? {})[0] ?? r.error ?? 'Could not save.'
+        setError(msg)
+        if (r.fieldErrors) toast.error(msg)
+      }
+    }}>Save tracking details</SubmitButton></div>
   </details>
 }

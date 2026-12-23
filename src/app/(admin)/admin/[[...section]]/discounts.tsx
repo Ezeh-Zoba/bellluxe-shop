@@ -4,8 +4,9 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { fmtDate, money, type DiscountInput, type DiscountRow } from '../../_lib/shared'
+import { SubmitButton } from '@/components/spinner'
 import { createDiscountAction } from './marketing-actions'
-import { Badge, btn, btnPrimary, Chips, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, SearchBox, Select, type SelectOption, Sheet, Switch, Toolbar, useAction } from './ui'
+import { Badge, btn, btnPrimary, Chips, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, SearchBox, Select, type SelectOption, Sheet, Switch, Toolbar, useAction, useToast } from './ui'
 
 const SOURCE: Record<DiscountRow['source'], string> = { newsletter: 'Newsletter', referral: 'Referral', manual: 'Manual' }
 const status = (d: DiscountRow, now: number) => (d.redeemed ? 'Redeemed' : d.expiresAt && Date.parse(d.expiresAt) < now ? 'Expired' : 'Active')
@@ -51,17 +52,21 @@ const generate = () => `BELLUXE-${Array.from(crypto.getRandomValues(new Uint8Arr
 
 function NewCode({ today, onClose }: { today: string; onClose: () => void }) {
   const { run, pending } = useAction()
+  const toast = useToast()
   const [f, setF] = useState<DiscountInput>({ code: '', type: 'percent', value: '', email: '', singleUse: true, firstOrderOnly: false, expiresOn: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [summary, setSummary] = useState('')
   const set = (patch: Partial<DiscountInput>) => setF(x => ({ ...x, ...patch }))
   async function submit() {
     setErrors({}); setSummary('')
-    const r = await run(() => createDiscountAction(f), r => `Code ${r.code} created`)
+    const r = await run(() => createDiscountAction(f), r => `Discount ${r.code} created`)
     if (r?.ok) onClose()
-    else if (r && !r.ok) { setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? '') }
+    else if (r && !r.ok) {
+      setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? '')
+      if (r.fieldErrors) toast.error(r.error ?? 'Some fields need fixing. They are marked in the form.')
+    }
   }
-  return <Sheet title="New discount code" onClose={onClose} footer={<><button type="button" className={btn} onClick={onClose}>Cancel</button><button type="button" className={btnPrimary} disabled={pending} onClick={submit}>{pending ? 'Creating…' : 'Create code'}</button></>}>
+  return <Sheet title="New discount code" onClose={onClose} footer={<><button type="button" className={btn} onClick={onClose}>Cancel</button><SubmitButton type="button" className={btnPrimary} pending={pending} pendingLabel="Creating…" onClick={submit}>Create code</SubmitButton></>}>
     <div className="grid gap-5">
       {summary && <Notice tone="error">{summary}</Notice>}
       <div className="grid gap-2"><Field label="Code" hint="3 to 24 letters, numbers or dashes. Customers type it at checkout." error={errors.code}><input className={fieldClass} value={f.code} maxLength={24} autoCapitalize="characters" aria-invalid={errors.code ? true : undefined} onChange={e => set({ code: e.target.value.toUpperCase() })} /></Field>

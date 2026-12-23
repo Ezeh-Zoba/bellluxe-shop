@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { Product } from '@/lib/types'
 import { DEFAULT_CATEGORIES, STANDARD_SIZES, stockState, uniqueSlug, type PhotoInput, type ProductInput } from '../../_lib/shared'
 import { createProductAction, updateProductAction } from './actions'
+import { SubmitButton } from '@/components/spinner'
 import ImageUpload from './image-upload'
-import { btn, btnPrimary, btnSmall, Field, fieldClass, Notice, nm, Select, type SelectOption, Sheet, Switch, Thumb, useAction } from './ui'
+import { btn, btnPrimary, btnSmall, Field, fieldClass, Notice, nm, Select, type SelectOption, Sheet, Switch, Thumb, useAction, useToast } from './ui'
 
 type PhotoRow = PhotoInput & { key: number }
 type VariantRow = { key: number; color: string; sizes: string[]; photos: PhotoRow[]; source?: string }
@@ -51,6 +52,7 @@ export default function ProductForm({ product, template, collections, existingSl
   existingSlugs: string[]; knownCategories: string[]; onClose: () => void
 }) {
   const { run, pending } = useAction()
+  const toast = useToast()
   const [f, setF] = useState<Form>(() => initial(product, template))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [summary, setSummary] = useState('')
@@ -78,13 +80,16 @@ export default function ProductForm({ product, template, collections, existingSl
       stock: f.stock,
     }
     setErrors({}); setSummary('')
-    const r = await run(() => (editing ? updateProductAction(product.slug, payload) : createProductAction(payload)), editing ? 'Product saved' : 'Product added')
+    const r = await run(() => (editing ? updateProductAction(product.slug, payload) : createProductAction(payload)), editing ? 'Product updated' : 'Product created')
     if (r?.ok) onClose()
-    else if (r && !r.ok) { setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? '') }
+    else if (r && !r.ok) {
+      setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? '')
+      if (r.fieldErrors) toast.error(r.error ?? 'Some fields need fixing. They are marked in the form.') // useAction only toasts errors without field errors
+    }
   }
 
   return <Sheet wide title={editing ? 'Edit product' : template ? 'Duplicate product' : 'Add product'} subtitle={editing ? product.name : undefined} onClose={onClose}
-    footer={<><button type="button" className={btn} onClick={onClose}>Cancel</button><button type="button" className={btnPrimary} disabled={pending} onClick={submit}>{pending ? 'Saving…' : 'Save product'}</button></>}>
+    footer={<><button type="button" className={btn} onClick={onClose}>Cancel</button><SubmitButton type="button" className={btnPrimary} pending={pending} pendingLabel="Saving…" onClick={submit}>Save product</SubmitButton></>}>
     <div ref={body} className="grid gap-7">
       {summary && <Notice tone="error">{summary}</Notice>}
 

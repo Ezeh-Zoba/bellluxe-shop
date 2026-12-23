@@ -6,7 +6,8 @@
 import { useId, useRef, useState } from 'react'
 import { UPLOAD_ACCEPT, UPLOAD_MAX_BYTES, UPLOAD_TYPES } from '../../_lib/shared'
 import { uploadImageAction } from './actions'
-import { btn, nm } from './ui'
+import { Spinner } from '@/components/spinner'
+import { btn, nm, useToast } from './ui'
 
 type Item = { id: number; name: string; state: 'waiting' | 'uploading' | 'done' | 'error'; error?: string }
 let n = 0
@@ -19,6 +20,7 @@ export default function ImageUpload({ onUploaded, multiple = true, limit = 12, l
   limit?: number
   label?: string
 }) {
+  const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
   const id = useId()
   const [items, setItems] = useState<Item[]>([])
@@ -34,22 +36,27 @@ export default function ImageUpload({ onUploaded, multiple = true, limit = 12, l
     if (skipped > 0) rows.push({ id: ++n, name: `${skipped} more file${skipped === 1 ? '' : 's'}`, state: 'error', error: 'Not added: the photo limit was reached.' })
     setItems(rows)
     setBusy(true)
+    let okCount = 0
+    let failed = skipped
     for (let k = 0; k < take.length; k++) {
       const f = take[k], row = rows[k]
-      if (!UPLOAD_TYPES.includes(f.type)) { patch(row.id, { state: 'error', error: 'Use a PNG, JPG, WebP, AVIF or GIF image.' }); continue }
-      if (f.size > UPLOAD_MAX_BYTES) { patch(row.id, { state: 'error', error: `Larger than 5 MB (${(f.size / 1048576).toFixed(1)} MB).` }); continue }
+      if (!UPLOAD_TYPES.includes(f.type)) { failed++; patch(row.id, { state: 'error', error: 'Use a PNG, JPG, WebP, AVIF or GIF image.' }); continue }
+      if (f.size > UPLOAD_MAX_BYTES) { failed++; patch(row.id, { state: 'error', error: `Larger than 5 MB (${(f.size / 1048576).toFixed(1)} MB).` }); continue }
       patch(row.id, { state: 'uploading' })
       try {
         const body = new FormData()
         body.set('file', f)
         const r = await uploadImageAction(body)
-        if (r.ok) { patch(row.id, { state: 'done' }); onUploaded({ url: r.url, name: f.name }) }
-        else patch(row.id, { state: 'error', error: r.error ?? 'Upload failed.' })
+        if (r.ok) { patch(row.id, { state: 'done' }); okCount++; onUploaded({ url: r.url, name: f.name }) }
+        else { failed++; patch(row.id, { state: 'error', error: r.error ?? 'Upload failed.' }) }
       } catch {
+        failed++
         patch(row.id, { state: 'error', error: 'Upload failed. The file may be too large for the server, or the connection dropped.' })
       }
     }
     setBusy(false)
+    if (okCount > 0) toast.success(okCount === 1 ? 'Image uploaded' : `${okCount} images uploaded`)
+    if (failed > 0) toast.error(failed === 1 ? 'One image could not be uploaded. See the list for the reason.' : `${failed} images could not be uploaded. See the list for the reasons.`)
     if (input.current) input.current.value = ''
   }
 
@@ -60,7 +67,7 @@ export default function ImageUpload({ onUploaded, multiple = true, limit = 12, l
     <div onDragOver={e => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); void start(Array.from(e.dataTransfer.files)) }}
       className={`flex flex-wrap items-center gap-3 rounded-2xl border border-dashed px-4 py-3 transition-colors ${drag ? 'border-ink bg-panel' : 'border-line'}`}>
       <input ref={input} id={id} type="file" className="sr-only" accept={UPLOAD_ACCEPT} multiple={multiple} disabled={busy || atLimit} onChange={e => void start(Array.from(e.target.files ?? []))} />
-      <label htmlFor={id} className={`${btn} cursor-pointer has-[:focus-visible]:outline ${busy || atLimit ? 'pointer-events-none opacity-50' : ''}`}>{busy ? 'Uploading…' : label}</label>
+      <label htmlFor={id} className={`${btn} min-w-40 cursor-pointer has-[:focus-visible]:outline ${busy || atLimit ? 'pointer-events-none opacity-50' : ''}`}>{busy ? <><Spinner />Uploading…</> : label}</label>
       <span className="text-xs text-muted" style={nm}>{atLimit ? 'The photo limit is reached.' : 'or drop files here. PNG, JPG, WebP, AVIF or GIF, up to 5 MB each.'}</span>
     </div>
     {total > 0 && <div role="status" aria-live="polite" className="grid gap-1.5 text-sm" style={nm}>

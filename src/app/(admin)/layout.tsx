@@ -4,7 +4,7 @@ import { connection } from 'next/server'
 import { getDb, mockedServices } from '@/lib/services'
 import { stockState } from './_lib/shared'
 import { getAdminAccess } from './_lib/guard'
-import { signOutAction } from './admin/[[...section]]/actions'
+import SignOutForm from './admin/[[...section]]/sign-out-form'
 import AdminApp from './admin/[[...section]]/admin-app'
 import '../(frontend)/styles.css'
 
@@ -36,7 +36,7 @@ function Forbidden({ name, email }: { name: string; email: string }) {
       <p className="font-editorial text-3xl">Admins only</p>
       <p className="mt-3 text-muted">You are signed in as {name} ({email}), which is not an admin account. Sign out and use an admin account to manage the store.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
-        <form action={signOutAction}><button type="submit" className="inline-flex min-h-11 items-center justify-center rounded-full bg-ink px-5 text-sm text-paper hover:opacity-85">Sign out</button></form>
+        <SignOutForm />
         <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line px-5 text-sm hover:bg-panel">Back to the store</Link>
       </div>
     </div>

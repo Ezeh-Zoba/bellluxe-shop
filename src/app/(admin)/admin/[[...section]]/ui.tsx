@@ -26,17 +26,31 @@ export function ToastProvider({ children }: { children: ReactNode }) {
  * Calls a server action, tracks pending, shows an error toast when it fails without field errors, and refreshes the
  * server data on success. Deliberately not wrapped in useTransition: the actions revalidate the storefront themselves.
  */
+/** An "Undo" button on the success toast: `call` is the inverse server action. */
+export type UndoSpec = { call: () => Promise<ActionResult<object>>; /** Toast after a successful undo. */ message?: string; label?: string }
+
 export function useAction() {
   const router = useRouter()
   const toast = useToast()
   const [pending, setPending] = useState(false)
-  async function run<R extends ActionResult<object>>(call: () => Promise<R>, success?: string | ((r: Extract<R, { ok: true }>) => string)): Promise<R | null> {
+  async function doUndo(u: UndoSpec) {
+    try {
+      const r = await u.call()
+      if (r.ok) { toast(u.message ?? 'Change undone'); router.refresh() }
+      else toast(r.error ?? 'Could not undo that change. Please try again.', 'error')
+    } catch {
+      toast('Could not undo that change. Check your connection and try again.', 'error')
+    }
+  }
+  async function run<R extends ActionResult<object>>(call: () => Promise<R>, success?: string | ((r: Extract<R, { ok: true }>) => string), undo?: UndoSpec | ((r: Extract<R, { ok: true }>) => UndoSpec)): Promise<R | null> {
     setPending(true)
     try {
       const r = await call()
       if (r.ok) {
-        const msg = typeof success === 'function' ? success(r as Extract<R, { ok: true }>) : success
-        if (msg) toast(msg)
+        const ok = r as Extract<R, { ok: true }>
+        const msg = typeof success === 'function' ? success(ok) : success
+        const u = typeof undo === 'function' ? undo(ok) : undo
+        if (msg) toast(msg, 'ok', u ? { action: { label: u.label ?? 'Undo', onClick: () => { void doUndo(u) } } } : undefined)
         router.refresh()
       } else if (r.error && !r.fieldErrors) toast(r.error, 'error')
       return r
@@ -48,6 +62,16 @@ export function useAction() {
     }
   }
   return { run, pending }
+}
+
+/** Copies text and toasts the result; says so when the browser blocks clipboard access instead of failing silently. */
+export function useCopy() {
+  const toast = useToast()
+  return (text: string, done: string) => {
+    const w = navigator.clipboard?.writeText(text)
+    if (!w) { toast('Could not copy. Your browser blocked clipboard access.', 'error'); return }
+    w.then(() => toast(done), () => toast('Could not copy. Your browser blocked clipboard access.', 'error'))
+  }
 }
 
 /* ---------- Badge ---------- */

@@ -29,7 +29,7 @@ export default function Messages({ messages, initialQuery }: { messages: Message
   }, [messages, filter, q])
   const open = openId ? messages.find(m => m.id === openId) : undefined
 
-  const setRead = (m: MessageRow, read: boolean) => run(() => setMessageReadAction(m.id, read), read ? 'Marked as read' : 'Marked as unread')
+  const setRead = (m: MessageRow, read: boolean) => run(() => setMessageReadAction(m.id, read), read ? 'Message marked read' : 'Message marked unread', { call: () => setMessageReadAction(m.id, !read), message: read ? 'Message marked unread again' : 'Message marked read again' })
   const view = (m: MessageRow) => { setOpenId(m.id); if (!m.read) void run(() => setMessageReadAction(m.id, true)) } // opening a message reads it
 
   return <>

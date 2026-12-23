@@ -6,10 +6,10 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import { fmtDate, money, statusLabel, type CustomerRow } from '../../_lib/shared'
-import { Avatar, Badge, Block, btnPrimary, DataTable, Empty, nm, PageHead, Row, FilterSummary, SearchBox, Sheet, Toolbar, useToast } from './ui'
+import { Avatar, Badge, Block, btnPrimary, DataTable, Empty, nm, PageHead, Row, FilterSummary, SearchBox, Sheet, Toolbar, useCopy } from './ui'
 
 export default function Customers({ customers, initialQuery }: { customers: CustomerRow[]; initialQuery?: string }) {
-  const toast = useToast()
+  const copy = useCopy()
   const [q, setQ] = useState(initialQuery ?? '')
   const [viewId, setViewId] = useState<string | null>(null)
   const shown = useMemo(() => {
@@ -36,7 +36,7 @@ export default function Customers({ customers, initialQuery }: { customers: Cust
             { label: 'View profile', onSelect: () => setViewId(c.id) },
             { label: 'View their orders', disabled: c.orderCount === 0, onSelect: () => window.location.assign(`/admin/orders?q=${encodeURIComponent(c.email)}`) },
             { label: 'Email customer', onSelect: () => window.location.assign(`mailto:${c.email}`) },
-            { label: 'Copy email', onSelect: () => { void navigator.clipboard?.writeText(c.email); toast('Email copied') } },
+            { label: 'Copy email', onSelect: () => { copy(c.email, 'Email copied') } },
           ]} />,
         ],
       }))} />

@@ -39,7 +39,11 @@ export default function Products({ products, collections, initialEdit, initialQu
         : sort === 'stock-low' ? (a.stock ?? Infinity) - (b.stock ?? Infinity) : b.date.localeCompare(a.date))
   }, [products, filter, q, sort])
 
-  const patch = (p: Product, change: { featured?: boolean; fresh?: boolean; availability?: 'available' | 'archive' }, ok: string) => run(() => patchProductAction(p.slug, change), ok)
+  // Each quick change remembers the old value, so its toast can offer Undo through the same patch action.
+  const patch = (p: Product, change: { featured?: boolean; fresh?: boolean; availability?: 'available' | 'archive' }, ok: string) => {
+    const back = { ...(change.featured !== undefined && { featured: p.featured }), ...(change.fresh !== undefined && { fresh: p.fresh }), ...(change.availability !== undefined && { availability: p.availability }) }
+    return run(() => patchProductAction(p.slug, change), ok, { call: () => patchProductAction(p.slug, back), message: 'Change undone' })
+  }
 
   return <>
     <PageHead title="Products" sub={`${products.length} product${products.length === 1 ? '' : 's'} in the catalogue. Changes show on the store straight away.`}>
@@ -68,7 +72,7 @@ export default function Products({ products, collections, initialEdit, initialQu
           { label: 'Duplicate', onSelect: () => setForm({ product: null, template: p }) },
           { label: 'View on store', disabled: p.availability === 'archive', onSelect: () => window.open(`/shop/${encodeURIComponent(p.slug)}`, '_blank', 'noopener') },
           { label: p.featured ? 'Remove from featured' : 'Feature on homepage', disabled: pending, onSelect: () => patch(p, { featured: !p.featured }, p.featured ? 'Removed from featured' : 'Featured on the homepage') },
-          { label: p.fresh ? 'Remove new arrival tag' : 'Mark as new arrival', disabled: pending, onSelect: () => patch(p, { fresh: !p.fresh }, 'Product updated') },
+          { label: p.fresh ? 'Remove new arrival tag' : 'Mark as new arrival', disabled: pending, onSelect: () => patch(p, { fresh: !p.fresh }, p.fresh ? 'New arrival tag removed' : 'Marked as a new arrival') },
           { label: p.availability === 'archive' ? 'Put back on sale' : 'Move to archive', disabled: pending, onSelect: () => patch(p, { availability: p.availability === 'archive' ? 'available' : 'archive' }, p.availability === 'archive' ? 'Back on sale' : 'Moved to the archive') },
           { label: 'Delete', danger: true, separatorBefore: true, onSelect: () => setDel(p) },
         ]} />

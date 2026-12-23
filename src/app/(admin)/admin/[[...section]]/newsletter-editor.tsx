@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import { money, type NewsletterInput, type NlBlock, type ProductLite } from '../../_lib/shared'
 import { saveNewsletterAction, sendNewsletterAction, sendTestNewsletterAction } from './marketing-actions'
+import { SubmitButton } from '@/components/spinner'
 import { btn, btnPrimary, Card, Chips, Confirm, Field, fieldClass, Notice, nm, Select, Sheet, useAction, useToast } from './ui'
 
 export type Draft = { id: string | null; subject: string; preview: string; blocks: NlBlock[]; /** JSON of the last saved version, to tell when there are unsaved changes. */ saved: string }
@@ -61,7 +62,10 @@ export default function Editor({ draft, setDraft, products, activeSubscribers, a
   onSaved: (id: string) => void; onSent: () => void
 }) {
   const toast = useToast()
-  const { run, pending } = useAction()
+  const { run, pending: acting } = useAction()
+  // Which button was pressed, held across the save-then-send steps so its spinner never flickers off in between.
+  const [busy, setBusy] = useState<'save' | 'test' | 'send' | null>(null)
+  const pending = acting || busy !== null
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [gallery, setGallery] = useState<number | null>(null)
@@ -102,17 +106,23 @@ export default function Editor({ draft, setDraft, products, activeSubscribers, a
     setErrors({})
     const r = await run(() => saveNewsletterAction(payload))
     if (r?.ok) { setDraft(d => ({ ...d, id: r.id, saved: snapshot(payload) })); onSaved(r.id); return r.id }
-    if (r && !r.ok) setErrors(r.fieldErrors ?? {})
+    if (r && !r.ok) {
+      setErrors(r.fieldErrors ?? {})
+      if (r.fieldErrors) toast.error(r.error ?? 'Please fix the highlighted fields, then try again.') // useAction only toasts errors without field errors
+    }
     return null
   }
-  const saveDraft = async () => { if (await save()) toast('Draft saved') }
-  const sendTest = async () => { const id = await save(); if (id) await run(() => sendTestNewsletterAction(id), r => `Test email sent to ${r.to}`) }
+  const saveDraft = async () => { setBusy('save'); try { if (await save()) toast('Newsletter draft saved') } finally { setBusy(null) } }
+  const sendTest = async () => { setBusy('test'); try { const id = await save(); if (id) await run(() => sendTestNewsletterAction(id), r => `Test email sent to ${r.to}`) } finally { setBusy(null) } }
   async function sendNow() {
-    const id = await save()
-    if (!id) { setConfirm(false); return }
-    const r = await run(() => sendNewsletterAction(id), r => `Sent to ${r.recipients.toLocaleString('en-US')} subscriber${r.recipients === 1 ? '' : 's'}`)
-    setConfirm(false)
-    if (r?.ok) onSent()
+    setBusy('send')
+    try {
+      const id = await save()
+      if (!id) { setConfirm(false); return }
+      const r = await run(() => sendNewsletterAction(id), r => `Newsletter sent to ${r.recipients.toLocaleString('en-US')} subscriber${r.recipients === 1 ? '' : 's'}`)
+      setConfirm(false)
+      if (r?.ok) onSent()
+    } finally { setBusy(null) }
   }
 
   const e = (k: string) => errors[k]
@@ -162,9 +172,9 @@ export default function Editor({ draft, setDraft, products, activeSubscribers, a
     <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-paper/90 px-4 py-3 shadow-xl backdrop-blur-xl xl:col-span-2">
       <p className="pl-2 text-sm text-muted" style={nm} role="status">{dirty ? 'Unsaved changes. ' : draft.id ? 'Draft saved. ' : ''}{ready ? 'Ready to send.' : `${checks.filter(c => !c.ok).length} thing${checks.filter(c => !c.ok).length > 1 ? 's' : ''} left to finish.`}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={btn} disabled={pending} onClick={saveDraft}>Save draft</button>
-        <button type="button" className={btn} disabled={pending} onClick={sendTest}>Send test to me</button>
-        <button type="button" className={btnPrimary} disabled={pending || !ready} onClick={() => setConfirm(true)}>Send now…</button>
+        <SubmitButton type="button" className={btn} pending={busy === 'save'} pendingLabel="Saving…" disabled={pending} onClick={saveDraft}>Save draft</SubmitButton>
+        <SubmitButton type="button" className={btn} pending={busy === 'test'} pendingLabel="Sending test…" disabled={pending} onClick={sendTest}>Send test to me</SubmitButton>
+        <SubmitButton type="button" className={btnPrimary} pending={busy === 'send'} pendingLabel="Sending…" disabled={pending || !ready} onClick={() => setConfirm(true)}>Send now…</SubmitButton>
       </div>
     </div>
 

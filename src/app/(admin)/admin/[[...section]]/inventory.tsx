@@ -97,7 +97,7 @@ function StockCell({ product: p }: { product: Product }) {
   // 40px buttons on touch screens (32px with a mouse); the count box never shrinks below 56px so digits are never clipped.
   const step = 'inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-line text-lg leading-none hover:bg-panel disabled:cursor-not-allowed disabled:border-dashed disabled:bg-panel/60 disabled:text-muted/50 disabled:hover:bg-panel/60 sm:size-8'
   return <div className="flex items-center gap-1.5 whitespace-nowrap">
-    <button type="button" aria-label={`Remove one ${p.name}`} disabled={pending || stock <= 0} onClick={() => run(() => adjustStockAction(p.slug, -1))} className={step}>−</button>
+    <button type="button" aria-label={`Remove one ${p.name}`} disabled={pending || stock <= 0} onClick={() => run(() => adjustStockAction(p.slug, -1), 'Removed one unit')} className={step}>−</button>
     <input inputMode="numeric" aria-label={`Stock for ${p.name}`} value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={onEnter} className={`min-h-10 w-16 min-w-14 shrink-0 rounded-xl border border-line bg-paper px-1 text-center text-sm focus:border-ink sm:min-h-8 ${stock <= 0 ? 'text-[#d1242a]' : stock <= LOW_STOCK_THRESHOLD ? 'text-[var(--warn)]' : ''}`} />
     <button type="button" aria-label={`Add one ${p.name}`} disabled={pending} onClick={() => run(() => adjustStockAction(p.slug, 1), stockToast('Added one unit'))} className={step}>+</button>
     {dirty && <button type="button" className={btnSmall} disabled={pending} onClick={commit}>Set to {draft.trim() || '…'}</button>}

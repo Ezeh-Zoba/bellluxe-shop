@@ -8,7 +8,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import ActionMenu from '@/components/action-menu'
 import { signOutAction } from './actions'
 import { sections } from './sections'
-import { Avatar, btn, nm, ToastProvider } from './ui'
+import { Spinner } from '@/components/spinner'
+import { Avatar, btn, nm, ToastProvider, useToast } from './ui'
 
 const icons: Record<string, string> = {
   '': 'M3 12 12 3l9 9M5 10v10h14V10', products: 'M4 7l8-4 8 4v10l-8 4-8-4ZM4 7l8 4 8-4M12 11v10', orders: 'M6 2h12l2 5v13H4V7ZM4 7h16M9 11h6', inventory: 'M3 7h18M5 7v13h14V7M9 11h6',
@@ -35,6 +36,14 @@ function Shell({ admin, badges, mocked, children }: AdminAppProps) {
   const active = pathname.replace(/^\/admin\/?/, '').split('/')[0] ?? ''
   const [dark, setDark] = useState(false)
   const [menu, setMenu] = useState(false)
+  const toast = useToast()
+  const [signingOut, setSigningOut] = useState(false)
+  // The action redirects to /login on success (the page unloads, so the overlay stays up until then); on a failure it comes back here.
+  async function signOut() {
+    if (signingOut) return
+    setSigningOut(true)
+    try { await signOutAction() } catch { toast.error('Could not sign you out. Check your connection and try again.'); setSigningOut(false) }
+  }
   useEffect(() => { try { const t = localStorage.getItem('belluxe-theme'); setDark(t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches) } catch { /* ignore */ } }, [])
   useEffect(() => { try { localStorage.setItem('belluxe-theme', dark ? 'dark' : 'light'); document.documentElement.dataset.theme = dark ? 'dark' : 'light' } catch { /* ignore */ } }, [dark])
   useEffect(() => { setMenu(false) }, [pathname])
@@ -74,11 +83,12 @@ function Shell({ admin, badges, mocked, children }: AdminAppProps) {
             <ActionMenu label={`Account menu for ${admin.name}`} items={[
               { label: 'Store settings', onSelect: () => router.push('/admin/settings') },
               { label: 'View store', onSelect: () => router.push('/') },
-              { label: 'Sign out', danger: true, separatorBefore: true, onSelect: () => { void signOutAction() } },
+              { label: signingOut ? 'Signing out…' : 'Sign out', danger: true, separatorBefore: true, disabled: signingOut, onSelect: () => { void signOut() } },
             ]} />
           </div>
         </header>
 
+        {signingOut && <div role="status" aria-live="polite" className="fixed inset-0 z-[300] grid place-items-center bg-paper/70 backdrop-blur-sm"><p className="inline-flex items-center gap-3 rounded-full bg-paper px-6 py-3 text-sm shadow-xl ring-1 ring-line" style={nm}><Spinner className="size-5" />Signing out…</p></div>}
         <main id="admin-main" tabIndex={-1} className="mt-2 rounded-3xl bg-paper p-5 outline-none sm:p-8 lg:mt-4">{children}</main>
       </div>
     </div>

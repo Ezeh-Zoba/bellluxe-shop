@@ -4,8 +4,9 @@
 import { useMemo, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import { downloadCsv, fmtDate, fmtDateTime, type SubscriberRow } from '../../_lib/shared'
+import { SubmitButton } from '@/components/spinner'
 import { addSubscriberAction, setSubscriberStatusAction } from './marketing-actions'
-import { Badge, btn, btnPrimary, Chips, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, SearchBox, Sheet, Toolbar, useAction, useToast } from './ui'
+import { Badge, btn, btnPrimary, Chips, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, SearchBox, Sheet, Toolbar, useAction, useCopy, useToast } from './ui'
 
 const SOURCE: Record<string, string> = { popup: 'Popup', footer: 'Footer', checkout: 'Checkout', admin: 'Manual' }
 type Filter = 'all' | 'active' | 'unsubscribed'
@@ -13,6 +14,7 @@ type Filter = 'all' | 'active' | 'unsubscribed'
 export default function Subscribers({ subscribers }: { subscribers: SubscriberRow[] }) {
   const toast = useToast()
   const { run } = useAction()
+  const copy = useCopy()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [adding, setAdding] = useState(false)
@@ -31,11 +33,11 @@ export default function Subscribers({ subscribers }: { subscribers: SubscriberRo
   }
 
   const menu = (s: SubscriberRow) => <ActionMenu key="a" label={`Actions for ${s.email}`} items={[
-    { label: 'Copy email', onSelect: () => { void navigator.clipboard?.writeText(s.email); toast('Email copied') } },
-    { label: 'Copy discount code', disabled: !s.discountCode, onSelect: () => { void navigator.clipboard?.writeText(s.discountCode ?? ''); toast('Code copied') } },
+    { label: 'Copy email', onSelect: () => { copy(s.email, 'Email copied') } },
+    { label: 'Copy discount code', disabled: !s.discountCode, onSelect: () => { copy(s.discountCode ?? '', 'Discount code copied') } },
     s.unsubscribed
-      ? { label: 'Resubscribe', separatorBefore: true, onSelect: () => run(() => setSubscriberStatusAction(s.email, false), `${s.email} is subscribed again`) }
-      : { label: 'Unsubscribe', separatorBefore: true, danger: true, onSelect: () => run(() => setSubscriberStatusAction(s.email, true), `${s.email} is unsubscribed`) },
+      ? { label: 'Resubscribe', separatorBefore: true, onSelect: () => run(() => setSubscriberStatusAction(s.email, false), `${s.email} is subscribed again`, { call: () => setSubscriberStatusAction(s.email, true), message: 'Unsubscribed again' }) }
+      : { label: 'Unsubscribe', separatorBefore: true, danger: true, onSelect: () => run(() => setSubscriberStatusAction(s.email, true), `${s.email} is unsubscribed`, { call: () => setSubscriberStatusAction(s.email, false), message: 'Subscribed again' }) },
   ]} />
 
   return <>
@@ -72,12 +74,12 @@ function AddSubscriber({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState('')
   async function submit() {
     setError('')
-    const r = await run(() => addSubscriberAction(email), r => (r.already ? 'That person is already subscribed' : 'Added. A welcome email with their discount code was sent.'))
+    const r = await run(() => addSubscriberAction(email), r => (r.already ? 'That person is already subscribed' : 'Subscriber added. A welcome email with their discount code was sent.'))
     if (r?.ok) onClose()
     else if (r && !r.ok) setError(r.error ?? 'Could not add the subscriber.')
   }
   return <Sheet title="Add subscriber" onClose={onClose}
-    footer={<><button type="button" className={btn} onClick={onClose}>Cancel</button><button type="button" className={btnPrimary} disabled={pending || !email.trim()} onClick={submit}>{pending ? 'Adding…' : 'Add subscriber'}</button></>}>
+    footer={<><button type="button" className={btn} onClick={onClose}>Cancel</button><SubmitButton type="button" className={btnPrimary} pending={pending} pendingLabel="Adding…" disabled={!email.trim()} onClick={submit}>Add subscriber</SubmitButton></>}>
     <form className="grid gap-4" onSubmit={e => { e.preventDefault(); void submit() }}>
       {error && <Notice tone="error">{error}</Notice>}
       <p className="text-sm text-muted" style={nm}>They get the same welcome email and single-use discount code as anyone who signs up on the site. Only add people who agreed to hear from you.</p>
