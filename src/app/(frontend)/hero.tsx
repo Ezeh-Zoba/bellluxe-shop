@@ -7,16 +7,14 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import type { Item } from '@/lib/store-data'
 
-// Background slides, in order: campaign photos (public/brand) mixed with two product shots, which are matched to
-// catalog products by slug (and skipped if that product has no photo). `pos` is the CSS object-position that keeps the
+// Background slides, in order: the campaign photos in public/brand. A product shot can be added back with
+// `{ slug: 'belluxe-studios' }`, which is matched to the catalog product (and skipped if it has no photo). `pos` is the CSS object-position that keeps the
 // people in frame when a portrait photo is cropped to the wide banner. Add, remove or reorder entries to change the show.
 type SlideSpec = { photo: string; name: string; pos?: string } | { slug: string }
 const SLIDES: SlideSpec[] = [
   { photo: '/brand/gallery-1.jpg', name: 'Belluxe rugby tops by the paddock fence', pos: '50% 45%' },
-  { slug: 'belluxe-studios' },
   { photo: '/brand/gallery-3.jpg', name: 'Belluxe Studios campaign, on location', pos: '50% 62%' },
   { photo: '/brand/gallery-2.jpg', name: 'The striped Belluxe rugby top', pos: '50% 32%' },
-  { slug: 'blx-stripe-rugby-polo' },
   { photo: '/brand/gallery-4.jpg', name: 'Belluxe Studios campaign, vineyard', pos: '50% 55%' },
 ]
 const DELAY = 5500
