@@ -6,6 +6,7 @@ import CookieConsent from "@/components/cookie-consent"
 import NavigationProgress from "@/components/navigation-progress"
 import { ToastProvider } from "@/components/toast"
 import NewsletterPopup from "@/components/newsletter-popup"
+import { BRAND_ICONS } from "@/lib/brand-icons"
 import { BodyCustomCode, renderHeadCustomCode } from "@/lib/make-custom-code"
 import {
   makeSiteSettings,
@@ -20,7 +21,8 @@ const title = makeSiteSettings.title ?? defaultTitle
 const description =
   makeSiteSettings.description ??
   "The Belluxe Studios digital showroom. Explore the collection, clothing rail and archive. Est. 2020."
-const favicon = makeSiteSettings.icons?.icon ?? "/favicon.svg"
+// An icon set in the Figma site settings wins; otherwise the Belluxe logo icons (src/lib/brand-icons.ts).
+const siteIcon = makeSiteSettings.icons?.icon
 const socialImage = makeSiteSettings.openGraph?.image
 const googleAnalyticsId = sanitizeHtmlAttribute(
   makeSiteSettings.analytics?.googleAnalyticsId,
@@ -38,7 +40,7 @@ export const metadata: Metadata = {
     makeSiteSettings.robots?.index === false
       ? { follow: false, index: false }
       : undefined,
-  icons: favicon ? { icon: favicon } : undefined,
+  icons: siteIcon ? { icon: siteIcon } : BRAND_ICONS,
   openGraph: {
     title,
     description,

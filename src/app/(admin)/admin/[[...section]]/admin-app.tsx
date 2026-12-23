@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 import ActionMenu from '@/components/action-menu'
+import { BrandMark } from '@/components/brand-logo'
 import { signOutAction } from './actions'
 import { sections } from './sections'
 import { Spinner } from '@/components/spinner'
@@ -62,7 +63,7 @@ function Shell({ admin, badges, mocked, children }: AdminAppProps) {
     <div className="mx-auto max-w-[1700px] lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-4">
       {menu && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setMenu(false)} aria-hidden="true" />}
       <aside className={`${menu ? 'fixed inset-y-2 left-2 z-50 w-[280px] overflow-y-auto' : 'hidden'} rounded-3xl bg-paper p-5 lg:sticky lg:top-4 lg:block lg:h-[calc(100dvh-2rem)] lg:w-auto lg:overflow-y-auto`}>
-        <div className="flex items-start justify-between gap-3"><Link href="/" className="flex flex-col leading-none"><span className="font-editorial text-3xl">BELLUXE</span><span className="mt-1 text-[10px] tracking-[.4em] text-muted">ADMIN</span></Link>
+        <div className="flex items-start justify-between gap-3"><Link href="/" aria-label="Belluxe Studios admin, back to the store" className="flex items-center gap-2.5"><BrandMark className="size-10" /><span className="flex flex-col leading-none"><span className="font-editorial text-3xl">BELLUXE</span><span className="mt-1 text-[10px] tracking-[.4em] text-muted">ADMIN</span></span></Link>
           <button type="button" aria-label="Close menu" onClick={() => setMenu(false)} className="-mt-1 -mr-2 inline-flex size-11 items-center justify-center rounded-full hover:bg-panel lg:hidden"><Ico d="m5 5 14 14M19 5 5 19" /></button></div>
         {nav}
         {mocked.length > 0 && <div className="mt-8 rounded-2xl bg-panel p-4 text-sm"><p className="font-semibold" style={nm}>Demo mode</p>

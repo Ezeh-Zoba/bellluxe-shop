@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { connection } from 'next/server'
+import { BrandMark } from '@/components/brand-logo'
+import { BRAND_ICONS } from '@/lib/brand-icons'
 import { getDb, mockedServices } from '@/lib/services'
 import { stockState } from './_lib/shared'
 import { getAdminAccess } from './_lib/guard'
@@ -10,7 +12,7 @@ import '../(frontend)/styles.css'
 
 const THEME_SCRIPT = "try{var t=localStorage.getItem('belluxe-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}"
 
-export const metadata: Metadata = { title: 'Admin | Belluxe Studios', robots: { index: false, follow: false } }
+export const metadata: Metadata = { title: 'Admin | Belluxe Studios', robots: { index: false, follow: false }, icons: BRAND_ICONS }
 
 export default async function AdminRootLayout({ children }: { children: React.ReactNode }) {
   await connection() // never prerender: everything here depends on who is signed in
@@ -33,6 +35,7 @@ export default async function AdminRootLayout({ children }: { children: React.Re
 function Forbidden({ name, email }: { name: string; email: string }) {
   return <main className="grid min-h-screen place-items-center bg-panel p-6 text-ink">
     <div className="w-full max-w-md rounded-3xl bg-paper p-8 text-center">
+      <BrandMark className="mx-auto mb-4 size-14" />
       <p className="font-editorial text-3xl">Admins only</p>
       <p className="mt-3 text-muted">You are signed in as {name} ({email}), which is not an admin account. Sign out and use an admin account to manage the store.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
