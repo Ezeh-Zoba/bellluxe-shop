@@ -7,6 +7,9 @@ import Link from 'next/link'
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { money } from '@/components/money'
 import { readNewsletter, subscribeToNewsletter, writeNewsletter } from '@/components/newsletter-client'
+import { SubmitButton } from '@/components/spinner'
+import { useToast } from '@/components/toast'
+import { postJson } from '@/lib/post-json'
 import type { StoreSettings } from '@/lib/types'
 
 const kicker = 'font-display text-xs font-medium uppercase tracking-[.18em]'
@@ -61,6 +64,7 @@ function FieldErr({ id, msg }: { id: string; msg?: string }) {
 /* ---------- Newsletter band (footer sign-up; the same endpoint as the first-visit popup) ---------- */
 export function Newsletter({ percent = 5 }: { percent?: number }) {
   const [email, setEmail] = useState('')
+  const toast = useToast()
   const [phase, setPhase] = useState<'idle' | 'sending' | 'done'>('idle')
   const [error, setError] = useState('')
   const [already, setAlready] = useState(false)
@@ -85,11 +89,14 @@ export function Newsletter({ percent = 5 }: { percent?: number }) {
     const result = await subscribeToNewsletter(value, 'footer')
     if (!result.ok) {
       setError(result.error)
+      toast.error('Could not subscribe. Please try again.')
       setPhase('idle')
       return
     }
     writeNewsletter({ state: 'subscribed', at: Date.now() })
     setAlready(Boolean(result.already))
+    if (result.already) toast.info('You are already subscribed.')
+    else toast.success('You are in. Check your email for your welcome offer.')
     setPhase('done')
   }
 
@@ -106,7 +113,7 @@ export function Newsletter({ percent = 5 }: { percent?: number }) {
         <div className="flex flex-col gap-2 sm:flex-row">
           <label htmlFor="footer-news-email" className="sr-only">Email address</label>
           <input id="footer-news-email" type="email" inputMode="email" autoComplete="email" placeholder="Email address" value={email} onChange={e => { setEmail(e.target.value); if (error) setError('') }} aria-invalid={error ? true : undefined} aria-describedby={error ? 'footer-news-error' : undefined} className={input} />
-          <button type="submit" disabled={phase === 'sending'} className={primary}>{phase === 'sending' ? 'Joining…' : 'Subscribe'}</button>
+          <SubmitButton pending={phase === 'sending'} pendingLabel="Subscribing…" className={primary}>Subscribe</SubmitButton>
         </div>
         {error && <p id="footer-news-error" role="alert" className="mt-3 text-sm font-medium text-danger" style={plain}>{error}</p>}
       </form>}
@@ -117,6 +124,7 @@ export function Newsletter({ percent = 5 }: { percent?: number }) {
 export function ContactForm({ settings }: { settings: StoreSettings }) {
   const supportEmail = settings.supportEmail
   const [sent, setSent] = useState(false)
+  const toast = useToast()
   const [sending, setSending] = useState(false)
   const [formError, setFormError] = useState('')
   const [v, setV] = useState({ name: '', email: '', topic: 'General enquiry', message: '' })
@@ -137,25 +145,21 @@ export function ContactForm({ settings }: { settings: StoreSettings }) {
     if (Object.keys(er).length) { focusInvalid(); return }
     setSending(true)
     setFormError('')
-    try {
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          name: v.name.trim(), email: v.email.trim(), subject: v.topic, message: v.message.trim(),
-          website: String(new FormData(form).get('website') ?? ''), // honeypot: real visitors leave it empty
-        }),
-      })
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: unknown; fieldErrors?: Record<string, unknown> } | null
-      if (data?.ok === true) { setSent(true); setSending(false); return }
-      const fe: typeof errs = {}
-      for (const k of ['name', 'email', 'message'] as const) { const m = data?.fieldErrors?.[k]; if (typeof m === 'string' && m) fe[k] = m }
-      setErrs(fe)
-      if (Object.keys(fe).length) focusInvalid()
-      setFormError(res.status === 429 ? 'Too many messages. Please try again in a few minutes.' : typeof data?.error === 'string' && data.error ? data.error : 'We could not send your message. Please try again in a moment.')
-    } catch {
-      setFormError('Network problem. Check your connection and try again.')
+    const r = await postJson<{ ok?: boolean }>('/api/contact', {
+      name: v.name.trim(), email: v.email.trim(), subject: v.topic, message: v.message.trim(),
+      website: String(new FormData(form).get('website') ?? ''), // honeypot: real visitors leave it empty
+    }, { fallbackError: 'We could not send your message. Please try again in a moment.' })
+    if (r.ok && r.data?.ok === true) {
+      setSent(true); setSending(false)
+      toast.success('Message sent. We will reply soon.')
+      return
     }
+    const fe: typeof errs = {}
+    if (!r.ok) for (const k of ['name', 'email', 'message'] as const) { const m = r.fieldErrors?.[k]; if (typeof m === 'string' && m) fe[k] = m }
+    setErrs(fe)
+    if (Object.keys(fe).length) focusInvalid()
+    setFormError(!r.ok ? (r.status === 429 ? 'Too many messages. Please try again in a few minutes.' : r.error) : 'We could not send your message. Please try again in a moment.')
+    if (!Object.keys(fe).length) toast.error('Could not send your message. Try again or email us.')
     setSending(false)
   }
   const cls = (k: keyof typeof errs) => `${inputBase} ${errs[k] ? 'border-danger' : 'border-line'}`
@@ -186,7 +190,7 @@ export function ContactForm({ settings }: { settings: StoreSettings }) {
             </div>
             <div className="grid gap-1.5 text-sm font-semibold"><label htmlFor="c-topic">Topic</label><div className="relative"><select id="c-topic" value={v.topic} onChange={e => set('topic', e.target.value)} className={`${inputBase} cursor-pointer appearance-none border-line pr-10`}><option>General enquiry</option><option>Order enquiry</option><option>Returns enquiry</option></select><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted"><path d="M6 9l6 6 6-6" /></svg></div></div>
             <div className="grid gap-1.5 text-sm font-semibold"><label htmlFor="c-msg">Message</label><textarea id="c-msg" rows={6} maxLength={1200} placeholder="How can we help? Include your order number if you have one." value={v.message} onChange={e => set('message', e.target.value)} aria-invalid={!!errs.message || undefined} aria-describedby={errs.message ? 'c-msg-e' : undefined} className={`${cls('message')} py-3`} /><FieldErr id="c-msg-e" msg={errs.message} /></div>
-            <button type="submit" disabled={sending} className={pillPrimary}>{sending ? 'Sending…' : 'Send message'}</button>
+            <SubmitButton pending={sending} pendingLabel="Sending…" className={pillPrimary}>Send message</SubmitButton>
           </form>}
       </Card>
     </div>

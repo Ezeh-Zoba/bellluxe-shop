@@ -2,6 +2,7 @@
 
 // Small "copy to clipboard" button with a polite screen-reader announcement.
 import { useEffect, useRef, useState } from 'react'
+import { useToast } from './toast'
 
 async function writeClipboard(value: string): Promise<boolean> {
   try {
@@ -27,12 +28,15 @@ async function writeClipboard(value: string): Promise<boolean> {
 }
 
 export default function CopyButton({ value, label = 'Copy', copiedLabel = 'Copied', className = '', ariaLabel }: { value: string; label?: string; copiedLabel?: string; className?: string; ariaLabel?: string }) {
+  const toast = useToast()
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   async function copy() {
     const ok = await writeClipboard(value)
     setState(ok ? 'copied' : 'failed')
+    if (ok) toast.success('Copied.')
+    else toast.error('Could not copy. Select the text and copy it manually.')
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => setState('idle'), 2000)
   }

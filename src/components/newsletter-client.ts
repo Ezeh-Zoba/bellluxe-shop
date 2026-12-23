@@ -1,6 +1,8 @@
 // Browser-side helpers shared by the popup and the footer signup.
 // Posts to POST /api/newsletter (domain `subscribe()`), remembers the outcome in localStorage.
 
+import { postJson } from '@/lib/post-json'
+
 export type NewsletterSource = 'popup' | 'footer' | 'checkout'
 export type SubscribeResult = { ok: true; already?: boolean } | { ok: false; error: string }
 
@@ -32,19 +34,11 @@ export function isSuppressed(stored: StoredNewsletter | null, now = Date.now()):
 }
 
 export async function subscribeToNewsletter(email: string, source: NewsletterSource): Promise<SubscribeResult> {
-  try {
-    const res = await fetch('/api/newsletter', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: email.trim(), source }),
-    })
-    const data = (await res.json().catch(() => null)) as { ok?: boolean; already?: unknown; error?: unknown } | null
-    if (data?.ok === true) {
-      return { ok: true, already: data.already === true }
-    }
-    if (res.status === 429) return { ok: false, error: 'Too many attempts. Please try again in a few minutes.' }
-    return { ok: false, error: typeof data?.error === 'string' && data.error ? data.error : 'We could not subscribe you right now. Please try again.' }
-  } catch {
-    return { ok: false, error: 'Network problem. Check your connection and try again.' }
+  const r = await postJson<{ ok?: boolean; already?: unknown }>('/api/newsletter', { email: email.trim(), source }, { fallbackError: 'We could not subscribe you right now. Please try again.' })
+  if (r.ok) {
+    if (r.data?.ok === true) return { ok: true, already: r.data.already === true }
+    return { ok: false, error: 'We could not subscribe you right now. Please try again.' }
   }
+  if (r.status === 429) return { ok: false, error: 'Too many attempts. Please try again in a few minutes.' }
+  return { ok: false, error: r.error }
 }

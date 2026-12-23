@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { money } from '@/components/money'
 import { isSoldOut } from '@/components/stock'
+import { useToast } from '@/components/toast'
 import type { Item } from '@/lib/store-data'
 
 type AddFn = (p: Item, variant: number, size: string, qty: number, from?: DOMRect) => void
@@ -184,7 +185,9 @@ function WriteReview({ products }: { products: Item[] }) {
   const [sent, setSent] = useState(false)
   const [photos, setPhotos] = useState<string[]>([])
   const field = 'min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink focus:border-ink focus:outline-none'
-  const submit = (e: FormEvent) => { e.preventDefault(); if (rating) setSent(true) }
+  const toast = useToast()
+  // Reviews are not sent anywhere yet (preview only), so there is nothing to approve: a plain thank-you.
+  const submit = (e: FormEvent) => { e.preventDefault(); if (rating) { setSent(true); toast.success('Thanks for your review.') } }
   const pick = (files: FileList | null) => { if (!files) return; setPhotos(p => [...p, ...[...files].slice(0, 4 - p.length).map(f => URL.createObjectURL(f))]) }
   return <form id="write-review" onSubmit={submit} className="mt-14 grid scroll-mt-28 gap-4 rounded-3xl border border-line bg-paper p-5 sm:p-8">
     <h2 className="font-editorial text-3xl">Write a review</h2>

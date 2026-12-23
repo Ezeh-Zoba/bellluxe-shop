@@ -5,6 +5,9 @@
 import Link from 'next/link'
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { money } from '@/components/money'
+import { SubmitButton } from '@/components/spinner'
+import { useToast } from '@/components/toast'
+import { postJson } from '@/lib/post-json'
 import type { StoreSettings } from '@/lib/types'
 import { reviewStats } from './reviews-page'
 
@@ -37,6 +40,7 @@ const EMAIL_KEY = 'belluxe-notify-email'
 /** Back-in-stock sign-up: POST /api/stock-alerts. We email once when the piece has stock again. */
 export function NotifyMe({ slug, name, color, size, compact = false }: { slug: string; name: string; color?: string; size?: string; compact?: boolean }) {
   const fieldId = useId()
+  const toast = useToast()
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
   const [phase, setPhase] = useState<'idle' | 'sending' | 'sent'>('idle')
@@ -46,22 +50,15 @@ export function NotifyMe({ slug, name, color, size, compact = false }: { slug: s
     const value = email.trim()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) { setError('Enter a valid email address.'); return }
     setError(''); setPhase('sending')
-    try {
-      const res = await fetch('/api/stock-alerts', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email: value, slug, ...(color ? { color } : {}), ...(size ? { size } : {}) }),
-      })
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: unknown } | null
-      if (data?.ok === true) {
-        try { localStorage.setItem(EMAIL_KEY, value) } catch { /* ignore */ }
-        setPhase('sent')
-        return
-      }
-      setError(res.status === 429 ? 'Too many requests. Please try again in a few minutes.' : typeof data?.error === 'string' && data.error ? data.error : 'We could not save your alert. Please try again.')
-    } catch {
-      setError('Network problem. Check your connection and try again.')
+    const r = await postJson<{ ok?: boolean }>('/api/stock-alerts', { email: value, slug, ...(color ? { color } : {}), ...(size ? { size } : {}) }, { fallbackError: 'We could not save your alert. Please try again.' })
+    if (r.ok && r.data?.ok === true) {
+      try { localStorage.setItem(EMAIL_KEY, value) } catch { /* ignore */ }
+      setPhase('sent')
+      toast.success('We will email you when it is back.')
+      return
     }
+    setError(!r.ok ? (r.status === 429 ? 'Too many requests. Please try again in a few minutes.' : r.error) : 'We could not save your alert. Please try again.')
+    toast.error('Could not save your alert. Please try again.')
     setPhase('idle')
   }
   return <div className={compact ? 'mt-3' : 'mt-5 rounded-3xl border border-line p-4'} style={plain}>
@@ -70,7 +67,7 @@ export function NotifyMe({ slug, name, color, size, compact = false }: { slug: s
       : <form onSubmit={submit} noValidate className={`mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 ${compact ? '' : 'sm:grid-cols-[minmax(0,1fr)_auto]'}`}>
         <label className="sr-only" htmlFor={fieldId}>Email address</label>
         <input id={fieldId} type="email" inputMode="email" autoComplete="email" value={email} onChange={e => { setEmail(e.target.value); if (error) setError('') }} placeholder="you@example.com" aria-invalid={Boolean(error)} aria-describedby={error ? `${fieldId}-e` : undefined} className="min-h-11 min-w-0 rounded-full border border-line bg-transparent px-4 text-sm" />
-        <button type="submit" disabled={phase === 'sending'} className="font-display min-h-11 rounded-full bg-ink px-5 text-xs uppercase tracking-wider text-paper disabled:opacity-50">{phase === 'sending' ? 'Saving…' : 'Notify me'}</button>
+        <SubmitButton pending={phase === 'sending'} pendingLabel="Saving…" className="font-display min-h-11 rounded-full bg-ink px-5 text-xs uppercase tracking-wider text-paper disabled:opacity-50">Notify me</SubmitButton>
         {error && <p id={`${fieldId}-e`} role="alert" className={`text-sm text-[#b91c1c] ${compact ? '' : 'sm:col-span-2'}`}>{error}</p>}
       </form>}
   </div>

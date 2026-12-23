@@ -14,6 +14,8 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { COOKIE_BANNER_ATTR, onConsentChange } from '@/lib/consent'
 import { isSuppressed, readNewsletter, subscribeToNewsletter, writeNewsletter } from './newsletter-client'
+import { SubmitButton } from './spinner'
+import { useToast } from './toast'
 import { inputClass, kicker, primary } from './ui'
 import { useSession } from './use-session'
 
@@ -102,6 +104,7 @@ function PopupDialog({ percent, onDismiss, onSubscribed }: { percent: number; on
   const descId = useId()
   const errorId = useId()
   const inputId = useId()
+  const toast = useToast()
   const [email, setEmail] = useState('')
   const [phase, setPhase] = useState<'form' | 'sending' | 'done'>('form')
   const [error, setError] = useState('')
@@ -148,7 +151,9 @@ function PopupDialog({ percent, onDismiss, onSubscribed }: { percent: number; on
     setError('')
     setPhase('sending')
     const res = await subscribeToNewsletter(value, 'popup')
-    if (!res.ok) { setPhase('form'); setError(res.error); emailRef.current?.focus(); return }
+    if (!res.ok) { setPhase('form'); setError(res.error); toast.error('Could not subscribe. Please try again.'); emailRef.current?.focus(); return }
+    if (res.already) toast.info('You are already subscribed.')
+    else toast.success('You are in. Check your email for your welcome offer.')
     setResult({ already: res.already })
     setPhase('done')
     onSubscribed()
@@ -199,7 +204,7 @@ function PopupDialog({ percent, onDismiss, onSubscribed }: { percent: number; on
             </label>
             <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden"><input name="website" tabIndex={-1} autoComplete="off" defaultValue="" /></div>
             {error && <p id={errorId} role="alert" className="text-sm text-danger">{error}</p>}
-            <button type="submit" disabled={phase === 'sending'} className={`${primary} w-full`}>{phase === 'sending' ? 'Sending…' : `Get my ${percent}% code`}</button>
+            <SubmitButton pending={phase === 'sending'} pendingLabel="Subscribing…" className={`${primary} w-full`}>{`Get my ${percent}% code`}</SubmitButton>
             <button type="button" onClick={onDismiss} className="min-h-11 text-sm text-muted underline underline-offset-4 hover:text-ink">No thanks</button>
           </form>
           <p className="text-xs leading-snug text-muted sm:mt-2 sm:leading-relaxed">Marketing emails only. Unsubscribe any time. Valid on your first order.</p>

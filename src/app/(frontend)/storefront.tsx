@@ -6,6 +6,7 @@ import { CookieSettingsButton } from '@/components/cookie-consent'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BagProvider } from '@/components/bag-context'
+import { useToast } from '@/components/toast'
 import { money } from '@/components/money'
 import { isLowStock, isSoldOut, lowStockLabel, maxQty } from '@/components/stock'
 import type { StoreSettings } from '@/lib/types'
@@ -16,7 +17,7 @@ import ReviewsPage from './reviews-page'
 import { AboutStory, ShippingReturns, SizeGuide } from './info-pages'
 import { Lookbook } from './lookbook'
 import SearchPanel, { searchProducts } from './search-panel'
-import { BagLines, EmptyState, OrderSummary, RecentRow, SavedLater, UndoBar, WishlistView } from './bag-parts'
+import { BagLines, EmptyState, OrderSummary, RecentRow, SavedLater, WishlistView } from './bag-parts'
 import { NotifyMe, RatingLine, SizeHelp, StockHint, TrustRow } from './product-help'
 import { fadeX, plain, plural, productTitle } from '@/components/ui'
 import { ContactForm, Faq, Newsletter, useSampleMode } from './extra-pages'
@@ -231,16 +232,13 @@ export default function Storefront({ products, edits, settings, route, item, edi
   const [saved, setSaved] = useState<string[]>([])
   const [recent, setRecent] = useState<string[]>([])
   const [later, setLater] = useState<Line[]>([])
-  const [undo, setUndo] = useState<{ line: Line; name: string } | null>(null)
-  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const toast = useToast()
   const [ready, setReady] = useState(false)
   const [panel, setPanel] = useState('')
   const [selected, choose] = useState<Selection | null>(null)
   const [drag, setDrag] = useState<Selection | null>(null)
   const [over, setOver] = useState(false)
   const [active, setActive] = useState(-1)
-  const [toast, setToast] = useState('')
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const rail = useRef<HTMLDivElement>(null)
   const ptr = useRef('mouse')
   const dock = useRef<HTMLButtonElement>(null)
@@ -274,7 +272,7 @@ export default function Storefront({ products, edits, settings, route, item, edi
     const sync = () => setCategory(new URLSearchParams(location.search).get('category') ?? 'All Products')
     sync(); setReady(true)
     window.addEventListener('popstate', sync)
-    return () => { window.removeEventListener('popstate', sync); if (timer.current) clearTimeout(timer.current) }
+    return () => window.removeEventListener('popstate', sync)
   }, [])
   useEffect(() => { if (ready) { try {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
@@ -284,7 +282,6 @@ export default function Storefront({ products, edits, settings, route, item, edi
     localStorage.setItem('belluxe-recent', JSON.stringify(recent))
     localStorage.setItem('belluxe-saved-for-later', JSON.stringify(later))
   } catch { /* Session state remains usable. */ } } }, [ready, dark, bag, saved, recent, later])
-  function notify(text: string) { setToast(text); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(''), 2800) }
   const available = products.filter(p => !isSoldOut(p))
   const railItems = [...available].sort((a, b) => Number(b.variants.length > 1) - Number(a.variants.length > 1)).flatMap(p => (p.variants.length ? p.variants : [null]).map((_, variant) => ({ item: p, variant })))
   const campaigns = edits.filter(e => e.hero)
@@ -311,19 +308,27 @@ export default function Storefront({ products, edits, settings, route, item, edi
     })
     if (!gone && !trimmed) return
     setBag(next)
-    notify(gone ? 'An item in your bag sold out and was removed' : 'Bag quantities were adjusted to what is in stock')
+    toast.info(gone ? 'An item in your bag sold out and was removed' : 'Bag quantities were adjusted to what is in stock')
   }, [ready, bag, products]) // eslint-disable-line react-hooks/exhaustive-deps
-  function add(p: Item, variant: number, size: string, qty = 1, from?: DOMRect) {
-    if (!available.some(x => x.slug === p.slug)) return
+  function add(p: Item, variant: number, size: string, qty = 1, from?: DOMRect, quiet = false) {
+    if (!available.some(x => x.slug === p.slug)) { toast.error('This piece is sold out.'); return }
+    if ((p.variants[variant]?.sizes.length ?? 0) > 0 && !size) { toast.error('Pick a size first.'); return }
     const limit = maxQty(p)
+    const have = bag.find(l => l.slug === p.slug && l.variant === variant && l.size === size)?.qty ?? 0
     setBag(old => {
       const match = old.find(l => l.slug === p.slug && l.variant === variant && l.size === size)
       return match ? old.map(l => l === match ? { ...l, qty: Math.min(limit, l.qty + qty) } : l) : [...old, { slug: p.slug, variant, size, qty }]
     })
     fly(images(p, variant)[0], from)
-    notify('Shopping bag updated')
+    if (have + qty > limit) toast.error('Maximum quantity for this piece.')
+    else if (!quiet) toast.success('Added to bag', route === 'cart' ? undefined : { action: { label: 'View bag', onClick: () => setPanel('Shopping bag') } })
   }
-  function wish(p: Item) { const exists = saved.includes(p.slug); setSaved(old => exists ? old.filter(s => s !== p.slug) : [...old, p.slug]); notify(exists ? 'Removed from wishlist' : 'Saved to wishlist') }
+  function wish(p: Item) {
+    const exists = saved.includes(p.slug)
+    setSaved(old => exists ? old.filter(s => s !== p.slug) : [...old, p.slug])
+    if (exists) toast.info('Removed from wishlist', { action: { label: 'Undo', onClick: () => setSaved(old => old.includes(p.slug) ? old : [...old, p.slug]) }, duration: 6000 })
+    else toast.success('Saved to wishlist')
+  }
   const noteRecent = (slug: string) => setRecent(r => [slug, ...r.filter(x => x !== slug)].slice(0, 8))
   useEffect(() => { if (item) noteRecent(item.slug) }, [item])
   // Desktop opens the full product page; phones and tablets get a bottom sheet.
@@ -356,12 +361,19 @@ export default function Storefront({ products, edits, settings, route, item, edi
   const capQty = (slug: string, qty: number) => { const p = products.find(x => x.slug === slug); return p ? Math.min(maxQty(p), qty) : qty }
   const bare = (l: Line): Line => ({ slug: l.slug, variant: l.variant, size: l.size, qty: l.qty })
   const mergeInto = (list: Line[], raw: Line) => { const line = bare(raw); return list.some(l => sameLine(l, line)) ? list.map(l => sameLine(l, line) ? { ...l, qty: capQty(l.slug, l.qty + line.qty) } : l) : [...list, line] }
-  function showUndo(line: Line, name: string) { setUndo({ line, name }); if (undoTimer.current) clearTimeout(undoTimer.current); undoTimer.current = setTimeout(() => setUndo(null), 6000) }
-  function removeLine(line: Line, name: string) { setBag(old => old.filter(l => !sameLine(l, line))); showUndo(line, name) }
-  function undoRemove() { if (!undo) return; setBag(old => mergeInto(old, undo.line)); setUndo(null) }
-  function saveLater(line: Line) { setBag(old => old.filter(l => !sameLine(l, line))); setLater(old => mergeInto(old, line)); notify('Saved for later') }
-  function laterToBag(line: Line) { setLater(old => old.filter(l => !sameLine(l, line))); setBag(old => mergeInto(old, line)); notify('Moved to bag') }
-  function wishToBag(p: Item, size: string) { add(p, 0, size, 1); setSaved(old => old.filter(s => s !== p.slug)); notify('Moved to bag') }
+  function removeLine(line: Line, name: string) {
+    const kept = bare(line)
+    setBag(old => old.filter(l => !sameLine(l, line)))
+    toast.info(`Removed ${name} from your bag`, { action: { label: 'Undo', onClick: () => setBag(old => mergeInto(old, kept)) }, duration: 6000 })
+  }
+  function removeLater(line: Line) {
+    const kept = bare(line)
+    setLater(old => old.filter(l => !sameLine(l, line)))
+    toast.info('Removed from saved items', { action: { label: 'Undo', onClick: () => setLater(old => mergeInto(old, kept)) }, duration: 6000 })
+  }
+  function saveLater(line: Line) { setBag(old => old.filter(l => !sameLine(l, line))); setLater(old => mergeInto(old, line)); toast.success('Saved for later') }
+  function laterToBag(line: Line) { setLater(old => old.filter(l => !sameLine(l, line))); setBag(old => mergeInto(old, line)); toast.success('Moved to bag') }
+  function wishToBag(p: Item, size: string) { add(p, 0, size, 1, undefined, true); setSaved(old => old.filter(s => s !== p.slug)); toast.success('Moved to bag') }
   const thumb = (p: Item, v = 0) => <Picture photo={images(p, v)[0]} />
   const recentAll = recent.flatMap(x => products.find(p => p.slug === x) ?? []).slice(0, 8)
   const laterLines = later.flatMap(l => { const p = available.find(p => p.slug === l.slug); return p ? [{ ...l, p }] : [] })
@@ -434,16 +446,15 @@ export default function Storefront({ products, edits, settings, route, item, edi
   // `page` lays the bag out for /cart (lines left, summary right on desktop); otherwise it is the single-column drawer.
   const bagView = (checkout = false, page = false) => {
     const rail = !checkout && might.length > 0 ? mightRail(page) : null
-    const later = !checkout && <SavedLater showEmpty={lines.length > 0} items={laterLines} thumb={thumb} onMove={laterToBag} onRemove={l => setLater(old => old.filter(x => !sameLine(x, l)))} />
-    const undoBar = !checkout && undo && <UndoBar label={`Removed ${undo.name}`} onUndo={undoRemove} />
-    if (!lines.length) return <div><div className={page ? 'mx-auto max-w-xl' : ''}><EmptyState icon="bag" title="Your bag is empty" body="Pieces you add will wait here. Start with something from the latest edit." cta="Explore the shop" href="/shop" />{!checkout && laterLines.length === 0 && <RecentRow items={recentAll.slice(0, 6)} thumb={thumb} />}{later}{undoBar}</div>{rail}</div>
+    const later = !checkout && <SavedLater showEmpty={lines.length > 0} items={laterLines} thumb={thumb} onMove={laterToBag} onRemove={removeLater} />
+    if (!lines.length) return <div><div className={page ? 'mx-auto max-w-xl' : ''}><EmptyState icon="bag" title="Your bag is empty" body="Pieces you add will wait here. Start with something from the latest edit." cta="Explore the shop" href="/shop" />{!checkout && laterLines.length === 0 && <RecentRow items={recentAll.slice(0, 6)} thumb={thumb} />}{later}</div>{rail}</div>
     const list = <BagLines lines={lines} thumb={thumb} setQty={setQty} onRemove={l => removeLine(l, products.find(p => p.slug === l.slug)?.name ?? 'Item')} onSave={saveLater} />
     const side = <>
       <div className="mt-5 rounded-2xl bg-panel p-4">{freeAt > 0 && <><p className="text-sm font-medium">{subtotal >= freeAt ? 'You’ve unlocked free standard shipping' : `Add ${cash(freeAt - subtotal)} more for free standard shipping`}</p><div className="mt-3 h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Progress to free shipping" aria-valuemin={0} aria-valuemax={freeAt} aria-valuenow={Math.min(subtotal, freeAt)}><div className="h-full rounded-full bg-ink transition-[width] duration-500 ease-out" style={{ width: `${freeAt > 0 ? Math.min(100, subtotal / freeAt * 100) : 100}%` }}/></div></>}<p className={`${freeAt > 0 ? 'mt-2 ' : ''}text-sm text-muted`}>Shipping calculated at checkout: {cash(settings.shippingLagos)} Lagos · {cash(settings.shippingNigeria)} rest of Nigeria.{freeAt > 0 && subtotal >= freeAt ? ' No shipping charge on this order.' : ''}</p></div>
       {!checkout && <div className="mt-4 grid gap-3"><label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={gift} onChange={e => setGift(e.target.checked)} className="size-4 accent-[var(--ink)]"/> This order is a gift</label><label className="grid gap-1.5 text-sm font-medium">Order note<textarea rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder="Anything we should know? (optional)" className={inputClass}/></label></div>}
       <OrderSummary subtotal={subtotal} count={count} settings={settings} />{!checkout && <Link className={`${primary} mt-5 w-full`} href="/checkout">Checkout <Icon name="right"/></Link>}</>
     return <div>
-      {page ? <div className="grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start"><div className="lg:col-start-1">{list}</div><aside aria-label="Order summary" className="lg:sticky lg:top-28 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:rounded-3xl lg:border lg:border-line lg:p-6 [&>*:first-child]:mt-0">{side}</aside><div className="lg:col-start-1">{later}{undoBar}</div></div> : <>{list}{side}{later}{undoBar}</>}
+      {page ? <div className="grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start"><div className="lg:col-start-1">{list}</div><aside aria-label="Order summary" className="lg:sticky lg:top-28 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:rounded-3xl lg:border lg:border-line lg:p-6 [&>*:first-child]:mt-0">{side}</aside><div className="lg:col-start-1">{later}</div></div> : <>{list}{side}{later}</>}
       {rail}
     </div>
   }
@@ -529,7 +540,6 @@ export default function Storefront({ products, edits, settings, route, item, edi
     {(route === 'home' || ((route === 'shop' || route === 'archive') && !item)) && <CursorFollower />}
     <nav aria-label="Quick navigation" className={`${route === 'checkout' ? 'hidden ' : ''}fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-full border border-line/60 bg-paper/85 px-2 py-1.5 shadow-lg backdrop-blur-xl xl:hidden`}>{([['Home', '/', 'home', route === 'home'], ['Shop', '/shop', 'shirt', ['shop', 'archive', 'collections'].includes(route)], ['Wishlist', '/wishlist', 'heart', route === 'wishlist'], ['Account', '/account', 'user', ['account', 'login', 'signup', 'forgot-password'].includes(route)]] as [string, string, Glyph, boolean][]).map(([n, h, g, on]) => <Link key={n} href={h} aria-current={on ? 'page' : undefined} className={`flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium ${on ? 'bg-ink text-paper' : 'text-muted'}`}><Icon name={g} fill={on && g === 'heart'} />{n}</Link>)}</nav>
     <button ref={dock} onClick={() => setPanel('Shopping bag')} onDragOver={e => { if (drag) { e.preventDefault(); setOver(true) } }} onDragLeave={() => setOver(false)} onDrop={drop} aria-label={`Open shopping bag, ${plural(count, 'item')}`} className={`${route === 'checkout' ? 'hidden ' : ''}${popped ? 'animate-[bag-pop_.45s_ease-out] ' : ''}fixed right-4 bottom-28 z-40 w-[72px] ${drag ? '' : 'hidden '}transition-[transform,opacity] duration-200 sm:w-[84px] xl:right-6 xl:bottom-6 ${over ? 'scale-125' : drag ? 'scale-110' : ''}`}>{drag && <span className="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap bg-ink px-3 py-1.5 text-xs font-semibold text-paper">{over ? 'Release to add' : 'Drop in the bag'}</span>}<BagArt count={count} /></button>
-    <p role="status" className={`pointer-events-none fixed bottom-28 right-4 z-50 rounded-sm xl:bottom-8 bg-ink px-4 py-2 text-sm text-paper ${toast ? '' : 'sr-only'}`}>{toast}</p>
 
     {panel && <Drawer title={panel} close={dismiss} sheet={panel === 'Quick view' || panel === 'Filters'} dark={dark}>
       {panel === 'Menu' && <nav aria-label="Mobile navigation" className="flex flex-col">{nav.map(([name, href]) => <Link key={href} className="flex min-h-12 items-center justify-between border-b border-line" onNavigate={() => { syncCategory(href); dismiss() }} href={href}>{name}<Icon name="right"/></Link>)}<MenuAccount onNavigate={dismiss} /><button className={`${outline} mt-5`} aria-pressed={dark} onClick={() => setDark(!dark)}><Icon name={dark ? 'sun' : 'moon'}/>{dark ? 'Light mode' : 'Dark mode'}</button></nav>}
