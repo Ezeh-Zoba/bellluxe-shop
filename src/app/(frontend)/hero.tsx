@@ -75,7 +75,7 @@ export default function Hero({ products }: { products: Item[]; dark?: boolean })
 
     {/* Controls */}
     <div className="absolute inset-x-0 bottom-0 z-10">
-      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-4 px-5 pb-3 sm:px-9 sm:pb-5 lg:px-14">
+      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-4 px-5 pb-3 sm:px-9 sm:pb-5 lg:px-14 xl:pr-32">
         <div className="flex items-center gap-2" role="group" aria-label="Choose background image">
           {slides.map((s, k) => <button key={s.key} aria-label={`Show image ${k + 1}: ${s.name}`} aria-current={k === i} onClick={() => setI(k)} className="flex h-11 min-w-11 items-center justify-center px-1">
             <span className={`relative block h-1.5 overflow-hidden rounded-full bg-white/45 shadow-[0_0_0_1px_rgb(0_0_0/.15)] transition-all duration-300 ${k === i ? 'w-12' : 'w-4'}`}>
