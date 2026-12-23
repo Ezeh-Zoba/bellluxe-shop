@@ -1,7 +1,9 @@
 import React from "react"
 import type { Metadata } from "next"
 import Script from "next/script"
+import AuthOverlay from "@/components/auth-overlay"
 import CookieConsent from "@/components/cookie-consent"
+import { ToastProvider } from "@/components/toast"
 import NewsletterPopup from "@/components/newsletter-popup"
 import { BodyCustomCode, renderHeadCustomCode } from "@/lib/make-custom-code"
 import {
@@ -80,13 +82,16 @@ export default async function RootLayout({
         <a className="figma-bypass-link" href="#main">
           Skip to content
         </a>
-        <div id="root" tabIndex={-1}>
-          {children}
-        </div>
-        {/* Mock-mode badge: only while any service is mocked (and never on a real production deployment). */}
-        {mockedServices().length > 0 && <DevBanner />}
-        <NewsletterPopup percent={percent} />
-        <CookieConsent />
+        <ToastProvider placement="storefront">
+          <div id="root" tabIndex={-1}>
+            {children}
+          </div>
+          {/* Mock-mode badge: only while any service is mocked (and never on a real production deployment). */}
+          {mockedServices().length > 0 && <DevBanner />}
+          <NewsletterPopup percent={percent} />
+          <CookieConsent />
+          <AuthOverlay />
+        </ToastProvider>
         {googleAnalyticsId && (
           <>
             <Script

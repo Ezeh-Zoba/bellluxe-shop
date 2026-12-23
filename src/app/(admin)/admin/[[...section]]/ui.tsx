@@ -13,27 +13,12 @@ export { money } from '../../_lib/shared'
 export const nm = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' } as const
 
 /* ---------- Toast ---------- */
-// The toast is a manual popover, which renders in the browser's top layer. That keeps it visible above an
-// open side sheet or dialog, which a plain fixed element could never be.
-type Tone = 'ok' | 'error'
-const ToastCtx = createContext<(msg: string, tone?: Tone) => void>(() => {})
-export const useToast = () => useContext(ToastCtx)
+// The toast now lives in src/components/toast.tsx and is shared with the storefront. Re-exported here so every
+// admin screen keeps importing it from './ui'. The admin mounts it with placement="admin" (see admin-app.tsx).
+import { ToastProvider as SharedToastProvider, useToast } from '@/components/toast'
+export { useToast }
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [t, setT] = useState<{ msg: string; tone: Tone; n: number } | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const box = useRef<HTMLDivElement>(null)
-  const show = (msg: string, tone: Tone = 'ok') => {
-    if (timer.current) clearTimeout(timer.current)
-    setT({ msg, tone, n: Date.now() })
-    timer.current = setTimeout(() => setT(null), tone === 'error' ? 7000 : 3200)
-  }
-  useEffect(() => { try { box.current?.showPopover?.() } catch { /* not supported or already open */ } }, [t])
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
-  return <ToastCtx.Provider value={show}>{children}
-    <div className="sr-only" role={t?.tone === 'error' ? 'alert' : 'status'} aria-live={t?.tone === 'error' ? 'assertive' : 'polite'}>{t?.msg}</div>
-    {t && <div key={t.n} ref={box} popover="manual" aria-hidden="true"
-      className={`pointer-events-none fixed inset-auto bottom-6 left-1/2 z-[300] m-0 max-w-[min(92vw,34rem)] -translate-x-1/2 animate-[menu-in_.18s_ease-out] overflow-visible rounded-full border-0 px-5 py-3 text-center text-sm shadow-2xl ${t.tone === 'error' ? 'bg-[#d1242a] text-white' : 'bg-ink text-paper'}`}>{t.msg}</div>}
-  </ToastCtx.Provider>
+  return <SharedToastProvider placement="admin">{children}</SharedToastProvider>
 }
 
 /* ---------- Running server actions ---------- */
