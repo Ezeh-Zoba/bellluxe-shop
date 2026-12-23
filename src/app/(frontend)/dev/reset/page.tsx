@@ -32,7 +32,7 @@ export default async function MockResetPage({ searchParams }: { searchParams: Pr
               <input type="password" name="confirm" required minLength={8} autoComplete="new-password" className={field} />
             </label>
             {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
-            <button type="submit" className={`${btn} bg-ink text-paper`}>Save password</button>
+            <button type="submit" className={`${btn} bg-brand text-on-brand`}>Save password</button>
           </form>
         ) : (
           <>

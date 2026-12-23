@@ -73,8 +73,8 @@ const MAX = 3
 const defaultDuration = (tone: ToastTone, opts: ToastOptions) => opts.duration ?? (tone === 'error' ? 7000 : opts.action ? 6000 : 3200)
 
 const toneClass: Record<ToastTone, string> = {
-  ok: 'bg-ink text-paper',
-  info: 'bg-ink text-paper',
+  ok: 'bg-brand text-on-brand',
+  info: 'bg-brand text-on-brand',
   error: 'bg-[#d1242a] text-white',
 }
 const icon: Record<ToastTone, string> = {

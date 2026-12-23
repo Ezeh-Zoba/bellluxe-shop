@@ -174,7 +174,7 @@ function PopupDialog({ percent, onDismiss, onSubscribed }: { percent: number; on
         <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 5 14 14M19 5 5 19" /></svg>
       </button>
 
-      <div className="rounded-t-3xl bg-ink px-5 pt-5 pb-4 pr-16 text-paper sm:px-7 sm:pt-9 sm:pb-7">
+      <div className="rounded-t-3xl bg-brand px-5 pt-5 pb-4 pr-16 text-on-brand sm:px-7 sm:pt-9 sm:pb-7">
         <p className={`${kicker} opacity-70 max-sm:text-[10px]`}>Welcome to Belluxe Studios</p>
         <h2 id={titleId} ref={headingRef} tabIndex={-1} className="mt-2 flex items-end gap-3 outline-none sm:mt-3 sm:block">
           <span className="block font-editorial text-6xl leading-[.9] sm:text-[5.5rem]">{percent}%</span>

@@ -133,11 +133,11 @@ export default function CookieConsent() {
 
     <div className={`mt-2 flex items-center gap-1.5 sm:mt-3 sm:gap-2 ${panel ? 'flex-wrap' : 'sm:flex-wrap xl:mt-0 xl:shrink-0 xl:flex-nowrap'}`}>
       {panel ? <>
-        <button type="button" onClick={() => save({ analytics, marketing })} className={`${pill} bg-ink text-paper hover:opacity-85`}>Save choices</button>
+        <button type="button" onClick={() => save({ analytics, marketing })} className={`${pill} bg-brand text-on-brand hover:opacity-85`}>Save choices</button>
         <button type="button" onClick={() => save({ analytics: true, marketing: true })} className={`${pill} border border-line hover:bg-panel`}>Accept all</button>
         <button type="button" onClick={closePanel} className="min-h-11 px-2 text-xs text-muted underline underline-offset-4 hover:text-ink" style={plain}>Close</button>
       </> : <>
-        <button type="button" onClick={() => save({ analytics: true, marketing: true })} className={`${pill} bg-ink text-paper hover:opacity-85`}>Accept all</button>
+        <button type="button" onClick={() => save({ analytics: true, marketing: true })} className={`${pill} bg-brand text-on-brand hover:opacity-85`}>Accept all</button>
         <button type="button" onClick={() => save({ analytics: false, marketing: false })} className={`${pill} border border-line hover:bg-panel`}>Essential only</button>
         <button
           ref={customiseRef}

@@ -4,7 +4,7 @@
 export const kicker = 'font-display text-xs font-medium uppercase tracking-[.18em]'
 export const pageWidth = 'mx-auto w-full max-w-[1600px] px-5 sm:px-9 lg:px-14'
 export const button = 'font-display uppercase inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-medium transition-all duration-200 active:scale-[.98]'
-export const primary = `${button} bg-ink text-paper hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50`
+export const primary = `${button} bg-brand text-on-brand hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50`
 export const outline = `${button} border border-line text-ink hover:bg-panel disabled:cursor-not-allowed disabled:opacity-50`
 export const inputClass = 'min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink placeholder:text-muted/70 focus:border-ink focus:outline-none aria-[invalid=true]:border-danger'
 

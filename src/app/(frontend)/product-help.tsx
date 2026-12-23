@@ -67,7 +67,7 @@ export function NotifyMe({ slug, name, color, size, compact = false }: { slug: s
       : <form onSubmit={submit} noValidate className={`mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 ${compact ? '' : 'sm:grid-cols-[minmax(0,1fr)_auto]'}`}>
         <label className="sr-only" htmlFor={fieldId}>Email address</label>
         <input id={fieldId} type="email" inputMode="email" autoComplete="email" value={email} onChange={e => { setEmail(e.target.value); if (error) setError('') }} placeholder="you@example.com" aria-invalid={Boolean(error)} aria-describedby={error ? `${fieldId}-e` : undefined} className="min-h-11 min-w-0 rounded-full border border-line bg-transparent px-4 text-sm" />
-        <SubmitButton pending={phase === 'sending'} pendingLabel="Saving…" className="font-display min-h-11 rounded-full bg-ink px-5 text-xs uppercase tracking-wider text-paper disabled:opacity-50">Notify me</SubmitButton>
+        <SubmitButton pending={phase === 'sending'} pendingLabel="Saving…" className="font-display min-h-11 rounded-full bg-brand px-5 text-xs uppercase tracking-wider text-on-brand disabled:opacity-50">Notify me</SubmitButton>
         {error && <p id={`${fieldId}-e`} role="alert" className={`text-sm text-[#b91c1c] ${compact ? '' : 'sm:col-span-2'}`}>{error}</p>}
       </form>}
   </div>

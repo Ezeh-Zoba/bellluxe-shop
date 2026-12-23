@@ -41,7 +41,7 @@ export function AccountNav({ links }: { links: AccountNavLink[] }) {
         {links.map(l => {
           const on = isOn(pathname, l.href)
           return <li key={l.href} className="snap-center">
-            <Link href={l.href} aria-current={on ? 'page' : undefined} className={`font-display flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm whitespace-nowrap uppercase transition-colors lg:gap-2.5 lg:rounded-2xl ${on ? 'bg-ink text-paper' : 'bg-panel/70 text-muted hover:text-ink lg:bg-transparent lg:hover:bg-panel'}`}>
+            <Link href={l.href} aria-current={on ? 'page' : undefined} className={`font-display flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm whitespace-nowrap uppercase transition-colors lg:gap-2.5 lg:rounded-2xl ${on ? 'bg-brand text-on-brand' : 'bg-panel/70 text-muted hover:text-ink lg:bg-transparent lg:hover:bg-panel'}`}>
               {l.icon}<span className="flex-1 text-left">{l.label}</span>{!!l.count && <span className={`rounded-full px-1.5 text-[11px] ${on ? 'bg-paper text-ink' : 'bg-line'}`}>{l.count}</span>}
             </Link>
           </li>

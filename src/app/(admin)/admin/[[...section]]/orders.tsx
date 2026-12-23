@@ -120,7 +120,7 @@ function OrderSheet({ order, onClose }: { order: Order; onClose: () => void }) {
       <div className="flex items-center justify-between gap-3"><Badge>{statusLabel(order.status)}</Badge><p className="font-editorial text-3xl">{money(order.total)}</p></div>
       {idx >= 0
         ? <ol className="flex items-center" aria-label="Order progress">{STEPS.map((s, i) => <li key={s} className="flex flex-1 items-center last:flex-none" aria-current={i === idx ? 'step' : undefined}>
-          <span className={`grid size-7 place-items-center rounded-full text-xs ${i <= idx ? 'bg-ink text-paper' : 'border border-line text-muted'}`} title={statusLabel(s)}><span aria-hidden="true">{i < idx ? '✓' : i + 1}</span><span className="sr-only">{statusLabel(s)}{i < idx ? ' (done)' : i === idx ? ' (current)' : ''}</span></span>
+          <span className={`grid size-7 place-items-center rounded-full text-xs ${i <= idx ? 'bg-brand text-on-brand' : 'border border-line text-muted'}`} title={statusLabel(s)}><span aria-hidden="true">{i < idx ? '✓' : i + 1}</span><span className="sr-only">{statusLabel(s)}{i < idx ? ' (done)' : i === idx ? ' (current)' : ''}</span></span>
           {i < STEPS.length - 1 && <span aria-hidden="true" className={`mx-1 h-0.5 flex-1 rounded-full ${i < idx ? 'bg-ink' : 'bg-line'}`} />}</li>)}</ol>
         : <p className="text-sm text-muted" style={nm}>This order is {order.status}.</p>}
       {order.status === 'pending' && <Notice>Waiting for payment. It moves to Paid by itself when the payment is confirmed.</Notice>}

@@ -63,7 +63,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <nav aria-label="Filter orders" className="flex flex-wrap gap-2">
             {FILTERS.map(f => {
               const count = searched.filter(o => matches(o, f.key)).length
-              return <Link key={f.key} href={href(showAbandoned, f.key)} aria-current={filter === f.key ? 'page' : undefined} className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm transition-colors ${filter === f.key ? 'border-ink bg-ink text-paper' : 'border-line hover:bg-panel'}`} style={plain}>
+              return <Link key={f.key} href={href(showAbandoned, f.key)} aria-current={filter === f.key ? 'page' : undefined} className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm transition-colors ${filter === f.key ? 'border-brand bg-brand text-on-brand' : 'border-line hover:bg-panel'}`} style={plain}>
                 {f.label}<span className={`rounded-full px-1.5 text-[11px] ${filter === f.key ? 'bg-paper text-ink' : 'bg-panel'}`}>{count}</span>
               </Link>
             })}

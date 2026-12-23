@@ -318,7 +318,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
           const current = i === step
           return <li key={s.id} className={`flex items-center gap-2 ${i < STEPS.length - 1 ? 'flex-1' : ''}`}>
             <button type="button" onClick={() => goTo(i)} disabled={!canOpen(i) && !current} aria-current={current ? 'step' : undefined} className="flex min-h-11 items-center gap-2 rounded-full pr-1 text-left disabled:cursor-not-allowed disabled:opacity-60">
-              <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold transition-colors ${done ? 'border-ink bg-ink text-paper' : current ? 'border-ink text-ink' : 'border-line text-muted'}`}>{done ? <Tick /> : i + 1}</span>
+              <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold transition-colors ${done ? 'border-brand bg-brand text-on-brand' : current ? 'border-ink text-ink' : 'border-line text-muted'}`}>{done ? <Tick /> : i + 1}</span>
               <span className={`text-sm ${current ? 'font-semibold' : 'text-muted'} ${current ? '' : 'max-sm:sr-only'}`} style={plain}>{s.label}{done && <span className="sr-only"> (complete)</span>}</span>
             </button>
             {i < STEPS.length - 1 && <span aria-hidden="true" className={`h-px flex-1 transition-colors ${i < step ? 'bg-ink' : 'bg-line'}`} />}
@@ -329,7 +329,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
         <span aria-live="polite">Step {step + 1} of {STEPS.length} · {STEPS[step].label}</span>
         <span>{filled} of {REQUIRED.length} details complete</span>
       </div>
-      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Checkout details completed" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><div className="h-full rounded-full bg-ink transition-[width] duration-500 ease-out" style={{ width: `${pct}%` }} /></div>
+      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Checkout details completed" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><div className="h-full rounded-full bg-brand-ink transition-[width] duration-500 ease-out" style={{ width: `${pct}%` }} /></div>
     </div>
 
     {/* Phones: the order summary folds away so the form is the first thing people see. */}
@@ -456,7 +456,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
 
         {freeAt > 0 && !intl && <div className="mt-4 rounded-xl bg-panel p-4">
           <p className="text-sm" style={plain}>{toFree > 0 ? `Add ${money(toFree)} more for free shipping.` : 'Free shipping unlocked.'}</p>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Progress to free shipping" aria-valuemin={0} aria-valuemax={freeAt} aria-valuenow={Math.min(totals.subtotal, freeAt)}><div className="h-full rounded-full bg-ink transition-[width] duration-500 ease-out" style={{ width: `${Math.min(100, (totals.subtotal / freeAt) * 100)}%` }} /></div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Progress to free shipping" aria-valuemin={0} aria-valuemax={freeAt} aria-valuenow={Math.min(totals.subtotal, freeAt)}><div className="h-full rounded-full bg-brand-ink transition-[width] duration-500 ease-out" style={{ width: `${Math.min(100, (totals.subtotal / freeAt) * 100)}%` }} /></div>
         </div>}
         <p className="mt-3 text-xs text-muted">Shipping {money(settings.shippingLagos)} within Lagos, {money(settings.shippingNigeria)} to other Nigerian states{freeAt > 0 ? `, free on orders over ${money(freeAt)}` : ''}. International delivery is quoted by email. Prices in Nigerian naira.</p>
       </aside>

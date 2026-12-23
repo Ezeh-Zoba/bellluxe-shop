@@ -127,7 +127,7 @@ export function Confirm({ title, body, confirmLabel, danger, busy, onConfirm, on
 
 /* ---------- Buttons & fields ---------- */
 export const btn = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line px-5 text-sm transition-colors hover:bg-panel disabled:opacity-50'
-export const btnPrimary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-ink px-5 text-sm text-paper transition-opacity hover:opacity-85 disabled:opacity-50'
+export const btnPrimary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm text-on-brand transition-opacity hover:opacity-85 disabled:opacity-50'
 export const btnDanger = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#d1242a] px-5 text-sm text-white transition-opacity hover:opacity-85 disabled:opacity-50'
 export const btnSmall = 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-line px-3.5 text-xs transition-colors hover:bg-panel disabled:opacity-50'
 export const fieldClass = 'min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink placeholder:text-muted/70 aria-invalid:border-[#d1242a] aria-invalid:ring-1 aria-invalid:ring-[#d1242a]'
@@ -180,7 +180,7 @@ export function Chips<T extends string>({ value, options, onChange, label }: { v
       const on = value === o.v
       return <button key={o.v} type="button" aria-pressed={on} onClick={() => onChange(o.v)} style={nm}
         className={`inline-flex min-h-10 snap-center items-center gap-2 rounded-full px-3.5 text-sm whitespace-nowrap transition-colors sm:min-h-9 ${on ? 'bg-paper font-semibold text-ink shadow-sm ring-1 ring-line' : 'text-muted hover:text-ink'}`}>
-        {o.n}{o.count !== undefined && <span className={`min-w-5 rounded-full px-1.5 text-center text-xs leading-5 ${on ? 'bg-ink text-paper' : 'bg-line/70 text-muted'}`}>{o.count}</span>}
+        {o.n}{o.count !== undefined && <span className={`min-w-5 rounded-full px-1.5 text-center text-xs leading-5 ${on ? 'bg-brand text-on-brand' : 'bg-line/70 text-muted'}`}>{o.count}</span>}
       </button>
     })}</div>
   </div>

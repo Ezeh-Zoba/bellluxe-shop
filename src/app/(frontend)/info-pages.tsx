@@ -14,7 +14,7 @@ import { Card, Ico, PageHead, SampleNote, pageWrap } from './extra-pages'
 
 const plain = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' } as const
 const pill = 'font-display uppercase inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm transition-all active:scale-[.98]'
-const pillPrimary = `${pill} bg-ink text-paper hover:opacity-85`
+const pillPrimary = `${pill} bg-brand text-on-brand hover:opacity-85`
 const pillOutline = `${pill} border border-line hover:bg-panel`
 const grid = 'grid grid-cols-[minmax(0,1fr)]'
 
@@ -35,7 +35,7 @@ export function SizeGuide() {
     <div className="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <Card title="Measurements" icon="ruler" action={
         <div role="group" aria-label="Units" className="inline-flex shrink-0 rounded-full border border-line p-1" style={plain}>
-          {(['in', 'cm'] as const).map(u => <button key={u} type="button" aria-pressed={unit === u} onClick={() => setUnit(u)} className={`min-h-9 min-w-12 rounded-full px-3 text-sm transition-colors ${unit === u ? 'bg-ink text-paper' : 'text-muted hover:text-ink'}`}>{u === 'in' ? 'inch' : 'cm'}</button>)}
+          {(['in', 'cm'] as const).map(u => <button key={u} type="button" aria-pressed={unit === u} onClick={() => setUnit(u)} className={`min-h-9 min-w-12 rounded-full px-3 text-sm transition-colors ${unit === u ? 'bg-brand text-on-brand' : 'text-muted hover:text-ink'}`}>{u === 'in' ? 'inch' : 'cm'}</button>)}
         </div>}>
         <p className="mb-3 text-xs text-muted" style={plain}>Measurements are of the garment, not the body, and may vary by up to 1 inch (2.5 cm).</p>
         {/* Four short columns fit a 390px screen without scrolling; the wrapper still scrolls on anything narrower. */}

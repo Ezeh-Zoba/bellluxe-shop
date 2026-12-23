@@ -14,11 +14,11 @@ import type { StoreSettings } from '@/lib/types'
 
 const kicker = 'font-display text-xs font-medium uppercase tracking-[.18em]'
 const button = 'font-display uppercase inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-medium transition-all duration-200 active:scale-[.98]'
-const primary = `${button} bg-ink text-paper hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50`
+const primary = `${button} bg-brand text-on-brand hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50`
 const input = 'min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink aria-[invalid=true]:border-danger'
 const plain = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' } as const
 const pill = 'font-display uppercase inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm transition-all active:scale-[.98]'
-const pillPrimary = `${pill} bg-ink text-paper hover:opacity-85 disabled:opacity-50`
+const pillPrimary = `${pill} bg-brand text-on-brand hover:opacity-85 disabled:opacity-50`
 const pillOutline = `${pill} border border-line hover:bg-panel`
 const inputBase = 'min-h-11 w-full rounded-xl border bg-paper px-3 text-sm text-ink focus:border-ink focus:outline-none'
 
@@ -216,7 +216,7 @@ export function Faq({ settings }: { settings: StoreSettings }) {
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<string>('All')
   const shown = faqs(settings).filter(([c, qq, a]) => (cat === 'All' || c === cat) && (!q.trim() || `${qq} ${a}`.toLowerCase().includes(q.trim().toLowerCase())))
-  const chip = (on: boolean) => `inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm transition-colors ${on ? 'border-ink bg-ink text-paper' : 'border-line hover:bg-panel'}`
+  const chip = (on: boolean) => `inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm transition-colors ${on ? 'border-brand bg-brand text-on-brand' : 'border-line hover:bg-panel'}`
   return <section className={pageWrap}>
     <PageHead kick="Client services" title="Frequently asked questions" intro="Quick answers about orders, delivery, returns and sizing." />
     <div className="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">

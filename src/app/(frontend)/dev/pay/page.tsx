@@ -67,7 +67,7 @@ export default async function MockCheckoutPage({ searchParams }: { searchParams:
           <input type="hidden" name="reference" value={reference} />
           <input type="hidden" name="callback" value={callback ?? ''} />
           <input type="hidden" name="amount" value={Number.isFinite(total) ? String(total) : ''} />
-          <button type="submit" name="outcome" value="success" className={`${btn} bg-ink text-paper`}>Pay successfully</button>
+          <button type="submit" name="outcome" value="success" className={`${btn} bg-brand text-on-brand`}>Pay successfully</button>
           <button type="submit" name="outcome" value="fail" className={`${btn} border border-line`}>Fail payment</button>
           <Link href="/cart" className="mt-1 text-center text-sm text-muted underline underline-offset-4">Cancel and go back to the bag</Link>
         </form>

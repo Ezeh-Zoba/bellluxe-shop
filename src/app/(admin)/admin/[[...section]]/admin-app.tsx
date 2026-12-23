@@ -54,7 +54,7 @@ function Shell({ admin, badges, mocked, children }: AdminAppProps) {
   const label = (slug: string, name: string) => { const n = badge(slug); return n > 0 ? `${name}, ${n} ${slug === 'orders' ? 'to pack' : slug === 'messages' ? 'unread' : 'low or sold out'}` : name }
   const nav = (
     <nav aria-label="Admin" className="mt-6 grid gap-1">{sections.map(s => <Link key={s.slug} href={`/admin${s.slug ? `/${s.slug}` : ''}`} aria-current={s.slug === active ? 'page' : undefined} aria-label={label(s.slug, s.name)}
-      className={`flex min-h-11 items-center gap-3 rounded-full px-4 text-sm transition-colors ${s.slug === active ? 'bg-ink text-paper' : 'text-muted hover:bg-panel hover:text-ink'}`}><Ico d={icons[s.slug] ?? icons['']} />{s.name}
+      className={`flex min-h-11 items-center gap-3 rounded-full px-4 text-sm transition-colors ${s.slug === active ? 'bg-brand text-on-brand' : 'text-muted hover:bg-panel hover:text-ink'}`}><Ico d={icons[s.slug] ?? icons['']} />{s.name}
       {badge(s.slug) > 0 && <span aria-hidden="true" className="ml-auto rounded-full bg-[#d1242a] px-2 py-0.5 text-xs text-white">{badge(s.slug)}</span>}</Link>)}</nav>
   )
 

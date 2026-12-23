@@ -35,7 +35,7 @@ export default function RewardsPanel({ user, settings, welcome, extra, summary, 
   const credit = summary?.credit ?? user.rewardCredit
   const shareMessage = 'Shop Belluxe Studios with my link and we both earn a reward.'
   const reward = settings.referralReward > 0 ? `${money(settings.referralReward)} credit` : 'a reward'
-  const banner = showBanner && <div className="rounded-2xl bg-ink p-5 text-paper sm:p-6">
+  const banner = showBanner && <div className="rounded-2xl bg-brand p-5 text-on-brand sm:p-6">
     <p className="font-display text-xs uppercase tracking-[.18em] opacity-70">Welcome offer</p>
     <p className="mt-2 font-editorial text-3xl leading-tight">{percent}% off your first order</p>
     {welcome ? <>

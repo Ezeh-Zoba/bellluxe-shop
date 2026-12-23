@@ -30,7 +30,7 @@ export type RenderedEmail = { subject: string; html: string; text: string }
 export const BRAND = { name: 'Belluxe Studios', tagline: 'Knowledge Is Power' } as const
 
 const C = {
-  ink: '#191815', night: '#22201b', paper: '#faf9f6', panel: '#eeece6', line: '#d7d3ca', muted: '#625e55',
+  ink: '#191815', brand: '#334678', night: '#22201b', paper: '#faf9f6', panel: '#eeece6', line: '#d7d3ca', muted: '#625e55',
   gold: '#b8975a', sand: '#e2d3b9', cream: '#faf6ed', canvas: '#efece4', white: '#ffffff', warn: '#8a2c1a', warnBg: '#fbeeea',
 } as const
 const SERIF = "Georgia, 'Times New Roman', Times, serif"
@@ -88,7 +88,7 @@ const spacer = (h: number) => `<div style="height:${h}px;line-height:${h}px;font
 
 function button(text: string, url: string): string {
   const href = safeUrl(url) ?? '#'
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 26px;"><tr><td bgcolor="${C.ink}" style="background:${C.ink};"><a href="${esc(href)}" target="_blank" style="display:inline-block;padding:15px 34px;border:1px solid ${C.ink};font-family:${SANS};font-size:12px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;color:${C.sand};text-decoration:none;">${esc(text)}</a></td></tr></table>`
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 26px;"><tr><td bgcolor="${C.brand}" style="background:${C.brand};"><a href="${esc(href)}" target="_blank" style="display:inline-block;padding:15px 34px;border:1px solid ${C.brand};font-family:${SANS};font-size:12px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;color:${C.sand};text-decoration:none;">${esc(text)}</a></td></tr></table>`
 }
 
 function codeBox(code: string, caption: string): string {
@@ -209,7 +209,7 @@ function layout(b: Built, ctx: Ctx): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.canvas};">
 <tr><td align="center" style="padding:28px 12px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:${C.white};">
-<tr><td align="center" bgcolor="${C.ink}" style="padding:36px 32px 30px;background:${C.ink};">
+<tr><td align="center" bgcolor="${C.brand}" style="padding:36px 32px 30px;background:${C.brand};">
 <div style="font-family:${SERIF};font-size:26px;line-height:1.2;letter-spacing:8px;text-transform:uppercase;color:${C.sand};">Belluxe Studios</div>
 <div style="margin-top:10px;font-family:${SANS};font-size:10px;letter-spacing:5px;text-transform:uppercase;color:${C.cream};">${esc(BRAND.tagline)}</div>
 </td></tr>

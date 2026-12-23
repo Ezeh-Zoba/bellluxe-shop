@@ -36,7 +36,7 @@ export const draftFrom = (n: { id: string | null; subject: string; preview: stri
 /* ---------- live preview ---------- */
 function EmailPreview({ draft, products, device }: { draft: Draft; products: ProductLite[]; device: 'desktop' | 'mobile' }) {
   return <div className="rounded-2xl bg-panel p-3 sm:p-5">
-    <div className="mb-3 flex items-center gap-3 rounded-xl bg-paper px-3 py-2.5 text-sm"><span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold text-paper">B</span>
+    <div className="mb-3 flex items-center gap-3 rounded-xl bg-paper px-3 py-2.5 text-sm"><span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-xs font-semibold text-on-brand">B</span>
       <div className="min-w-0"><p className="truncate"><span className="font-semibold">Belluxe Studios</span> <span className="text-muted">· now</span></p><p className="truncate font-semibold" style={nm}>{draft.subject || 'Your subject line appears here'}</p><p className="truncate text-muted">{draft.preview || 'Preview text appears here…'}</p></div></div>
     <div className={`mx-auto overflow-hidden rounded-xl bg-white text-[#191815] shadow-sm transition-all duration-300 ${device === 'mobile' ? 'max-w-[375px]' : 'max-w-[600px]'}`} style={{ fontFamily: 'Georgia, serif' }}>
       <div className="border-b border-[#eee] py-5 text-center"><span className="font-editorial text-3xl">BELLUXE</span><span className="block text-[10px] tracking-[.4em]">STUDIOS</span></div>

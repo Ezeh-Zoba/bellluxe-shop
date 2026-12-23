@@ -106,7 +106,7 @@ function Cross() {
 }
 
 function Dot({ n, state }: { n: number; state: StepState }) {
-  const tone = state === 'done' ? 'bg-ink text-paper'
+  const tone = state === 'done' ? 'bg-brand text-on-brand'
     : state === 'current' ? 'bg-info text-paper ring-4 ring-info/25'
     : state === 'stopped' ? 'bg-danger text-paper'
     : 'border-2 border-dashed border-line bg-paper text-muted'

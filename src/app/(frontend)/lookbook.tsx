@@ -27,7 +27,7 @@ const sellable = (p: Item) => !isSoldOut(p)
 const titleOf = (p: Item) => (p.reference ? `${p.name} · ${p.reference}` : p.name)
 
 function Check({ on }: { on: boolean }) {
-  return <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs transition-colors ${on ? 'border-ink bg-ink text-paper' : 'border-line'}`}>{on && <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>}</span>
+  return <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs transition-colors ${on ? 'border-brand bg-brand text-on-brand' : 'border-line'}`}>{on && <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>}</span>
 }
 
 function LookCard({ index, look, products, add }: { index: number; look: (typeof LOOKS)[number]; products: Item[]; add: AddFn }) {
@@ -64,8 +64,8 @@ function LookCard({ index, look, products, add }: { index: number; look: (typeof
             return <figure key={p.slug} ref={el => { boxes.current[p.slug] = el }} onMouseEnter={() => setHover(p.slug)} onMouseLeave={() => setHover(null)}
               className={`cutout relative m-0 overflow-hidden rounded-2xl bg-[#eeece6] transition-all duration-300 ${three && i === 0 ? 'col-span-2 aspect-[5/4]' : 'aspect-[4/5]'} ${hover === p.slug ? 'ring-2 ring-ink' : ''} ${ok && on[p.slug] === false ? 'opacity-60' : ''}`}>
               {p.photos[0] && <Image src={p.photos[0].url} alt={p.photos[0].alt || p.name} fill sizes="(max-width:1024px) 45vw, 28vw" className={`object-cover transition-transform duration-500 hover:scale-105 ${ok ? '' : 'grayscale'}`} />}
-              <span aria-hidden="true" className="absolute left-2.5 top-2.5 grid size-7 place-items-center rounded-full bg-ink text-xs text-paper" style={plain}>{i + 1}</span>
-              {!ok && <span className="absolute right-2.5 top-2.5 rounded-full bg-ink px-2.5 py-1 text-xs font-semibold text-paper" style={plain}>Sold out</span>}
+              <span aria-hidden="true" className="absolute left-2.5 top-2.5 grid size-7 place-items-center rounded-full bg-brand text-xs text-on-brand" style={plain}>{i + 1}</span>
+              {!ok && <span className="absolute right-2.5 top-2.5 rounded-full bg-brand px-2.5 py-1 text-xs font-semibold text-on-brand" style={plain}>Sold out</span>}
             </figure>
           })}
         </div>
@@ -79,7 +79,7 @@ function LookCard({ index, look, products, add }: { index: number; look: (typeof
 
         <ul className="mt-5 divide-y divide-line border-y border-line">{pieces.map((p, i) => {
           const ok = sellable(p); const sizes = sizesOf(p); const active = included(p)
-          const status = !ok ? <span className="rounded-full bg-ink px-2 py-0.5 text-xs font-semibold text-paper">Sold out</span>
+          const status = !ok ? <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-semibold text-on-brand">Sold out</span>
             : active && sizes.length > 0 ? (pick[p.slug] ? <span className="rounded-full border border-line px-2 py-0.5 text-xs">Size {pick[p.slug]}</span> : <span className="rounded-full border border-ink px-2 py-0.5 text-xs font-semibold">Size needed</span>)
             : !active ? <span className="text-xs">Not included</span> : null
           return <li key={p.slug} onMouseEnter={() => setHover(p.slug)} onMouseLeave={() => setHover(null)} className="py-3.5">
@@ -91,7 +91,7 @@ function LookCard({ index, look, products, add }: { index: number; look: (typeof
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted"><span>{cash(p.price)}{ok && sizes.length === 0 ? ' · One size' : ''}</span>{status}</p>
               </div>
             </div>
-            {ok && active && sizes.length > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5 sm:pl-[4.75rem]" role="group" aria-label={`Size for ${titleOf(p)}`}>{sizes.map(s => <button key={s} aria-pressed={pick[p.slug] === s} onClick={() => setPick(o => ({ ...o, [p.slug]: s }))} className={`min-h-10 min-w-11 rounded-full border px-3 text-sm transition-colors ${pick[p.slug] === s ? 'border-ink bg-ink text-paper' : 'border-line hover:bg-panel'}`} style={plain}>{s}</button>)}</div>}
+            {ok && active && sizes.length > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5 sm:pl-[4.75rem]" role="group" aria-label={`Size for ${titleOf(p)}`}>{sizes.map(s => <button key={s} aria-pressed={pick[p.slug] === s} onClick={() => setPick(o => ({ ...o, [p.slug]: s }))} className={`min-h-10 min-w-11 rounded-full border px-3 text-sm transition-colors ${pick[p.slug] === s ? 'border-brand bg-brand text-on-brand' : 'border-line hover:bg-panel'}`} style={plain}>{s}</button>)}</div>}
           </li>
         })}</ul>
 
@@ -101,7 +101,7 @@ function LookCard({ index, look, products, add }: { index: number; look: (typeof
           {soldOut.length > 0 && <p role="note" className="mb-3 rounded-xl border border-line bg-panel px-3 py-2.5 text-sm" style={plain}><span className="font-semibold">{list(soldOut)}</span> {soldOut.length > 1 ? 'are' : 'is'} sold out, so {soldOut.length > 1 ? 'they are' : 'it is'} left out of this price and your bag.</p>}
           <div className="flex items-baseline justify-between gap-3" style={plain}><span className="text-sm text-muted">{chosen.length} {chosen.length === 1 ? 'piece' : 'pieces'} selected</span><span className="font-editorial text-3xl">{cash(total)}</span></div>
           {missing.length > 0 && <p className="mt-1 text-sm" style={plain} aria-live="polite">Still needs a size: <span className="font-semibold">{list(missing)}</span></p>}
-          <button disabled={chosen.length === 0 || missing.length > 0 || added > 0} onClick={addLook} className="font-display mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-ink px-6 text-sm uppercase text-paper transition-all hover:opacity-85 active:scale-[.99] disabled:cursor-not-allowed disabled:border disabled:border-ink/40 disabled:bg-panel disabled:text-ink disabled:hover:opacity-100">
+          <button disabled={chosen.length === 0 || missing.length > 0 || added > 0} onClick={addLook} className="font-display mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-brand px-6 text-sm uppercase text-on-brand transition-all hover:opacity-85 active:scale-[.99] disabled:cursor-not-allowed disabled:border disabled:border-ink/40 disabled:bg-panel disabled:text-ink disabled:hover:opacity-100">
             {added > 0 ? `✓ ${added} added to bag` : chosen.length === 0 ? 'Select a piece' : missing.length > 0 ? `Choose ${missing.length === 1 ? 'a size' : `${missing.length} sizes`} to continue` : `Add ${soldOut.length > 0 || chosen.length < pieces.length ? `${chosen.length} ${chosen.length === 1 ? 'piece' : 'pieces'}` : 'the look'} to bag · ${cash(total)}`}
           </button>
           <p className="mt-2 text-center text-sm text-muted" style={plain}>Untick anything you already own. Each piece keeps its own size.</p>

@@ -99,7 +99,7 @@ function AddressRow({ address, index }: { address: Address; index: number }) {
   return <li className={`min-w-0 rounded-3xl border bg-paper p-4 sm:p-5 ${index === 0 ? 'border-ink' : 'border-line'}`}>
     <div className="flex flex-wrap items-center gap-2">
       <p className="font-display text-sm uppercase">{index === 0 ? 'Default address' : `Address ${index + 1}`}</p>
-      {index === 0 && <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] tracking-wider text-paper">Default</span>}
+      {index === 0 && <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] tracking-wider text-on-brand">Default</span>}
     </div>
     <p className="mt-2 break-words text-sm leading-relaxed" style={plain}>
       {address.line1}{address.line2 ? `, ${address.line2}` : ''}<br />

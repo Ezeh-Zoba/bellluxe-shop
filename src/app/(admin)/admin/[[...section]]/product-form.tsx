@@ -112,7 +112,7 @@ export default function ProductForm({ product, template, collections, existingSl
 
       <Section title="Organise">
         <fieldset className="grid gap-2"><legend className="mb-1 text-sm font-semibold">Categories</legend>
-          <div className="flex flex-wrap gap-2">{categories.map(c => <button key={c} type="button" aria-pressed={f.categories.includes(c)} onClick={() => toggleCategory(c)} className={`min-h-10 rounded-full border px-4 text-sm transition-colors ${f.categories.includes(c) ? 'border-ink bg-ink text-paper' : 'border-line hover:bg-panel'}`}>{c}</button>)}</div>
+          <div className="flex flex-wrap gap-2">{categories.map(c => <button key={c} type="button" aria-pressed={f.categories.includes(c)} onClick={() => toggleCategory(c)} className={`min-h-10 rounded-full border px-4 text-sm transition-colors ${f.categories.includes(c) ? 'border-brand bg-brand text-on-brand' : 'border-line hover:bg-panel'}`}>{c}</button>)}</div>
           <div className="flex gap-2"><input aria-label="New category name" placeholder="Add another category" className={fieldClass} value={newCategory} maxLength={40} onChange={e => setNewCategory(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCategory() } }} /><button type="button" className={btn} disabled={!newCategory.trim()} onClick={addCategory}>Add</button></div>
           {err('categories') && <p role="alert" data-error tabIndex={-1} className="text-xs text-[#d1242a]" style={nm}>{err('categories')}</p>}
         </fieldset>
@@ -188,7 +188,7 @@ function VariantCard({ v, index, count, errors, onChange, onUpload, onRemove }: 
       {count > 1 && <button type="button" className={btnSmall} aria-label={`Remove colour ${index + 1}`} onClick={onRemove}>Remove</button>}</div>
     <Field label="Colour name" hint={count === 1 ? 'Optional when the product has only one colour.' : undefined} error={colorErr}><input className={fieldClass} placeholder="For example Blue & Cream" value={v.color} maxLength={40} aria-invalid={colorErr ? true : undefined} onChange={e => onChange({ ...v, color: e.target.value })} /></Field>
     <fieldset className="grid gap-2"><legend className="mb-1 text-sm font-semibold">Sizes</legend>
-      <div className="flex flex-wrap gap-2">{sizes.map(s => <button key={s} type="button" aria-pressed={v.sizes.includes(s)} onClick={() => toggle(s)} className={`min-h-10 min-w-12 rounded-full border px-3 text-sm transition-colors ${v.sizes.includes(s) ? 'border-ink bg-ink text-paper' : 'border-line hover:bg-panel'}`}>{s}</button>)}</div>
+      <div className="flex flex-wrap gap-2">{sizes.map(s => <button key={s} type="button" aria-pressed={v.sizes.includes(s)} onClick={() => toggle(s)} className={`min-h-10 min-w-12 rounded-full border px-3 text-sm transition-colors ${v.sizes.includes(s) ? 'border-brand bg-brand text-on-brand' : 'border-line hover:bg-panel'}`}>{s}</button>)}</div>
       <div className="flex gap-2"><input aria-label="Add another size" placeholder="Another size, for example XS" className={fieldClass} value={custom} maxLength={10} onChange={e => setCustom(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustom() } }} /><button type="button" className={btn} disabled={!custom.trim()} onClick={addCustom}>Add</button></div>
       {errors[`variants.${index}.sizes`] && <p role="alert" className="text-xs text-[#d1242a]" style={nm}>{errors[`variants.${index}.sizes`]}</p>}
     </fieldset>

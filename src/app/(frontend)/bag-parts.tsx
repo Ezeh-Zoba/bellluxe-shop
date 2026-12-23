@@ -18,7 +18,7 @@ type Thumb = (p: Item, variant?: number) => ReactNode
 const sans = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' } as const
 const kicker = 'font-display text-xs font-medium uppercase tracking-[.18em]'
 const btn = 'font-display uppercase inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-all duration-200 active:scale-[.98]'
-const primary = `${btn} bg-ink text-paper hover:opacity-85`
+const primary = `${btn} bg-brand text-on-brand hover:opacity-85`
 const outline = `${btn} border border-line text-ink hover:bg-panel`
 const textBtn = 'inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4 hover:text-ink'
 const cash = money // whole naira
@@ -98,7 +98,7 @@ export function SavedLater({ items, thumb, onMove, onRemove, showEmpty }: { show
 }
 
 export function UndoBar({ label, onUndo }: { label: string; onUndo: () => void }) {
-  return <div role="status" className="sticky bottom-3 z-10 mt-4 flex items-center justify-between gap-3 rounded-full bg-ink py-1 pr-1 pl-5 text-paper shadow-lg" style={sans}>
+  return <div role="status" className="sticky bottom-3 z-10 mt-4 flex items-center justify-between gap-3 rounded-full bg-brand py-1 pr-1 pl-5 text-on-brand shadow-lg" style={sans}>
     <span className="min-w-0 truncate text-sm">{label}</span>
     <button className="min-h-11 shrink-0 rounded-full bg-paper px-5 text-sm font-semibold text-ink" onClick={onUndo}>Undo</button>
   </div>
@@ -131,7 +131,7 @@ export function WishlistView({ items, thumb, onRemove, onMove }: { items: Item[]
       <p className="text-sm text-muted" style={sans}>{onSale(p) && <del className="mr-2">{cash(p.previousPrice as number)}</del>}{cash(p.price)}</p>
       {out && p.availability === 'archive' ? <Link href={`/shop/${p.slug}`} className={`${outline} mt-3 w-full px-2 text-xs sm:text-sm`}>View piece</Link> : out ? <NotifyMe compact slug={p.slug} name={productTitle(p)} color={p.variants[0]?.color || undefined} /> : picking === p.slug && sizes.length ? <div role="group" aria-label={`Choose a size for ${p.name}`} className="mt-3 rounded-2xl bg-panel p-3">
         <p className="mb-2 text-xs font-medium" style={sans}>Choose a size</p>
-        <div className="flex flex-wrap gap-1.5">{sizes.map(s => <button key={s} className="min-h-10 min-w-10 rounded-full border border-line bg-paper px-2 text-xs font-medium hover:bg-ink hover:text-paper" onClick={() => { onMove(p, s); setPicking('') }}>{s}</button>)}</div>
+        <div className="flex flex-wrap gap-1.5">{sizes.map(s => <button key={s} className="min-h-10 min-w-10 rounded-full border border-line bg-paper px-2 text-xs font-medium hover:bg-brand hover:text-on-brand" onClick={() => { onMove(p, s); setPicking('') }}>{s}</button>)}</div>
         <button className="mt-1 min-h-10 text-xs text-muted underline underline-offset-4" onClick={() => setPicking('')}>Cancel</button>
       </div> : <button className={`${primary} mt-3 w-full gap-1.5 whitespace-nowrap px-2 text-xs sm:px-3 sm:text-sm`} onClick={() => sizes.length ? setPicking(p.slug) : onMove(p, '')}><span className="max-sm:hidden"><Glyph d={paths.bag} /></span>Move to bag</button>}
     </li>

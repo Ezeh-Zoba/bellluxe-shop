@@ -71,7 +71,7 @@ export default function ImageUpload({ onUploaded, multiple = true, limit = 12, l
       <span className="text-xs text-muted" style={nm}>{atLimit ? 'The photo limit is reached.' : 'or drop files here. PNG, JPG, WebP, AVIF or GIF, up to 5 MB each.'}</span>
     </div>
     {total > 0 && <div role="status" aria-live="polite" className="grid gap-1.5 text-sm" style={nm}>
-      {busy && <div className="flex items-center gap-3"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line" aria-hidden="true"><span className="block h-full rounded-full bg-ink transition-[width]" style={{ width: `${(done / total) * 100}%` }} /></span><span className="text-xs text-muted">{done} of {total}</span></div>}
+      {busy && <div className="flex items-center gap-3"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line" aria-hidden="true"><span className="block h-full rounded-full bg-brand-ink transition-[width]" style={{ width: `${(done / total) * 100}%` }} /></span><span className="text-xs text-muted">{done} of {total}</span></div>}
       <ul className="grid gap-1">{items.map(x => <li key={x.id} className="flex items-start gap-2">
         <span aria-hidden="true" className="mt-0.5 w-4 text-center" style={{ color: x.state === 'error' ? '#d1242a' : x.state === 'done' ? '#2f855a' : undefined }}>{x.state === 'done' ? '✓' : x.state === 'error' ? '✕' : x.state === 'uploading' ? '…' : '·'}</span>
         <span className="min-w-0 break-words"><span className="font-semibold">{x.name}</span>{' '}

@@ -41,7 +41,7 @@ export default function AccountShell({ user, orderCount, children }: { user: Pic
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-8">
       <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start lg:rounded-3xl lg:border lg:border-line lg:bg-paper lg:p-5">
         <div className="flex items-center gap-3 lg:flex-col lg:items-start lg:gap-4">
-          <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-ink font-display text-base text-paper lg:size-16 lg:text-xl">{initials(user.name)}</span>
+          <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-brand font-display text-base text-on-brand lg:size-16 lg:text-xl">{initials(user.name)}</span>
           <div className="min-w-0 flex-1 lg:w-full">
             <p className="break-words font-editorial text-xl leading-tight lg:text-2xl">{user.name}</p>
             <p className="break-all text-sm text-muted" style={plain}>{user.email}</p>

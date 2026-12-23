@@ -92,8 +92,8 @@ function Viewer({ review, product, start, add, onClose }: { review: Review; prod
           <div className="flex items-center gap-3"><span className="cutout relative size-16 shrink-0 overflow-hidden rounded-xl bg-[#eeece6]">{product.photos[0] && <Image src={product.photos[0].url} alt="" fill sizes="64px" className="object-contain p-1" />}</span>
             <div className="min-w-0 flex-1"><p className="line-clamp-2 font-semibold leading-snug" style={plain}>{product.name}</p><p className="text-sm text-muted" style={plain}>{product.reference ? `${product.reference} · ` : ''}{ok ? cash(product.price) : 'Sold out'}{ok && sizes.length === 0 ? ' · One size' : ''}</p></div>
             <Link href={`/shop/${product.slug}`} className="shrink-0 text-sm underline underline-offset-4" style={plain}>Details</Link></div>
-          {ok && sizes.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Choose a size">{sizes.map(s => <button key={s} aria-pressed={size === s} onClick={() => setSize(s)} className={`min-h-10 min-w-11 rounded-full border px-3 text-sm transition-colors ${size === s ? 'border-ink bg-ink text-paper' : 'border-line hover:bg-panel'}`} style={plain}>{s}</button>)}</div>}
-          <button disabled={!ok || (sizes.length > 0 && !size) || added} onClick={doAdd} className="font-display mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-5 text-sm uppercase text-paper transition-all hover:opacity-85 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50">
+          {ok && sizes.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Choose a size">{sizes.map(s => <button key={s} aria-pressed={size === s} onClick={() => setSize(s)} className={`min-h-10 min-w-11 rounded-full border px-3 text-sm transition-colors ${size === s ? 'border-brand bg-brand text-on-brand' : 'border-line hover:bg-panel'}`} style={plain}>{s}</button>)}</div>}
+          <button disabled={!ok || (sizes.length > 0 && !size) || added} onClick={doAdd} className="font-display mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-brand px-5 text-sm uppercase text-on-brand transition-all hover:opacity-85 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50">
             {!ok ? 'Sold out' : added ? '✓ Added to bag' : sizes.length > 0 && !size ? 'Choose a size' : `Add to bag · ${cash(product.price)}`}</button>
         </div>
       </div>
@@ -120,7 +120,7 @@ export default function ReviewsPage({ products, add, sample = false }: { product
   const strip = forProduct.flatMap(r => r.photos.map((url, i) => ({ r, i, url })))
   const anyPhotos = reviews.some(r => r.photos.length > 0)
   const filtered = product !== 'All' || stars > 0 || withPhotos
-  const chip = (on: boolean) => `inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors ${on ? 'border-ink bg-ink text-paper' : 'border-line hover:bg-panel'}`
+  const chip = (on: boolean) => `inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors ${on ? 'border-brand bg-brand text-on-brand' : 'border-line hover:bg-panel'}`
   const cur = viewer ? reviews.find(r => r.id === viewer.id) : null
 
   return <section className="mx-auto w-full max-w-[1200px] px-4 py-10 sm:px-9 sm:py-16">
@@ -132,7 +132,7 @@ export default function ReviewsPage({ products, add, sample = false }: { product
     <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 rounded-3xl border border-line bg-paper p-5 sm:p-8 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-12">
       <div><p className="font-editorial text-6xl leading-none">{avg.toFixed(1)}</p><div className="mt-2"><Stars n={avg} size={20} /></div><p className="mt-2 text-sm text-muted" style={plain}>{forProduct.length} review{forProduct.length === 1 ? '' : 's'}{product !== 'All' && bySlug(product) ? ` · ${titleOf(bySlug(product))}` : ''}</p></div>
       <ul className="grid gap-1" aria-label="Filter by rating">{dist.map(d => <li key={d.s}><button onClick={() => setStars(stars === d.s ? 0 : d.s)} aria-pressed={stars === d.s} disabled={d.n === 0} className={`flex min-h-9 w-full items-center gap-3 rounded-lg px-2 text-sm transition-colors enabled:hover:bg-panel disabled:opacity-40 ${stars === d.s ? 'bg-panel' : ''}`} style={plain}><span className="w-10 shrink-0 text-left">{d.s} star</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-[#d1242a]" style={{ width: `${(d.n / Math.max(forProduct.length, 1)) * 100}%` }} /></span><span className="w-6 text-right text-muted">{d.n}</span></button></li>)}</ul>
-      <a href="#write-review" className="font-display inline-flex min-h-12 items-center justify-center rounded-full bg-ink px-6 text-sm uppercase text-paper hover:opacity-85">Write a review</a>
+      <a href="#write-review" className="font-display inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-6 text-sm uppercase text-on-brand hover:opacity-85">Write a review</a>
     </div>
 
     {/* customer photos */}
@@ -166,7 +166,7 @@ export default function ReviewsPage({ products, add, sample = false }: { product
         <div className="pt-5"><div className="flex items-center gap-3 rounded-2xl bg-panel p-2.5 pr-3">
           <span className="cutout relative size-14 shrink-0 overflow-hidden rounded-xl bg-[#eeece6]">{p.photos[0] && <Image src={p.photos[0].url} alt="" fill sizes="56px" className="object-contain p-1" />}</span>
           <div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm font-semibold leading-snug" style={plain}>{p.name}</p><p className="text-sm text-muted" style={plain}>{p.reference ? `${p.reference} · ` : ''}{sellable(p) ? cash(p.price) : 'Sold out'}</p></div>
-          <button onClick={() => setViewer({ id: r.id, start: 0 })} className="font-display inline-flex min-h-10 shrink-0 items-center rounded-full bg-ink px-4 text-xs uppercase text-paper hover:opacity-85">{sellable(p) ? 'Shop' : 'View'}</button></div>
+          <button onClick={() => setViewer({ id: r.id, start: 0 })} className="font-display inline-flex min-h-10 shrink-0 items-center rounded-full bg-brand px-4 text-xs uppercase text-on-brand hover:opacity-85">{sellable(p) ? 'Shop' : 'View'}</button></div>
           <button onClick={() => setLiked(o => ({ ...o, [r.id]: !o[r.id] }))} aria-pressed={!!liked[r.id]} className={`mt-3 inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm transition-colors ${liked[r.id] ? 'border-ink bg-panel' : 'border-line hover:bg-panel'}`} style={plain}>
             <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill={liked[r.id] ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M7 11v9H3v-9ZM7 11l4-8c2 0 3 1.5 2.5 3.5L13 9h6a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.6 20H7" /></svg>Helpful · {r.helpful + (liked[r.id] ? 1 : 0)}</button></div>
       </article> })}
@@ -197,9 +197,9 @@ function WriteReview({ products }: { products: Item[] }) {
       <label className="grid gap-1.5 text-sm font-semibold">Title<input required className={field} /></label>
       <label className="grid gap-1.5 text-sm font-semibold">Your review<textarea required rows={4} className={field} /></label>
       <div><p className="mb-2 text-sm font-semibold">Photos <span className="font-normal text-muted" style={plain}>(optional, up to 4)</span></p>
-        <div className="flex flex-wrap gap-2">{photos.map((u, i) => <span key={u} className="relative size-20 overflow-hidden rounded-xl bg-panel"><img src={u} alt={`Upload ${i + 1}`} className="size-full object-cover" /><button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos(p => p.filter((_, n) => n !== i))} className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-ink text-xs text-paper">×</button></span>)}
+        <div className="flex flex-wrap gap-2">{photos.map((u, i) => <span key={u} className="relative size-20 overflow-hidden rounded-xl bg-panel"><img src={u} alt={`Upload ${i + 1}`} className="size-full object-cover" /><button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos(p => p.filter((_, n) => n !== i))} className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-brand text-xs text-on-brand">×</button></span>)}
           {photos.length < 4 && <label className="grid size-20 cursor-pointer place-items-center rounded-xl border border-dashed border-line text-2xl text-muted hover:bg-panel"><span aria-hidden="true">+</span><span className="sr-only">Add photos</span><input type="file" accept="image/*" multiple className="sr-only" onChange={e => { pick(e.target.files); e.target.value = '' }} /></label>}</div></div>
-      <button disabled={!rating} className="font-display inline-flex min-h-12 w-fit items-center justify-center rounded-full bg-ink px-6 text-sm uppercase text-paper disabled:opacity-50">Submit review</button>
+      <button disabled={!rating} className="font-display inline-flex min-h-12 w-fit items-center justify-center rounded-full bg-brand px-6 text-sm uppercase text-on-brand disabled:opacity-50">Submit review</button>
       {!rating && <p className="text-sm text-muted">Choose a star rating to continue.</p>}</>}
   </form>
 }

@@ -94,7 +94,7 @@ export default function Settings({ settings, services }: { settings: StoreSettin
           <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: dirty ? '#b7791f' : '#2f855a' }} />
           <span className={dirty ? 'font-semibold' : 'text-muted'}>{dirty ? 'Unsaved changes' : 'All changes saved'}</span></p>
         {dirty && <button type="button" className="min-h-11 rounded-full px-4 text-sm text-muted hover:bg-panel hover:text-ink" disabled={pending} onClick={() => { setF(saved); setErrors({}); setSummary('') }}>Discard</button>}
-        <SubmitButton type="button" className="inline-flex min-h-11 items-center justify-center rounded-full bg-ink px-6 text-sm text-paper transition-opacity hover:opacity-85 disabled:opacity-40" pending={pending} pendingLabel="Saving…" disabled={!dirty} onClick={save}>Save changes</SubmitButton>
+        <SubmitButton type="button" className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand px-6 text-sm text-on-brand transition-opacity hover:opacity-85 disabled:opacity-40" pending={pending} pendingLabel="Saving…" disabled={!dirty} onClick={save}>Save changes</SubmitButton>
       </div>
 
       <Section title="Connected services" desc={connected === SERVICES.length ? 'Everything is connected to a real account.' : `${connected} of ${SERVICES.length} connected. The rest run in demo mode with practice data, so you can try the store safely.`}>

@@ -36,7 +36,7 @@ export default async function TrackOrderPage({ searchParams }: { searchParams: P
           <ol className="mt-7 grid gap-0" style={plain}>
             {PREVIEW.map(([t, d], i) => <li key={t} className="relative flex gap-4 pb-7 last:pb-0">
               {i < PREVIEW.length - 1 && <span aria-hidden="true" className="absolute left-[15px] top-8 bottom-0 w-px bg-line" />}
-              <span aria-hidden="true" className={`relative grid size-8 shrink-0 place-items-center rounded-full border text-xs ${i === 0 ? 'border-ink bg-ink text-paper' : 'border-line bg-paper text-muted'}`}>{i + 1}</span>
+              <span aria-hidden="true" className={`relative grid size-8 shrink-0 place-items-center rounded-full border text-xs ${i === 0 ? 'border-brand bg-brand text-on-brand' : 'border-line bg-paper text-muted'}`}>{i + 1}</span>
               <span className="min-w-0"><b className="block text-ink">{t}</b><span className="mt-0.5 block text-sm text-muted">{d}</span></span>
             </li>)}
           </ol>

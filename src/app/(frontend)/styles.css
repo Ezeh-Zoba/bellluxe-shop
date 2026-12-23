@@ -10,6 +10,14 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  /* Brand colours: black (ink), neutral nude (paper/panel/line) and brand blue #334678.
+     bg-brand + text-on-brand = solid blue surfaces (buttons, active chips, bars).
+     text-brand-ink / bg-brand-ink = blue used as text or a thin accent; it is lightened in dark mode for contrast.
+     bg-brand-soft = a faint blue wash for highlights. */
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
   /* Status colours for forms, notices, order chips and stock cues (contrast-checked in both themes). */
   --color-danger: var(--danger);
   --color-ok: var(--ok);
@@ -18,8 +26,12 @@
 }
 
 @layer base {
-  :root, [data-theme='light'] { --paper: #faf9f6; --panel: #eeece6; --ink: #191815; --muted: #54504a; --line: #d7d3ca; --danger: #b3261e; --ok: #1f7a4d; --warn: #9a5b00; --info: #1d5fa8; }
-  [data-theme='dark'] { --paper: #121110; --panel: #1c1b19; --ink: #f5f2ea; --muted: #c4bdb0; --line: #34312c; --danger: #ff8a8f; --ok: #6fd6a0; --warn: #f0b54a; --info: #7cb7f0; color-scheme: dark; }
+  :root, [data-theme='light'] { --paper: #faf9f6; --panel: #eeece6; --ink: #191815; --muted: #54504a; --line: #d7d3ca; --danger: #b3261e; --ok: #1f7a4d; --warn: #9a5b00; --info: #1d5fa8; --brand: #334678; --on-brand: #faf9f6; --brand-ink: #334678; --brand-soft: #e3e8f4; }
+  /* Dark mode keeps the exact #334678 for filled surfaces (cream text on it is ~8:1). Blue text and thin accents use a lighter tint
+     (#9db2e8 is ~8:1 on the dark paper), because #334678 itself is only ~1.9:1 against #121110. */
+  [data-theme='dark'] { --brand: #334678; --on-brand: #f5f2ea; --brand-ink: #9db2e8; --brand-soft: #1a2238; --paper: #121110; --panel: #1c1b19; --ink: #f5f2ea; --muted: #c4bdb0; --line: #34312c; --danger: #ff8a8f; --ok: #6fd6a0; --warn: #f0b54a; --info: #7cb7f0; color-scheme: dark; }
+  /* On the near-black dark paper a solid brand-blue fill has a faint edge; a light-blue hairline keeps buttons and chips defined. */
+  [data-theme='dark'] .bg-brand { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-ink) 45%, transparent); }
   body { background: var(--paper); color: var(--ink); transition: background-color .3s ease, color .3s ease; }
   html { scroll-behavior: smooth; }
   button:not(:disabled), select, summary { cursor: pointer; }
