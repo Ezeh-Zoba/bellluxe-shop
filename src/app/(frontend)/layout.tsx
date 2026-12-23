@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import Script from "next/script"
 import AuthOverlay from "@/components/auth-overlay"
 import CookieConsent from "@/components/cookie-consent"
+import NavigationProgress from "@/components/navigation-progress"
 import { ToastProvider } from "@/components/toast"
 import NewsletterPopup from "@/components/newsletter-popup"
 import { BodyCustomCode, renderHeadCustomCode } from "@/lib/make-custom-code"
@@ -83,6 +84,7 @@ export default async function RootLayout({
           Skip to content
         </a>
         <ToastProvider placement="storefront">
+          <NavigationProgress />
           <div id="root" tabIndex={-1}>
             {children}
           </div>

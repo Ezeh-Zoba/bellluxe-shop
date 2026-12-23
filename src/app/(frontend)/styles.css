@@ -136,3 +136,12 @@ input, textarea, select, option { font-family: var(--font-sans); font-weight: 50
 /* Below the xl breakpoint the storefront shows a fixed quick-navigation bar along the bottom edge; keep the
    mock-mode badge (dev/dev-banner.tsx) above it instead of on top of its first tab. */
 @media (max-width: 1279.98px) { aside[aria-label='Mock services are active'] { bottom: 5.25rem; } }
+
+/* Top navigation progress bar (see src/components/navigation-progress.tsx). Below toasts (z 300), above the header (z 30). */
+.nav-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 250; pointer-events: none; background: var(--ink); transform: scaleX(0); transform-origin: left center; opacity: 0; }
+.nav-progress[data-state='running'] { opacity: 1; transform: scaleX(.8); transition: transform 8s cubic-bezier(.08, .6, .2, 1); }
+.nav-progress[data-state='done'] { opacity: 0; transform: scaleX(1); transition: transform .2s ease-out, opacity .3s ease .2s; }
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress[data-state='running'] { transform: scaleX(1); transition: none; }
+  .nav-progress[data-state='done'] { transform: scaleX(1); transition: opacity .01ms; }
+}
