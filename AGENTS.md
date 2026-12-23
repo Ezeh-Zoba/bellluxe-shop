@@ -179,8 +179,11 @@ are not to be extended:
 - `legacy-payload/` - the old Payload config, collections and image loader
 - `.figma/` - Figma Make lifecycle scripts
 - `@payloadcms/*`, `payload` and `graphql` in `package.json` (and the `figma-make-app` package name)
-- `src/app/(frontend)/.figma/make/[asset]/route.ts`, `src/lib/make-custom-code.tsx` and
-  `src/lib/make-site-settings.ts`
+- `src/app/(frontend)/.figma/make/[asset]/route.ts` and `src/lib/make-custom-code.tsx`
+
+**Not unused:** `src/lib/make-site-settings.ts` reads `.figma/make/site.json`, and the storefront layout uses it for the
+site title, description, icons and **robots**. `robots.index: false` there is why the live site currently sends
+`noindex`. Change that file (not metadata elsewhere) to allow search indexing at launch.
 
 Do not delete them as a side effect of other work. Check what still references them (grep `src/`)
 and get the user's confirmation before removing anything, since the removal also changes
