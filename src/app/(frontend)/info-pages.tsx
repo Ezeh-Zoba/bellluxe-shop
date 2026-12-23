@@ -6,6 +6,7 @@
 // Cards share the account-area look (rounded-3xl, icon circles, pill buttons).
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
+import { BrandLockup } from '@/components/brand-logo'
 import { money } from '@/components/money'
 import type { StoreSettings } from '@/lib/types'
 import { pageWidth } from '@/components/ui'
@@ -129,13 +130,19 @@ const quotes = [
 export function AboutStory() {
   // Same width as the storefront hero above it (pageWidth), so the left edges line up.
   return <section className={`${pageWidth} pb-10 pt-2 sm:pb-16 sm:pt-4`}>
-    <p className="font-display text-xs font-medium uppercase tracking-[.18em] text-muted">Belluxe Studios</p>
-    <h2 className="mt-3 font-editorial text-3xl sm:text-5xl">Wearable art</h2>
-    <div className="mt-4 grid max-w-3xl gap-3 text-base leading-relaxed text-muted" style={plain}>
-      <p>Belluxe Studios views every garment as a canvas for cultural dialogue. We explore the deep connection between society and identity through high-definition graphics and provocative imagery. Each piece is crafted from premium, heavyweight cotton to ensure a refined and lasting silhouette.</p>
-      <p>From Lagos to the universe, we design for those who see style as visual poetry—a commitment to artistic salvation and the preservation of culture through modern design.</p>
+    <div className="grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_auto] md:gap-16">
+      <div>
+        <p className="font-display text-xs font-medium uppercase tracking-[.18em] text-muted">Belluxe Studios</p>
+        <h2 className="mt-3 font-editorial text-3xl sm:text-5xl">Wearable art</h2>
+        <div className="mt-4 grid max-w-3xl gap-3 text-base leading-relaxed text-muted" style={plain}>
+          <p>Belluxe Studios views every garment as a canvas for cultural dialogue. We explore the deep connection between society and identity through high-definition graphics and provocative imagery. Each piece is crafted from premium, heavyweight cotton to ensure a refined and lasting silhouette.</p>
+          <p>From Lagos to the universe, we design for those who see style as visual poetry—a commitment to artistic salvation and the preservation of culture through modern design.</p>
+        </div>
+        <Link href="/shop" className={`${pillPrimary} mt-6 max-sm:w-full`}>Shop Collection</Link>
+      </div>
+      {/* Temporary logo cut from the supplied image; swap for the SVG in components/brand-logo.tsx. */}
+      <BrandLockup className="mx-auto w-44 md:w-60" />
     </div>
-    <Link href="/shop" className={`${pillPrimary} mt-6 max-sm:w-full`}>Shop Collection</Link>
     <ol className="mt-10 grid grid-cols-[minmax(0,1fr)] border-y border-line sm:grid-cols-3 sm:gap-x-10">
       {about.map((a, i) => <li key={a.t} className="min-w-0 border-b border-line py-6 last:border-b-0 sm:border-b-0 sm:py-8">
         <span aria-hidden="true" className="font-editorial text-4xl leading-none text-muted/60">{String(i + 1).padStart(2, '0')}</span>

@@ -6,11 +6,13 @@ import { CookieSettingsButton } from '@/components/cookie-consent'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BagProvider } from '@/components/bag-context'
+import { BrandMark } from '@/components/brand-logo'
 import { useToast } from '@/components/toast'
 import { money } from '@/components/money'
 import { isLowStock, isSoldOut, lowStockLabel, maxQty } from '@/components/stock'
 import type { StoreSettings } from '@/lib/types'
 import type { Campaign, Item, Photo } from '@/lib/store-data'
+import { BrandGallery } from './brand-gallery'
 import CursorFollower from './cursor-follower'
 import Hero from './hero'
 import ReviewsPage from './reviews-page'
@@ -67,8 +69,9 @@ type Selection = { item: Item; variant: number }
 function Icon({ name, fill = false }: { name: Glyph; fill?: boolean }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={glyphs[name]} /></svg>
 }
+// The wheel mark (public/brand/logo-mark.png, see components/brand-logo.tsx) beside the text wordmark.
 function Wordmark() {
-  return <span className="inline-flex flex-col items-center leading-none"><span className="font-editorial text-[34px] leading-none tracking-[-.03em]">BELLUXE</span><span className="mt-1 text-xs font-semibold tracking-[.35em]">STUDIOS</span></span>
+  return <span className="inline-flex items-center gap-2 sm:gap-2.5"><BrandMark className="size-9 sm:size-11" /><span className="inline-flex flex-col items-center leading-none"><span className="font-editorial text-[30px] leading-none tracking-[-.03em] sm:text-[34px]">BELLUXE</span><span className="mt-1 text-xs font-semibold tracking-[.35em]">STUDIOS</span></span></span>
 }
 // Every product picture is framed 4:5 by its parent and fills it (object-cover), so grids, rails, bag lines and the
 // gallery all read the same. Only the full-screen viewer (`full`) shows the whole photo (object-contain).
@@ -496,6 +499,7 @@ export default function Storefront({ products, edits, settings, route, item, edi
 
         <section className={`${pageWidth} pt-16 sm:pt-24`}><div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className={`${kicker} text-muted`}>The latest edit</p><h2 className={`${title} mt-3`}>New Arrivals</h2></div><Link href="/shop?category=New+Arrivals" className={outline}>View all arrivals <Icon name="right"/></Link></div><div className={`grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 ${fresh.length >= 4 ? 'lg:grid-cols-4' : fresh.length === 3 ? 'lg:mx-auto lg:max-w-5xl lg:grid-cols-3' : fresh.length === 2 ? 'mx-auto max-w-3xl' : 'mx-auto max-w-sm !grid-cols-1'}`}>{fresh.map(p => card(p))}</div>{!fresh.length && <p className="text-muted">Explore the current pieces in the shop.</p>}</section>
         {recentAll.length > 0 && <div className={`${pageWidth} pt-4`}><RecentRow items={recentAll} thumb={thumb} /></div>}
+        <BrandGallery id="gallery" />
         {editorial}
         <TrustStrip />
       </>}
@@ -518,7 +522,7 @@ export default function Storefront({ products, edits, settings, route, item, edi
       {(route === 'collections' && !edit) && <section className={`${pageWidth} py-12 sm:py-20`}>{section('Belluxe Studios / Editorial', 'Collections', 'Campaigns and curated selections from the studio.')}<div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-7 md:grid-cols-2">{edits.map(e => { const n = available.filter(p => p.collection === e.slug).length, retired = products.filter(p => p.collection === e.slug && p.availability === 'archive').length
         return <Link key={e.slug} href={`/collections/${e.slug}`} className="group block rounded-3xl"><div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-panel"><Picture photo={e.image} cover zoom /></div><div className="mt-4 flex items-end justify-between gap-4"><div className="min-w-0"><h2 className="font-editorial text-3xl">{e.title}</h2>{e.description && <p className="mt-1.5 line-clamp-2 text-sm text-muted">{e.description}</p>}<p className="mt-2 text-sm font-medium text-muted">{n ? `${plural(n, 'piece')} available` : retired ? `${plural(retired, 'archived piece')}` : 'Coming soon'}</p></div><span className={`${primary} shrink-0 group-hover:opacity-85`}>{n ? 'Shop the collection' : 'View'} <Icon name="right"/></span></div></Link> })}</div></section>}
 
-      {route === 'about' && <><section className={`${pageWidth} py-16 sm:py-24`}>{section('Belluxe — Est. 2020', 'Knowledge Is Power.', 'Belluxe Studios is a digital showroom. Explore a collection rooted in contemporary streetwear and the belief that knowledge is power.')}<Link className={`${primary} mt-6`} href="/shop">Explore the collection <Icon name="right"/></Link></section><AboutStory />{editorial}</>}
+      {route === 'about' && <><section className={`${pageWidth} py-16 sm:py-24`}>{section('Belluxe — Est. 2020', 'Knowledge Is Power.', 'Belluxe Studios is a digital showroom. Explore a collection rooted in contemporary streetwear and the belief that knowledge is power.')}<Link className={`${primary} mt-6`} href="/shop">Explore the collection <Icon name="right"/></Link></section><AboutStory /><BrandGallery id="about-gallery" eyebrow="Belluxe Studios" title="Wearable, on location" text="The striped rugby polos, photographed outdoors with a few white horses. Est. 2020." cta={false} />{editorial}</>}
       {route === 'lookbook' && <Lookbook products={products} add={add} sample={sampleMode} />}
       {route === 'reviews' && <ReviewsPage products={products} add={add} sample={sampleMode} />}
       {route === 'size-guide' && <SizeGuide />}
