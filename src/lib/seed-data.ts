@@ -34,23 +34,23 @@ export type Campaign = {
   hero: boolean
 }
 
-const U = 'https://bellsluxury.com/wp-content/uploads'
-const shot = (path: string, alt: string): Photo => ({ url: `${U}/${path}`, alt })
+// Product photos live in public/products (copied from the old store). To change one, replace the file.
+const shot = (file: string, alt: string): Photo => ({ url: `/products/${file}`, alt })
 const shop = (slug: string) => `https://bellsluxury.com/product/${slug}/`
 
-const studioA = shot('2026/01/030d805c-6a8f-407e-b823-4001a63c1570.jpeg', 'Belluxe Studios shirt')
-const studioB = shot('2026/12/img_1146.jpeg', 'Belluxe Studios shirt, second edition')
-const poloBlue = shot('2026/12/4ad473a2-9e99-4a79-bcb0-bcb32cd7ab5d.jpeg', 'BLX Stripe Rugby Polo, blue and cream')
-const poloBlack = shot('2026/12/191e1815-2b45-4b37-962d-eb8fb2cd876d-1.png', 'BLX Stripe Rugby Polo, black and white')
-const bucket1 = shot('2026/01/img_2774-scaled.jpeg', 'Lightweight cotton bucket hat')
-const bucket2 = shot('2026/01/img_2775-scaled.jpeg', 'Lightweight cotton bucket hat, alternate view')
-const snap1 = shot('2026/01/img_2777-2-scaled.jpeg', 'Snapback hat')
-const snap2 = shot('2026/01/img_2778-scaled.jpeg', 'Snapback hat, alternate view')
-const cap = shot('2026/01/img_2776-scaled.jpeg', 'Panel ball cap')
-const dculture = shot('2026/01/00b965fb-12b9-4ace-a357-879e80956555.jpeg', "D' Culture shirt")
-const evolution = shot('2026/01/bdb4bc19-77c7-46eb-8e65-22f6182c49fd-1.jpeg', 'Evolution II shirt')
-const nsow = shot('2026/01/13c648a7-266b-4306-9f63-5aee8b0dc29d-1.jpeg', 'NSOW shirt')
-const salvation = shot('2026/01/adb4fc4b-7c90-4161-9995-e969bb2fd341.jpeg', 'Salvation shirt')
+const studioA = shot('belluxe-studios-1.jpg', 'Belluxe Studios shirt')
+const studioB = shot('belluxe-studios-2.jpg', 'Belluxe Studios shirt, second edition')
+const poloBlue = shot('rugby-polo-blue.jpg', 'BLX Stripe Rugby Polo, blue and cream')
+const poloBlack = shot('rugby-polo-black.jpg', 'BLX Stripe Rugby Polo, black and white')
+const bucket1 = shot('bucket-hat-1.jpg', 'Lightweight cotton bucket hat')
+const bucket2 = shot('bucket-hat-2.jpg', 'Lightweight cotton bucket hat, alternate view')
+const snap1 = shot('snapback-1.jpg', 'Snapback hat')
+const snap2 = shot('snapback-2.jpg', 'Snapback hat, alternate view')
+const cap = shot('ball-cap.jpg', 'Panel ball cap')
+const dculture = shot('d-culture.jpg', "D' Culture shirt")
+const evolution = shot('evolution-ii.jpg', 'Evolution II shirt')
+const nsow = shot('nsow.jpg', 'NSOW shirt')
+const salvation = shot('salvation.jpg', 'Salvation shirt')
 
 const base = { featured: false, fresh: false, stock: null, sizes: [] as string[] }
 const one = (p: Photo[], source: string, color?: string): Variant => ({ color, source, photos: p, sizes: [] })
