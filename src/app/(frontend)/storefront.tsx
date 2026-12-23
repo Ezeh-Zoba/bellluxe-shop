@@ -243,6 +243,8 @@ export default function Storefront({ products, edits, settings, route, item, edi
   const [selected, choose] = useState<Selection | null>(null)
   const [drag, setDrag] = useState<Selection | null>(null)
   const [over, setOver] = useState(false)
+  // Which always-visible drop target the dragged piece is over ('' = none). The floating dock keeps using `over`.
+  const [dropAt, setDropAt] = useState<'' | 'header' | 'zone'>('')
   const [active, setActive] = useState(-1)
   const rail = useRef<HTMLDivElement>(null)
   const ptr = useRef('mouse')
@@ -420,7 +422,7 @@ export default function Storefront({ products, edits, settings, route, item, edi
     const sub = [p.variants[variant]?.color ?? (name === p.name ? p.reference : undefined), railed && active === i && !out ? p.variants[variant]?.sizes.join(' / ') : null].filter(Boolean).join(' · ') || p.categories[0]
     return <article key={`${p.slug}-${variant}`} onPointerEnter={e => { if (railed && e.pointerType === 'mouse') setActive(i) }} onPointerDown={e => { ptr.current = e.pointerType }} onClickCapture={e => { if (railed && ptr.current === 'touch' && active !== i) { e.preventDefault(); e.stopPropagation(); setActive(i) } }} onPointerLeave={e => { if (railed && e.pointerType === 'mouse') setActive(-1) }} className={railed ? `group w-[78%] max-w-[330px] shrink-0 snap-start transition-all duration-300 ease-out sm:w-[38%] lg:w-[calc((100%-3.75rem)/4)] ${taken === i ? 'translate-y-8 scale-110 opacity-0' : active === i ? 'relative z-10 -translate-y-3 scale-[1.04]' : active >= 0 ? 'scale-[.95] opacity-75' : ''}` : 'group min-w-0'}>
       <div className="cutout relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#eeece6]">
-        <button onClick={() => railed ? takeDown(i, p, variant) : open(p, variant)} aria-label={`Quick view: ${name}${p.variants[variant]?.color ? ` — ${p.variants[variant]?.color}` : ''}`} draggable={!out} onDragStart={e => { e.dataTransfer.setData('text/plain', p.slug); e.dataTransfer.effectAllowed = 'copy'; setDrag({ item: p, variant }) }} onDragEnd={() => { setDrag(null); setOver(false) }} className={`absolute inset-0 w-full overflow-hidden ${out ? '[&_img]:opacity-60' : ''}`}>
+        <button onClick={() => railed ? takeDown(i, p, variant) : open(p, variant)} aria-label={`Quick view: ${name}${p.variants[variant]?.color ? ` — ${p.variants[variant]?.color}` : ''}`} draggable={!out} onDragStart={e => { e.dataTransfer.setData('text/plain', p.slug); e.dataTransfer.effectAllowed = 'copy'; setDrag({ item: p, variant }) }} onDragEnd={() => { setDrag(null); setOver(false); setDropAt('') }} className={`absolute inset-0 w-full overflow-hidden ${out ? '[&_img]:opacity-60' : ''}`}>
           <Picture photo={images(p, variant)[0]} zoom />
         </button>
         {(out || p.fresh && !railed) && <div className="pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-4.75rem)] flex-col items-start gap-1.5">{out ? <span className="whitespace-nowrap rounded-full bg-[#191815] px-3 py-1 text-xs font-medium uppercase tracking-wide text-[#faf7ee] shadow-sm">{archived ? 'Archived' : 'Sold out'}</span> : <span className="whitespace-nowrap rounded-full bg-white px-3 py-1 text-xs font-medium uppercase tracking-wide text-[#191815] shadow-sm">New</span>}</div>}
@@ -444,8 +446,10 @@ export default function Storefront({ products, edits, settings, route, item, edi
     const { item, variant } = drag
     if (item.variants[variant]?.sizes.length) open(item, variant)
     else add(item, variant, '', 1, new DOMRect(e.clientX - 60, e.clientY - 60, 120, 120))
-    setDrag(null); setOver(false)
+    setDrag(null); setOver(false); setDropAt('')
   }
+  // Pages where product cards can be dragged (the cards are only draggable with a mouse).
+  const canDrag = route === 'home' || route === 'shop' || route === 'archive'
   const might = available.filter(p => !lines.some(l => l.slug === p.slug)).slice(0, 6)
   const mightRail = (page: boolean) => <div className="mt-8 border-t border-line pt-6"><p className={kicker}>You might like</p><div className={`${fadeX} -mx-5 mt-4 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:scroll-px-0 sm:px-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible ${page ? 'lg:grid-cols-6' : 'sm:[&>*:nth-child(n+4)]:hidden'}`}>{might.map(p => <div key={p.slug} className="w-36 shrink-0 snap-start sm:w-auto"><div className="cutout relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#eeece6]"><Link href={`/shop/${p.slug}`} aria-label={`View ${productTitle(p)}`} className="absolute inset-0"><Picture photo={images(p)[0]} /></Link></div><p className="mt-2 line-clamp-2 text-sm font-semibold leading-snug">{productTitle(p)}</p><p className="text-sm text-muted">{cash(p.price)}</p><button className={`${outline} mt-2 min-h-10 w-full px-3 text-sm`} onClick={e => { if (p.variants[0]?.sizes.length) open(p, 0); else add(p, 0, '', 1, imgRect(e.currentTarget)) }}>{p.variants[0]?.sizes.length ? 'Choose size' : 'Add to bag'}</button></div>)}</div></div>
   // `page` lays the bag out for /cart (lines left, summary right on desktop); otherwise it is the single-column drawer.
@@ -479,7 +483,15 @@ export default function Storefront({ products, edits, settings, route, item, edi
           <HeaderAccount iconClass={iconClass} />
           <Link href="/wishlist" aria-label="Wishlist" className={`${iconClass} max-xl:hidden`}><Icon name="heart"/></Link>
           <button className={`${iconClass} max-xl:hidden`} aria-label="Dark mode" aria-pressed={dark} onClick={() => setDark(!dark)}><Icon name={dark ? 'sun' : 'moon'}/></button>
-          <button ref={bagButton} aria-label={`Shopping bag, ${plural(count, 'item')}`} className={`${iconClass} gap-1 ${popped ? 'animate-[bag-pop_.45s_ease-out]' : ''}`} onClick={() => setPanel('Shopping bag')} onDragOver={e => { if (drag) e.preventDefault() }} onDrop={drop}><Icon name="bag"/><span className="text-sm">{count}</span></button>
+          <span className="group relative inline-flex">
+            <button ref={bagButton} aria-label={`Shopping bag, ${plural(count, 'item')}`} className={`${iconClass} gap-1 transition-[transform,background-color,color] duration-200 ${popped ? 'animate-[bag-pop_.45s_ease-out]' : ''} ${drag ? 'rounded-full ring-2 ring-ink/40' : ''} ${dropAt === 'header' ? '!bg-ink !text-paper scale-110 !ring-ink' : ''}`} onClick={() => setPanel('Shopping bag')} onDragOver={e => { if (drag) { e.preventDefault(); setDropAt('header') } }} onDragLeave={() => setDropAt('')} onDrop={drop}><Icon name="bag"/><span className="text-sm">{count}</span></button>
+            {/* Hover hint for mouse users: dragging is a pointer-only shortcut, so touch screens and keyboards keep the Add buttons. */}
+            {canDrag && !drag && <span aria-hidden="true" className="pointer-events-none absolute right-0 top-full z-50 mt-2 hidden w-max max-w-[15.5rem] translate-y-1 rounded-2xl bg-ink px-4 py-3 text-left text-paper opacity-0 shadow-xl transition-[opacity,transform] duration-200 group-hover:translate-y-0 group-hover:opacity-100 [@media(pointer:fine)]:block">
+              <span className="absolute -top-1 right-4 size-2.5 rotate-45 bg-ink" />
+              <span className="block font-display text-[11px] uppercase tracking-[.18em] text-[#c6ab83]">Your bag · {count}</span>
+              <span className="mt-1 block text-sm font-medium leading-snug">Drag your desired item into the bag to add it.</span>
+            </span>}
+          </span>
         </div>
       </div>
     </header>
@@ -492,6 +504,11 @@ export default function Storefront({ products, edits, settings, route, item, edi
           <div className={`${pageWidth} pt-11 pb-8 sm:pt-14 sm:pb-12`}>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div><p className={`${kicker} text-muted`}>01 / The Digital Showroom</p><h2 className={`${title} mt-2`}>The Clothing Rail</h2><p className="mt-3 text-sm text-muted">Select a piece to take it down. Swipe or use the arrows to look along the rail.</p></div>
+              {/* Always-visible bag target for mouse users, so the drag-and-drop shortcut can be discovered. */}
+              <div onDragOver={e => { if (drag) { e.preventDefault(); setDropAt('zone') } }} onDragLeave={() => setDropAt('')} onDrop={drop} className={`hidden items-center gap-3 rounded-full border border-dashed py-2 pr-6 pl-3 transition-[transform,background-color,border-color,color] duration-200 [@media(pointer:fine)]:flex ${dropAt === 'zone' ? 'scale-105 border-ink bg-ink text-paper' : drag ? 'border-ink' : 'border-line'}`}>
+                <span aria-hidden="true" className="w-9 shrink-0"><BagArt count={count} /></span>
+                <span className="text-sm leading-snug"><span className="block font-medium">{dropAt === 'zone' ? 'Release to add' : 'Drag a piece into the bag'}</span><span className={`block text-xs ${dropAt === 'zone' ? 'text-paper/70' : 'text-muted'}`}>{dropAt === 'zone' ? 'Let go to drop it in' : 'Pick it up and drop it here'}</span></span>
+              </div>
               <div className="flex gap-2"><button className={`${iconClass} rounded-full border border-line`} aria-label="Previous garments" onClick={() => rail.current?.scrollBy({ left: -Math.min(rail.current.clientWidth * .72, 340), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><Icon name="left"/></button><button className={`${iconClass} rounded-full border border-line`} aria-label="Next garments" onClick={() => rail.current?.scrollBy({ left: Math.min(rail.current.clientWidth * .72, 340), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><Icon name="right"/></button></div>
             </div>
             <div className="relative mt-5 h-px bg-line" aria-hidden="true"><span className="absolute top-1/2 h-[3px] -translate-y-1/2 bg-ink transition-[left] duration-150" style={{ width: '18%', left: `${prog * 82}%` }}/></div>
@@ -546,7 +563,7 @@ export default function Storefront({ products, edits, settings, route, item, edi
 
     {(route === 'home' || ((route === 'shop' || route === 'archive') && !item)) && <CursorFollower />}
     <nav aria-label="Quick navigation" className={`${route === 'checkout' ? 'hidden ' : ''}fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-full border border-line/60 bg-paper/85 px-2 py-1.5 shadow-lg backdrop-blur-xl xl:hidden`}>{([['Home', '/', 'home', route === 'home'], ['Shop', '/shop', 'shirt', ['shop', 'archive', 'collections'].includes(route)], ['Wishlist', '/wishlist', 'heart', route === 'wishlist'], ['Account', '/account', 'user', ['account', 'login', 'signup', 'forgot-password'].includes(route)]] as [string, string, Glyph, boolean][]).map(([n, h, g, on]) => <Link key={n} href={h} aria-current={on ? 'page' : undefined} className={`flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium ${on ? 'bg-ink text-paper' : 'text-muted'}`}><Icon name={g} fill={on && g === 'heart'} />{n}</Link>)}</nav>
-    <button ref={dock} onClick={() => setPanel('Shopping bag')} onDragOver={e => { if (drag) { e.preventDefault(); setOver(true) } }} onDragLeave={() => setOver(false)} onDrop={drop} aria-label={`Open shopping bag, ${plural(count, 'item')}`} className={`${route === 'checkout' ? 'hidden ' : ''}${popped ? 'animate-[bag-pop_.45s_ease-out] ' : ''}fixed right-4 bottom-28 z-40 w-[72px] ${drag ? '' : 'hidden '}transition-[transform,opacity] duration-200 sm:w-[84px] xl:right-6 xl:bottom-6 ${over ? 'scale-125' : drag ? 'scale-110' : ''}`}>{drag && <span className="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap bg-ink px-3 py-1.5 text-xs font-semibold text-paper">{over ? 'Release to add' : 'Drop in the bag'}</span>}<BagArt count={count} /></button>
+    <button ref={dock} onClick={() => setPanel('Shopping bag')} onDragOver={e => { if (drag) { e.preventDefault(); setOver(true) } }} onDragLeave={() => setOver(false)} onDrop={drop} aria-label={`Open shopping bag, ${plural(count, 'item')}`} className={`${route === 'checkout' ? 'hidden ' : ''}${popped ? 'animate-[bag-pop_.45s_ease-out] ' : ''}fixed right-4 bottom-28 z-40 w-[72px] ${drag ? '' : 'hidden '}transition-[transform,opacity] duration-200 sm:w-[84px] xl:right-6 xl:bottom-6 ${over ? 'scale-125' : drag ? 'scale-110' : ''}`}>{drag && <span className="absolute -top-9 right-0 whitespace-nowrap bg-ink px-3 py-1.5 text-xs font-semibold text-paper">{over ? 'Release to add' : 'Drop in the bag'}</span>}<BagArt count={count} /></button>
 
     {panel && <Drawer title={panel} close={dismiss} sheet={panel === 'Quick view' || panel === 'Filters'} dark={dark}>
       {panel === 'Menu' && <nav aria-label="Mobile navigation" className="flex flex-col">{nav.map(([name, href]) => <Link key={href} className="flex min-h-12 items-center justify-between border-b border-line" onNavigate={() => { syncCategory(href); dismiss() }} href={href}>{name}<Icon name="right"/></Link>)}<MenuAccount onNavigate={dismiss} /><button className={`${outline} mt-5`} aria-pressed={dark} onClick={() => setDark(!dark)}><Icon name={dark ? 'sun' : 'moon'}/>{dark ? 'Light mode' : 'Dark mode'}</button></nav>}
