@@ -7,8 +7,18 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import type { Item } from '@/lib/store-data'
 
-// Background images, in order (matched to catalog products by slug).
-const SLUGS = ['belluxe-studios', 'blx-stripe-rugby-polo', 'snapback-hat', 'belluxe-studios-2', 'lightweight-cotton-bucket-hat']
+// Background slides, in order: campaign photos (public/brand) mixed with two product shots, which are matched to
+// catalog products by slug (and skipped if that product has no photo). `pos` is the CSS object-position that keeps the
+// people in frame when a portrait photo is cropped to the wide banner. Add, remove or reorder entries to change the show.
+type SlideSpec = { photo: string; name: string; pos?: string } | { slug: string }
+const SLIDES: SlideSpec[] = [
+  { photo: '/brand/gallery-1.jpg', name: 'Belluxe rugby tops by the paddock fence', pos: '50% 45%' },
+  { slug: 'belluxe-studios' },
+  { photo: '/brand/gallery-3.jpg', name: 'Belluxe Studios campaign, on location', pos: '50% 62%' },
+  { photo: '/brand/gallery-2.jpg', name: 'The striped Belluxe rugby top', pos: '50% 32%' },
+  { slug: 'blx-stripe-rugby-polo' },
+  { photo: '/brand/gallery-4.jpg', name: 'Belluxe Studios campaign, vineyard', pos: '50% 55%' },
+]
 const DELAY = 5500
 const glyph = { right: 'M3 12h17m-6-6 6 6-6 6', left: 'M21 12H4m6-6-6 6 6 6', play: 'M7 4l13 8-13 8Z', pause: 'M8 5v14M16 5v14' }
 // Round 44px controls with a dark glass fill so they read over any photo, light or dark theme.
@@ -16,7 +26,13 @@ const ctrl = 'inline-flex size-11 items-center justify-center rounded-full borde
 const Svg =({ d }: { d: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 
 export default function Hero({ products }: { products: Item[]; dark?: boolean }) {
-  const slides = SLUGS.flatMap(s => { const p = products.find(x => x.slug === s); return p?.photos[0] ? [{ slug: s, name: p.name, photo: p.photos[0] }] : [] })
+  const slides = SLIDES.flatMap((s, k) => {
+    // `inset`: campaign photos are portrait and only ~480 px wide, so on large screens they sit in the right part of the
+    // banner (fading into the dark left, where the headline is) instead of being stretched across the full width.
+    if ('photo' in s) return [{ key: `photo-${k}`, name: s.name, src: s.photo, pos: s.pos ?? '50% 50%', inset: true }]
+    const p = products.find(x => x.slug === s.slug)
+    return p?.photos[0] ? [{ key: s.slug, name: p.name, src: p.photos[0].url, pos: '50% 50%', inset: false }] : []
+  })
   const [i, setI] = useState(0)
   const [hover, setHover] = useState(false)
   const [manual, setManual] = useState(false) // user pressed pause
@@ -38,9 +54,9 @@ export default function Hero({ products }: { products: Item[]; dark?: boolean })
     className="relative isolate flex min-h-[560px] items-center overflow-hidden bg-[#362e24] text-[#fffaf0] sm:min-h-[590px] lg:min-h-[min(43vw,660px)]">
 
     {/* Background images */}
-    {slides.map((s, k) => <div key={s.slug} role="group" aria-roledescription="slide" aria-label={`${k + 1} of ${n}: ${s.name}`} aria-hidden={k !== i} className="absolute inset-0 -z-10"
+    {slides.map((s, k) => <div key={s.key} role="group" aria-roledescription="slide" aria-label={`${k + 1} of ${n}: ${s.name}`} aria-hidden={k !== i} className={`absolute inset-0 -z-10 ${s.inset ? 'lg:left-[38%] lg:[mask-image:linear-gradient(to_right,transparent,#000_26%)]' : ''}`}
       style={{ opacity: k === i ? 1 : 0, transform: reduce || k === i ? 'scale(1)' : 'scale(1.08)', transition: reduce ? 'none' : 'opacity 1.2s ease, transform 7s ease-out' }}>
-      <Image src={s.photo.url} alt="" fill priority={k === 0} sizes="100vw" className="object-cover" draggable={false} />
+      <Image src={s.src} alt="" fill priority={k === 0} sizes="100vw" className="object-cover" style={{ objectPosition: s.pos }} draggable={false} />
     </div>)}
     <div aria-hidden="true" className="absolute inset-0 -z-[5] bg-linear-to-r from-[#181510]/92 via-[#181510]/40 to-[#181510]/12 max-sm:via-[#181510]/62" />
     {/* Bottom scrim: keeps the dots, counter and arrows readable over bright photos in both themes */}
@@ -63,7 +79,7 @@ export default function Hero({ products }: { products: Item[]; dark?: boolean })
     <div className="absolute inset-x-0 bottom-0 z-10">
       <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-4 px-5 pb-5 sm:px-9 lg:px-14">
         <div className="flex items-center gap-2" role="group" aria-label="Choose background image">
-          {slides.map((s, k) => <button key={s.slug} aria-label={`Show image ${k + 1}: ${s.name}`} aria-current={k === i} onClick={() => setI(k)} className="flex h-11 min-w-11 items-center justify-center px-1">
+          {slides.map((s, k) => <button key={s.key} aria-label={`Show image ${k + 1}: ${s.name}`} aria-current={k === i} onClick={() => setI(k)} className="flex h-11 min-w-11 items-center justify-center px-1">
             <span className={`relative block h-1.5 overflow-hidden rounded-full bg-white/45 shadow-[0_0_0_1px_rgb(0_0_0/.15)] transition-all duration-300 ${k === i ? 'w-12' : 'w-4'}`}>
               {k === i && <span key={`${i}-${playing}`} className="absolute inset-0 origin-left rounded-full bg-white" style={{ animation: playing ? `hero-progress ${DELAY}ms linear forwards` : undefined }} />}
             </span></button>)}
