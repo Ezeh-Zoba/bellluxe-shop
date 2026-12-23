@@ -41,7 +41,9 @@ function Messages({ id, error, hint }: { id: string; error?: string; hint?: Reac
 
 export function TextField({ name, label, type = 'text', autoComplete, inputMode, autoCapitalize, spellCheck, placeholder, maxLength, list, optional, readOnly, error, hint, defaultValue, value, onChange }: InputProps) {
   const id = useId()
-  return <div className="grid gap-1.5">
+  // content-start: when a taller neighbour in the same grid row (one with a hint or an error) stretches this cell, the spare
+  // height goes below the field instead of being spread between the label and the input, so inputs in a row always line up.
+  return <div className="grid min-w-0 content-start gap-1.5">
     <label htmlFor={id} className="text-sm font-semibold">{label}{optional && <span className="ml-1.5 text-xs text-muted" style={plain}>optional</span>}</label>
     <input
       id={id}
@@ -67,7 +69,7 @@ export function TextField({ name, label, type = 'text', autoComplete, inputMode,
 export function PasswordField({ name, label, autoComplete, error, hint }: Pick<InputProps, 'name' | 'label' | 'autoComplete' | 'error' | 'hint'>) {
   const id = useId()
   const [show, setShow] = useState(false)
-  return <div className="grid gap-1.5">
+  return <div className="grid min-w-0 content-start gap-1.5">
     <label htmlFor={id} className="text-sm font-semibold">{label}</label>
     <div className="relative">
       <input
@@ -86,20 +88,35 @@ export function PasswordField({ name, label, autoComplete, error, hint }: Pick<I
   </div>
 }
 
-export function SelectField({ name, label, options, defaultValue, value, onChange, error }: { name: string; label: string; options: string[]; defaultValue?: string; value?: string; onChange?: (e: ChangeEvent<HTMLSelectElement>) => void; error?: string }) {
+export type SelectOption = string | { value: string; label: string }
+
+/** Native select with the same label, box and message slots as TextField, plus one chevron so every dropdown looks alike. */
+export function SelectField({ name, label, options, placeholder, autoComplete, optional, defaultValue, value, onChange, error, hint }: {
+  name?: string; label: string; options: SelectOption[]
+  /** Adds a leading empty option with this text. */
+  placeholder?: string
+  autoComplete?: string; optional?: boolean
+  defaultValue?: string; value?: string; onChange?: (e: ChangeEvent<HTMLSelectElement>) => void
+  error?: string; hint?: ReactNode
+}) {
   const id = useId()
-  return <div className="grid gap-1.5">
-    <label htmlFor={id} className="text-sm font-semibold">{label}</label>
-    <select
-      id={id}
-      name={name}
-      {...(value !== undefined ? { value, onChange } : { defaultValue })}
-      aria-invalid={error ? true : undefined}
-      aria-describedby={describedBy(id, error)}
-      className={inputClass}>
-      {options.map(o => <option key={o}>{o}</option>)}
-    </select>
-    <Messages id={id} error={error} />
+  return <div className="grid min-w-0 content-start gap-1.5">
+    <label htmlFor={id} className="text-sm font-semibold">{label}{optional && <span className="ml-1.5 text-xs text-muted" style={plain}>optional</span>}</label>
+    <div className="relative">
+      <select
+        id={id}
+        name={name}
+        autoComplete={autoComplete}
+        {...(value !== undefined ? { value, onChange } : { defaultValue })}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, error, hint)}
+        className={`${inputClass} cursor-pointer appearance-none pr-10`}>
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
+        {options.map(o => { const v = typeof o === 'string' ? o : o.value; return <option key={v} value={v}>{typeof o === 'string' ? o : o.label}</option> })}
+      </select>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted"><path d="M6 9l6 6 6-6" /></svg>
+    </div>
+    <Messages id={id} error={error} hint={hint} />
   </div>
 }
 

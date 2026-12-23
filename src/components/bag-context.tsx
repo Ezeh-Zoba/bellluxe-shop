@@ -14,6 +14,10 @@ export type BagApi = {
   lines: BagLine[]
   count: number
   subtotal: number
+  /** "This order is a gift" and the optional order note, set in the bag and sent with the order at checkout. */
+  gift: boolean
+  note: string
+  /** Empties the bag and resets the gift flag and note. */
   clear: () => void
   settings?: StoreSettings
 }

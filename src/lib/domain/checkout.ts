@@ -17,6 +17,7 @@ import { quote } from './pricing'
 import { PAID_STATUSES, clone, errorMessage, isRecord, nowIso, round2, stripUndefined, wasEverPaid } from './util'
 import {
   parseDiscountCode,
+  parseOrderNote,
   parseLineInputs,
   validateAddress,
   validateEmailField,
@@ -34,6 +35,10 @@ export type PlaceOrderInput = {
   userId?: string | null
   /** Spend referral credit (signed-in users only; the amount is computed server-side). */
   useCredit?: boolean
+  /** The customer marked the order as a gift. */
+  gift?: boolean
+  /** Optional note from the customer (plain text, up to 300 characters). */
+  note?: string
   /** Public origin of the site (e.g. https://belluxe.com). Payment returns to `${origin}/api/payments/callback`. */
   origin: string
 }
@@ -68,6 +73,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const address = validateAddress(errors, raw.address)
   const lines = parseLineInputs(raw.lines, errors)
   const discountCode = parseDiscountCode(errors, raw.discountCode)
+  const customerNote = parseOrderNote(errors, raw.note)
   const failed = Object.keys(errors)
   if (failed.length > 0) {
     const only = failed.length === 1 ? errors[failed[0]] : null
@@ -101,6 +107,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     discountCode: priced.discountCode,
     total: priced.total,
     ...(priced.creditUsed > 0 ? { creditUsed: priced.creditUsed, creditSettled: false } : {}),
+    ...(raw.gift === true ? { gift: true } : {}),
+    ...(customerNote ? { customerNote } : {}),
     status: 'pending' as const,
     address,
     stockDeducted: false,

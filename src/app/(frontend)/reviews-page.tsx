@@ -7,6 +7,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
+import { SelectField } from '@/components/form-fields'
 import { money } from '@/components/money'
 import { isSoldOut } from '@/components/stock'
 import { useToast } from '@/components/toast'
@@ -193,9 +194,9 @@ function WriteReview({ products }: { products: Item[] }) {
     <h2 className="font-editorial text-3xl">Write a review</h2>
     {sent ? <><p role="status" className="font-semibold">Thank you for your review.</p><p className="rounded-xl border border-line bg-panel px-4 py-3 text-sm text-muted">Preview only: reviews aren’t saved yet. They will appear here after the backend is connected and a review is approved.</p></> : <>
       <div><p className="mb-2 text-sm font-semibold">Your rating</p><div className="flex gap-1" role="radiogroup" aria-label="Your rating">{[1, 2, 3, 4, 5].map(i => <button key={i} type="button" role="radio" aria-checked={rating === i} aria-label={`${i} star${i > 1 ? 's' : ''}`} onClick={() => setRating(i)} className="inline-flex size-11 items-center justify-center rounded-full hover:bg-panel"><svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill={i <= rating ? '#d1242a' : 'none'} stroke="#d1242a" strokeWidth="1.5" strokeLinejoin="round"><path d={star} /></svg></button>)}</div></div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2"><label className="grid gap-1.5 text-sm font-semibold">Name<input required className={field} autoComplete="name" /></label><label className="grid gap-1.5 text-sm font-semibold">Product<select className={field}>{products.map(p => <option key={p.slug}>{p.name}{p.reference ? ` · ${p.reference}` : ''}</option>)}</select></label></div>
-      <label className="grid gap-1.5 text-sm font-semibold">Title<input required className={field} /></label>
-      <label className="grid gap-1.5 text-sm font-semibold">Your review<textarea required rows={4} className={field} /></label>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2"><label className="grid min-w-0 content-start gap-1.5 text-sm font-semibold">Name<input required className={field} autoComplete="name" /></label><SelectField label="Product" options={products.map(p => ({ value: p.slug, label: `${p.name}${p.reference ? ` · ${p.reference}` : ''}` }))} /></div>
+      <label className="grid content-start gap-1.5 text-sm font-semibold">Title<input required className={field} /></label>
+      <label className="grid content-start gap-1.5 text-sm font-semibold">Your review<textarea required rows={4} className={field} /></label>
       <div><p className="mb-2 text-sm font-semibold">Photos <span className="font-normal text-muted" style={plain}>(optional, up to 4)</span></p>
         <div className="flex flex-wrap gap-2">{photos.map((u, i) => <span key={u} className="relative size-20 overflow-hidden rounded-xl bg-panel"><img src={u} alt={`Upload ${i + 1}`} className="size-full object-cover" /><button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos(p => p.filter((_, n) => n !== i))} className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-brand text-xs text-on-brand">×</button></span>)}
           {photos.length < 4 && <label className="grid size-20 cursor-pointer place-items-center rounded-xl border border-dashed border-line text-2xl text-muted hover:bg-panel"><span aria-hidden="true">+</span><span className="sr-only">Add photos</span><input type="file" accept="image/*" multiple className="sr-only" onChange={e => { pick(e.target.files); e.target.value = '' }} /></label>}</div></div>

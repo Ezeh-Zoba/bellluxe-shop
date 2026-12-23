@@ -43,6 +43,8 @@ export type Order = {
   stockDeducted: boolean // idempotency guard for stock
   creditUsed?: number // referral credit (NGN) applied to this order; deducted from user.rewardCredit on payment, restored on cancel/refund
   creditSettled?: boolean // idempotency guard for the credit deduction
+  gift?: boolean // the customer ticked "This order is a gift" in the bag
+  customerNote?: string // free-text "Order note" from the bag (distinct from history notes, which are staff-facing)
   history: { status: OrderStatus; at: string; note?: string }[]
   createdAt: string
   updatedAt: string

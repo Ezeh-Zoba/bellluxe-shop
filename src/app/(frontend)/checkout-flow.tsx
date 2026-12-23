@@ -78,7 +78,7 @@ function safeCheckoutUrl(raw: unknown): string | null {
 }
 
 export default function CheckoutFlow({ settings, prefill, saved, signedIn, suggestedCode, credit = 0 }: { settings: StoreSettings; prefill: Prefill; saved: Address[]; signedIn: boolean; suggestedCode?: string; credit?: number }) {
-  const { ready, lines, subtotal } = useBag()
+  const { ready, lines, subtotal, gift, note } = useBag()
   const toast = useToast()
   const toastRef = useRef(toast)
   toastRef.current = toast
@@ -259,6 +259,8 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
       address: { line1: form.line1.trim(), ...(form.line2.trim() ? { line2: form.line2.trim() } : {}), city: form.city.trim(), state: form.state.trim(), country: form.country.trim(), phone: form.phone.trim() },
       discountCode: appliedCode ?? (code.trim() || undefined),
       ...(signedIn && useCredit ? { useCredit: true } : {}),
+      ...(gift ? { gift: true } : {}),
+      ...(note.trim() ? { note: note.trim() } : {}),
     }, { fallbackError: 'Something went wrong on our side. Please try again in a moment.', timeoutMs: 30000 })
     const url = res.ok && res.data?.ok === true ? safeCheckoutUrl(res.data.checkoutUrl) : null
     if (url) { window.location.assign(url); return } // stay in the "submitting" state (and the overlay) while the browser leaves
@@ -290,7 +292,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
     </div>
   </section>
 
-  const unknownErrors = Object.entries(errors).filter(([k]) => !(FIELDS as string[]).includes(k) && k !== 'discountCode')
+  const unknownErrors = Object.entries(errors).filter(([k]) => !(FIELDS as string[]).includes(k) && k !== 'discountCode' && k !== 'note')
   const countryValue = intl ? INTERNATIONAL_COUNTRY_OPTION : 'Nigeria'
   const quoteMail = `mailto:${settings.supportEmail}?subject=${encodeURIComponent('International delivery quote request')}&body=${encodeURIComponent([
     'Hello Belluxe Studios,', '', 'I would like a delivery quote for an order outside Nigeria.', '',
@@ -357,21 +359,10 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
         {step === 1 && <fieldset className="grid gap-4">
           <legend className="sr-only">Delivery address</legend>
           <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-40 font-editorial text-2xl outline-none">2. Delivery address</h2>
-          {saved.length > 1 && <div className="grid gap-1.5"><label htmlFor="saved-address" className="text-sm font-semibold">Use a saved address</label>
-            <select id="saved-address" defaultValue="" onChange={e => { if (e.target.value !== '') pickSaved(Number(e.target.value)) }} className={inputClass}>
-              <option value="">Choose…</option>
-              {saved.map((s, i) => <option key={`${s.line1}-${i}`} value={i}>{s.line1}, {s.city}</option>)}
-            </select></div>}
+          {saved.length > 1 && <SelectField label="Use a saved address" placeholder="Choose…" defaultValue="" options={saved.map((x, i) => ({ value: String(i), label: `${x.line1}, ${x.city}` }))} onChange={e => { if (e.target.value !== '') pickSaved(Number(e.target.value)) }} />}
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectField name="country" label="Country" options={['Nigeria', INTERNATIONAL_COUNTRY_OPTION]} value={countryValue} onChange={set('country')} error={errors.country && !intl ? errors.country : undefined} />
-            {!intl && <div className="grid content-start gap-1.5">
-              <label htmlFor="checkout-state" className="text-sm font-semibold">State</label>
-              <select id="checkout-state" name="state" value={form.state} onChange={set('state')} autoComplete="address-level1" aria-invalid={errors.state ? true : undefined} aria-describedby={errors.state ? 'checkout-state-error' : undefined} className={inputClass}>
-                <option value="">Choose your state…</option>
-                {NIGERIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
-              </select>
-              {errors.state && <p id="checkout-state-error" className="text-sm text-danger" style={plain}>{errors.state}</p>}
-            </div>}
+            {!intl && <SelectField name="state" label="State" placeholder="Choose your state…" autoComplete="address-level1" options={NIGERIAN_STATES} value={form.state} onChange={set('state')} error={errors.state} />}
             {intl && <div className="rounded-2xl border border-line bg-panel p-5 sm:col-span-2" role="status" style={plain}>
               <p className="font-editorial text-xl">International orders are quoted by email</p>
               <p className="mt-2 text-sm leading-relaxed text-muted">{settings.internationalNote || 'International delivery is quoted by email.'}</p>
@@ -397,6 +388,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
           <div className="grid gap-3 text-sm" style={plain}>
             <div className="flex items-start justify-between gap-3 rounded-2xl border border-line p-4"><div className="min-w-0"><p className="text-xs uppercase tracking-wide text-muted">Contact</p><p className="mt-1 break-words">{form.name.trim()}<br />{form.email.trim()}</p></div><button type="button" onClick={() => goTo(0)} className="shrink-0 underline underline-offset-4">Edit</button></div>
             <div className="flex items-start justify-between gap-3 rounded-2xl border border-line p-4"><div className="min-w-0"><p className="text-xs uppercase tracking-wide text-muted">Deliver to</p><p className="mt-1 break-words">{addressLine}<br />{form.phone.trim()}</p></div><button type="button" onClick={() => goTo(1)} className="shrink-0 underline underline-offset-4">Edit</button></div>
+            {(gift || note.trim()) && <div className="flex items-start justify-between gap-3 rounded-2xl border border-line p-4"><div className="min-w-0"><p className="text-xs uppercase tracking-wide text-muted">{gift ? 'Gift order' : 'Order note'}</p>{note.trim() && <p className="mt-1 break-words" style={plain}>{note.trim()}</p>}{gift && !note.trim() && <p className="mt-1 text-muted" style={plain}>Marked as a gift.</p>}{errors.note && <p role="alert" className="mt-1 text-sm text-danger" style={plain}>{errors.note}</p>}</div><Link href="/cart" className="shrink-0 underline underline-offset-4">Edit</Link></div>}
           </div>
 
           {/* Discount code and referral credit sit right before paying so nobody misses them on a phone. */}

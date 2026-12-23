@@ -149,6 +149,11 @@ function OrderSheet({ order, onClose }: { order: Order; onClose: () => void }) {
         <Block title="Ship to"><address className="not-italic" style={nm}>{a.line1}<br />{a.line2 && <>{a.line2}<br /></>}{a.city}, {a.state}<br />{a.country}</address></Block>
       </div>
 
+      {(order.gift || order.customerNote) && <Block title={order.gift ? 'Gift order' : 'Customer note'}>
+        {order.gift && <p className="font-semibold" style={nm}>This order is a gift. Pack it accordingly.</p>}
+        {order.customerNote && <p className="whitespace-pre-wrap break-words" style={nm}>{order.customerNote}</p>}
+      </Block>}
+
       <Block title="Payment and delivery">
         <Row k="Payment reference">{order.paymentReference ?? 'Not paid yet'}</Row>
         <Row k="Stock">{order.stockDeducted ? 'Deducted from inventory' : 'Not deducted yet'}</Row>

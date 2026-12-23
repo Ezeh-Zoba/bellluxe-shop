@@ -5,6 +5,7 @@
 // see login/, signup/, account/, checkout/ and order-confirmation/ next to this file.
 import Link from 'next/link'
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { SelectField } from '@/components/form-fields'
 import { money } from '@/components/money'
 import { readNewsletter, subscribeToNewsletter, writeNewsletter } from '@/components/newsletter-client'
 import { SubmitButton } from '@/components/spinner'
@@ -188,8 +189,8 @@ export function ContactForm({ settings }: { settings: StoreSettings }) {
               <div className="grid min-w-0 content-start gap-1.5 text-sm font-semibold"><label htmlFor="c-name">Name</label><input id="c-name" autoComplete="name" placeholder="Your full name" value={v.name} onChange={e => set('name', e.target.value)} aria-invalid={!!errs.name || undefined} aria-describedby={errs.name ? 'c-name-e' : undefined} className={cls('name')} /><FieldErr id="c-name-e" msg={errs.name} /></div>
               <div className="grid min-w-0 content-start gap-1.5 text-sm font-semibold"><label htmlFor="c-email">Email</label><input id="c-email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="name@example.com" value={v.email} onChange={e => set('email', e.target.value)} aria-invalid={!!errs.email || undefined} aria-describedby={errs.email ? 'c-email-e' : 'c-email-h'} className={cls('email')} />{errs.email ? <FieldErr id="c-email-e" msg={errs.email} /> : <span id="c-email-h" className="text-xs font-normal text-muted" style={plain}>We only use this to reply to you.</span>}</div>
             </div>
-            <div className="grid gap-1.5 text-sm font-semibold"><label htmlFor="c-topic">Topic</label><div className="relative"><select id="c-topic" value={v.topic} onChange={e => set('topic', e.target.value)} className={`${inputBase} cursor-pointer appearance-none border-line pr-10`}><option>General enquiry</option><option>Order enquiry</option><option>Returns enquiry</option></select><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted"><path d="M6 9l6 6 6-6" /></svg></div></div>
-            <div className="grid gap-1.5 text-sm font-semibold"><label htmlFor="c-msg">Message</label><textarea id="c-msg" rows={6} maxLength={1200} placeholder="How can we help? Include your order number if you have one." value={v.message} onChange={e => set('message', e.target.value)} aria-invalid={!!errs.message || undefined} aria-describedby={errs.message ? 'c-msg-e' : undefined} className={`${cls('message')} py-3`} /><FieldErr id="c-msg-e" msg={errs.message} /></div>
+            <SelectField label="Topic" options={['General enquiry', 'Order enquiry', 'Returns enquiry']} value={v.topic} onChange={e => set('topic', e.target.value)} />
+            <div className="grid content-start gap-1.5 text-sm font-semibold"><label htmlFor="c-msg">Message</label><textarea id="c-msg" rows={6} maxLength={1200} placeholder="How can we help? Include your order number if you have one." value={v.message} onChange={e => set('message', e.target.value)} aria-invalid={!!errs.message || undefined} aria-describedby={errs.message ? 'c-msg-e' : undefined} className={`${cls('message')} py-3`} /><FieldErr id="c-msg-e" msg={errs.message} /></div>
             <SubmitButton pending={sending} pendingLabel="Sending…" className={pillPrimary}>Send message</SubmitButton>
           </form>}
       </Card>

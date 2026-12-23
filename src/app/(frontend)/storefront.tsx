@@ -275,6 +275,7 @@ export default function Storefront({ products, edits, settings, route, item, edi
       setSaved(JSON.parse(localStorage.getItem('belluxe-saved') ?? '[]'))
       setRecent(JSON.parse(localStorage.getItem('belluxe-recent') ?? '[]'))
       setLater(JSON.parse(localStorage.getItem('belluxe-saved-for-later') ?? '[]'))
+      { const x = JSON.parse(localStorage.getItem('belluxe-order-extras') ?? '{}') as { gift?: unknown; note?: unknown }; setGift(x.gift === true); setNote(typeof x.note === 'string' ? x.note.slice(0, 300) : '') }
     } catch { /* A restricted browser can still use this session. */ }
     const sync = () => setCategory(new URLSearchParams(location.search).get('category') ?? 'All Products')
     sync(); setReady(true)
@@ -288,7 +289,8 @@ export default function Storefront({ products, edits, settings, route, item, edi
     localStorage.setItem('belluxe-saved', JSON.stringify(saved))
     localStorage.setItem('belluxe-recent', JSON.stringify(recent))
     localStorage.setItem('belluxe-saved-for-later', JSON.stringify(later))
-  } catch { /* Session state remains usable. */ } } }, [ready, dark, bag, saved, recent, later])
+    localStorage.setItem('belluxe-order-extras', JSON.stringify({ gift, note }))
+  } catch { /* Session state remains usable. */ } } }, [ready, dark, bag, saved, recent, later, gift, note])
   const available = products.filter(p => !isSoldOut(p))
   const railItems = [...available].sort((a, b) => Number(b.variants.length > 1) - Number(a.variants.length > 1)).flatMap(p => (p.variants.length ? p.variants : [null]).map((_, variant) => ({ item: p, variant })))
   const campaigns = edits.filter(e => e.hero)
@@ -460,7 +462,7 @@ export default function Storefront({ products, edits, settings, route, item, edi
     const list = <BagLines lines={lines} thumb={thumb} setQty={setQty} onRemove={l => removeLine(l, products.find(p => p.slug === l.slug)?.name ?? 'Item')} onSave={saveLater} />
     const side = <>
       <div className="mt-5 rounded-2xl bg-panel p-4">{freeAt > 0 && <><p className="text-sm font-medium">{subtotal >= freeAt ? 'You’ve unlocked free standard shipping' : `Add ${cash(freeAt - subtotal)} more for free standard shipping`}</p><div className="mt-3 h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Progress to free shipping" aria-valuemin={0} aria-valuemax={freeAt} aria-valuenow={Math.min(subtotal, freeAt)}><div className="h-full rounded-full bg-brand-ink transition-[width] duration-500 ease-out" style={{ width: `${freeAt > 0 ? Math.min(100, subtotal / freeAt * 100) : 100}%` }}/></div></>}<p className={`${freeAt > 0 ? 'mt-2 ' : ''}text-sm text-muted`}>Shipping calculated at checkout: {cash(settings.shippingLagos)} Lagos · {cash(settings.shippingNigeria)} rest of Nigeria.{freeAt > 0 && subtotal >= freeAt ? ' No shipping charge on this order.' : ''}</p></div>
-      {!checkout && <div className="mt-4 grid gap-3"><label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={gift} onChange={e => setGift(e.target.checked)} className="size-4 accent-[var(--ink)]"/> This order is a gift</label><label className="grid gap-1.5 text-sm font-medium">Order note<textarea rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder="Anything we should know? (optional)" className={inputClass}/></label></div>}
+      {!checkout && <div className="mt-4 grid gap-3"><label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={gift} onChange={e => setGift(e.target.checked)} className="size-4 accent-[var(--ink)]"/> This order is a gift</label><label className="grid gap-1.5 text-sm font-medium">Order note<textarea rows={2} maxLength={300} value={note} onChange={e => setNote(e.target.value)} placeholder="Anything we should know? (optional)" className={inputClass}/></label></div>}
       <OrderSummary subtotal={subtotal} count={count} settings={settings} />{!checkout && <Link className={`${primary} mt-5 w-full`} href="/checkout">Checkout <Icon name="right"/></Link>}</>
     return <div>
       {page ? <div className="grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start"><div className="lg:col-start-1">{list}</div><aside aria-label="Order summary" className="lg:sticky lg:top-28 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:rounded-3xl lg:border lg:border-line lg:p-6 [&>*:first-child]:mt-0">{side}</aside><div className="lg:col-start-1">{later}</div></div> : <>{list}{side}{later}</>}
@@ -469,7 +471,7 @@ export default function Storefront({ products, edits, settings, route, item, edi
   }
 
   const section = (index: string, heading: string, sub?: string, center = false) => <div className={center ? 'text-center' : ''}><p className={`${kicker} text-muted`}>{index}</p><h1 className={`${title} mt-3`}>{heading}</h1>{sub && <p className={`mt-4 max-w-lg text-muted ${center ? 'mx-auto' : ''}`}>{sub}</p>}</div>
-  const editorial = <section className={`${pageWidth} py-16 sm:py-24`}><div className="grid min-h-[460px] md:grid-cols-[1.14fr_1fr]"><div className="relative min-h-80 overflow-hidden bg-[#433a30]"><Picture photo={campaign?.image} cover /></div><div className="flex flex-col justify-center bg-panel px-7 py-14 sm:px-12 lg:px-20"><p className={`${kicker} text-muted`}>02 / Studio Journal</p><h2 className={`${title} mt-5`}>Beyond the<br/><em>garment.</em></h2><p className="mt-5 max-w-sm leading-relaxed text-muted">A closer look at the forms, contrasts and details that shape the Belluxe showroom.</p><Link className={`${outline} mt-6 self-start`} href="/lookbook">Explore the lookbook <Icon name="right" /></Link></div></div></section>
+  const editorial = <section className={`${pageWidth} py-16 sm:py-24`}><div className="grid min-h-[460px] md:grid-cols-[1.14fr_1fr] lg:flex lg:h-[min(40vw,560px)]"><div className="relative min-h-80 overflow-hidden bg-[#433a30] lg:min-w-0 lg:flex-[1.14] lg:transition-[flex-grow] lg:duration-700 lg:ease-[cubic-bezier(.22,.8,.24,1)] lg:hover:grow-[2.2] motion-reduce:lg:transition-none"><Picture photo={campaign?.image} cover /></div><div className="flex flex-col justify-center overflow-hidden bg-panel px-7 py-14 sm:px-12 lg:min-w-0 lg:flex-1 lg:px-14 lg:transition-[flex-grow] lg:duration-700 lg:ease-[cubic-bezier(.22,.8,.24,1)] lg:hover:grow-[1.8] motion-reduce:lg:transition-none xl:px-20"><p className={`${kicker} text-muted lg:min-w-72`}>02 / Studio Journal</p><h2 className={`${title} mt-5`}>Beyond the<br/><em>garment.</em></h2><p className="mt-5 max-w-sm leading-relaxed text-muted">A closer look at the forms, contrasts and details that shape the Belluxe showroom.</p><Link className={`${outline} mt-6 self-start`} href="/lookbook">Explore the lookbook <Icon name="right" /></Link></div></div></section>
 
   return <div data-theme={dark ? 'dark' : 'light'} className="min-h-screen bg-paper pb-28 font-sans text-ink xl:pb-0">
     <div role="region" aria-label="Announcement" className="flex min-h-9 items-center justify-center bg-brand px-4 py-2 text-center text-xs font-semibold tracking-[.23em] text-[#faf7ee]">KNOWLEDGE IS POWER <span className="mx-3 text-[#c6ab83]">✦</span> EST. 2020</div>
@@ -516,7 +518,10 @@ export default function Storefront({ products, edits, settings, route, item, edi
           </div>
         </section>
 
-        <section className={`${pageWidth} pt-16 sm:pt-24`}><div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className={`${kicker} text-muted`}>The latest edit</p><h2 className={`${title} mt-3`}>New Arrivals</h2></div><Link href="/shop?category=New+Arrivals" className={outline}>View all arrivals <Icon name="right"/></Link></div><div className={`grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 ${fresh.length >= 4 ? 'lg:grid-cols-4' : fresh.length === 3 ? 'lg:mx-auto lg:max-w-5xl lg:grid-cols-3' : fresh.length === 2 ? 'mx-auto max-w-3xl' : 'mx-auto max-w-sm !grid-cols-1'}`}>{fresh.map(p => card(p))}</div>{!fresh.length && <p className="text-muted">Explore the current pieces in the shop.</p>}</section>
+        <section className={`${pageWidth} pt-16 sm:pt-24`}><div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className={`${kicker} text-muted`}>The latest edit</p><h2 className={`${title} mt-3`}>New Arrivals</h2></div><Link href="/shop?category=New+Arrivals" className={outline}>View all arrivals <Icon name="right"/></Link></div><div className={`grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 ${fresh.length >= 4 ? 'lg:flex lg:gap-5' : fresh.length === 3 ? 'lg:mx-auto lg:flex lg:max-w-5xl lg:gap-5' : fresh.length === 2 ? 'mx-auto max-w-3xl' : 'mx-auto max-w-sm !grid-cols-1'}`}>{fresh.map(p => fresh.length >= 3
+          // Large screens: the hovered (or keyboard-focused) piece widens and its neighbours make room. The picture box keeps a fixed height so the row never jumps; the photo just re-crops.
+          ? <div key={p.slug} className="min-w-0 lg:flex-1 lg:transition-[flex-grow] lg:duration-700 lg:ease-[cubic-bezier(.22,.8,.24,1)] lg:hover:grow-[1.8] lg:has-[:focus-visible]:grow-[1.8] motion-reduce:lg:transition-none lg:[&_.cutout]:aspect-auto lg:[&_.cutout]:h-[min(30vw,470px)]">{card(p)}</div>
+          : card(p))}</div>{!fresh.length && <p className="text-muted">Explore the current pieces in the shop.</p>}</section>
         {recentAll.length > 0 && <div className={`${pageWidth} pt-4`}><RecentRow items={recentAll} thumb={thumb} /></div>}
         <BrandGallery id="gallery" instagramUrl={settings.instagramUrl} />
         <BrandVideo url={settings.homeVideoUrl} />
@@ -551,7 +556,7 @@ export default function Storefront({ products, edits, settings, route, item, edi
       {route === 'wishlist' && (() => { const wished = products.filter(p => saved.includes(p.slug)); return <section className={`${pageWidth} py-12 sm:py-16`}>{section('Your edit', 'Wishlist', wished.length ? `${plural(wished.length, 'piece')} saved on this browser.` : undefined, !wished.length)}{ready && <WishlistView items={wished} thumb={thumb} onRemove={wish} onMove={wishToBag} />}<div className={wished.length ? '' : 'mx-auto max-w-xl'}><RecentRow items={recentAll.filter(r => !saved.includes(r.slug)).slice(0, 6)} thumb={thumb} /></div></section> })()}
       {route === 'cart' && <section className={`${pageWidth} py-12 sm:py-16`}><PaymentBanner />{section('The Belluxe showroom', 'Shopping bag', 'Your bag is saved in this browser.', ready && !lines.length)}<div className="mt-6">{ready && bagView(false, true)}</div></section>}
       {/* Server-rendered pages (login, account, checkout, order confirmation) arrive as children and share the bag through context. */}
-      {children && <BagProvider value={{ ready, lines, count, subtotal, clear: () => setBag([]), settings }}>{children}</BagProvider>}
+      {children && <BagProvider value={{ ready, lines, count, subtotal, gift, note, clear: () => { setBag([]); setGift(false); setNote('') }, settings }}>{children}</BagProvider>}
             {route === 'faq' && <Faq settings={settings} />}
       {route === 'contact' && <ContactForm settings={settings} />}
           </main>

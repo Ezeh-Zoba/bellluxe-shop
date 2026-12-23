@@ -124,6 +124,11 @@ export function parseLineInputs(raw: unknown, errors: FieldErrors): QuoteLineInp
 }
 
 /** Optional discount code: blank -> undefined; otherwise trimmed and length-capped. */
+/** The bag's optional "Order note": plain text, at most 300 characters. */
+export function parseOrderNote(errors: FieldErrors, raw: unknown): string | undefined {
+  return optionalText(errors, 'note', raw, 'Order note', 300)
+}
+
 export function parseDiscountCode(errors: FieldErrors, raw: unknown): string | undefined {
   if (raw === undefined || raw === null) return undefined
   if (typeof raw !== 'string') {
