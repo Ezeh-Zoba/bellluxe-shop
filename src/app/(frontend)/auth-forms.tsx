@@ -5,8 +5,12 @@
 import Link from 'next/link'
 import { useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from 'react'
 import { FormNotice, PasswordField, TextField, useFocusFirstInvalid } from '@/components/form-fields'
+import { hideOverlay, showOverlay } from '@/components/auth-overlay'
 import { money } from '@/components/money'
+import { SubmitButton } from '@/components/spinner'
+import { useToast } from '@/components/toast'
 import { outline, plain, primary } from '@/components/ui'
+import { useFormToast } from '@/components/use-submit'
 import { invalidateSession } from '@/components/use-session'
 import { firebaseClientConfigured, getGoogleIdToken } from '@/lib/firebase-client'
 import { forgotAction, googleAction, loginAction, signupAction } from './_actions/auth'
@@ -22,6 +26,47 @@ function query(params: Record<string, string | undefined>): string {
   return s ? `?${s}` : ''
 }
 const keepNext = (next: string) => (next === '/account' ? undefined : next)
+
+// These three actions end in a server-side redirect, so a normal toast would die with the old page. The success text is
+// therefore queued in the same short-lived cookie that `flash()` (components/toast.tsx) uses, but WITHOUT the event that
+// shows it at once: the toast provider shows it when the new path is on screen. A failure result removes it again, so a
+// wrong password never leaves a "Signed in" message waiting for the next page. Text only, never personal data.
+const FLASH_COOKIE = 'belluxe-flash'
+function armFlash(text: string) {
+  try { document.cookie = `${FLASH_COOKIE}=${encodeURIComponent(JSON.stringify({ t: text, k: 'ok' }))}; Max-Age=60; Path=/; SameSite=Lax` } catch { /* cookies blocked: no toast */ }
+}
+function disarmFlash() {
+  try { document.cookie = `${FLASH_COOKIE}=; Max-Age=0; Path=/; SameSite=Lax` } catch { /* nothing to remove */ }
+}
+
+/** Starts the full-page overlay and queues the success toast for the page the redirect lands on. */
+function beginAuth(overlay: string, success: string) {
+  invalidateSession()
+  armFlash(success)
+  showOverlay(overlay)
+}
+
+/**
+ * Undoes `beginAuth` on every way an auth form can fail:
+ * - the action returned a result (wrong password, field errors, Google rejected): it only returns when it did not redirect;
+ * - the action stopped without a result or a page change (it threw, or the network dropped): checked 1.5 s after
+ *   `pending` ends, by comparing the path, so a slow successful redirect is never cut short.
+ */
+function useAuthSettle(state: unknown, pending: boolean) {
+  const was = useRef(false)
+  useEffect(() => {
+    if (state) { hideOverlay(); disarmFlash() }
+  }, [state])
+  useEffect(() => {
+    if (pending) { was.current = true; return }
+    if (!was.current) return
+    was.current = false
+    const path = window.location.pathname
+    setTimeout(() => {
+      if (window.location.pathname === path) { hideOverlay(); disarmFlash() }
+    }, 1500)
+  }, [pending])
+}
 
 function GoogleMark() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
@@ -48,20 +93,29 @@ function GoogleButton({ next, refCode, label = 'Continue with Google' }: { next:
   const [popup, setPopup] = useState(false)
   const [popupError, setPopupError] = useState('')
   const [, startTransition] = useTransition()
+  const toast = useToast()
+  useFormToast(state)
+  useAuthSettle(state, pending)
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    if (!firebaseClientConfigured) { invalidateSession(); return } // mock flow: let the form action run
+    if (!firebaseClientConfigured) { beginAuth('Connecting to Google…', 'Signed in with Google.'); return } // mock flow: let the form action run
     e.preventDefault()
     if (popup || pending) return
     const form = e.currentTarget
     setPopupError('')
     setPopup(true)
+    showOverlay('Connecting to Google…')
     const result = await getGoogleIdToken()
     setPopup(false)
-    if (!result.ok) { if (!result.cancelled) setPopupError(result.error); return }
+    if (!result.ok) {
+      hideOverlay()
+      if (result.cancelled) toast.info('Google sign-in was cancelled.')
+      else { setPopupError(result.error); toast.error(result.error) }
+      return
+    }
     const data = new FormData(form)
     data.set('idToken', result.idToken)
-    invalidateSession()
+    beginAuth('Connecting to Google…', 'Signed in with Google.') // also restarts the overlay timer: the popup may have been open a while
     startTransition(() => action(data))
   }
 
@@ -72,7 +126,7 @@ function GoogleButton({ next, refCode, label = 'Continue with Google' }: { next:
     <input type="hidden" name="ref" value={refCode ?? ''} />
     <input type="hidden" name="idToken" value="" />
     {error && <FormNotice kind="error">{error}</FormNotice>}
-    <button type="submit" disabled={busy} className={`${outline} w-full`}><GoogleMark />{busy ? 'Connecting…' : label}</button>
+    <SubmitButton pending={busy} pendingLabel="Connecting…" className={`${outline} w-full`}><GoogleMark />{label}</SubmitButton>
   </form>
 }
 
@@ -80,6 +134,8 @@ export function LoginForm({ next, stale, demo }: { next: string; stale?: boolean
   const [state, action, pending] = useActionState(loginAction, null)
   const form = useRef<HTMLFormElement>(null)
   useFocusFirstInvalid(form, state?.fieldErrors)
+  useFormToast(state)
+  useAuthSettle(state, pending)
   const fillDemo = () => {
     const f = form.current
     if (!f) return
@@ -88,13 +144,13 @@ export function LoginForm({ next, stale, demo }: { next: string; stale?: boolean
   }
   return <>
     {stale && <FormNotice kind="info">Your session ended. Please sign in again.</FormNotice>}
-    <form ref={form} action={action} onSubmit={invalidateSession} noValidate className="grid gap-4">
+    <form ref={form} action={action} onSubmit={() => beginAuth('Signing you in…', 'Signed in. Welcome back.')} noValidate className="grid gap-4">
       <input type="hidden" name="next" value={next} />
       {state?.error && <FormNotice kind="error">{state.error}</FormNotice>}
       <TextField name="email" label="Email" type="email" autoComplete="email" inputMode="email" defaultValue={state?.values?.email} error={state?.fieldErrors?.email} />
       <PasswordField name="password" label="Password" autoComplete="current-password" error={state?.fieldErrors?.password} />
       <div className="-mt-1 flex justify-end"><Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">Forgot password?</Link></div>
-      <button type="submit" disabled={pending} className={primary}>{pending ? 'Signing in…' : 'Sign in'}</button>
+      <SubmitButton pending={pending} pendingLabel="Signing in…" className={primary}>Sign in</SubmitButton>
     </form>
     <Divider />
     <GoogleButton next={next} />
@@ -120,9 +176,16 @@ export function SignupForm({ next, refFromUrl, reward }: { next: string; refFrom
     } catch { /* storage unavailable */ }
   }, [refFromUrl])
   useFocusFirstInvalid(form, state?.fieldErrors)
+  useFormToast(state)
+  useAuthSettle(state, pending)
+  const toast = useToast()
+  // An existing email is a whole-action failure rather than a typo, so it also gets a toast (the inline message stays).
+  useEffect(() => {
+    if (/already exists/i.test(state?.fieldErrors?.email ?? '')) toast.error('That email already has an account. Try signing in.')
+  }, [state]) // eslint-disable-line react-hooks/exhaustive-deps -- once per result
   const referred = ref.trim().length > 0 && !state?.fieldErrors?.ref
   return <>
-    <form ref={form} action={action} onSubmit={invalidateSession} noValidate className="grid gap-4">
+    <form ref={form} action={action} onSubmit={() => beginAuth('Creating your account…', 'Account created. Welcome to Belluxe Studios.')} noValidate className="grid gap-4">
       <input type="hidden" name="next" value={next} />
       {state?.error && <FormNotice kind="error">{state.error}</FormNotice>}
       <TextField name="name" label="Full name" autoComplete="name" defaultValue={state?.values?.name} error={state?.fieldErrors?.name} />
@@ -130,7 +193,7 @@ export function SignupForm({ next, refFromUrl, reward }: { next: string; refFrom
       <PasswordField name="password" label="Password" autoComplete="new-password" hint="At least 8 characters." error={state?.fieldErrors?.password} />
       {referred && <FormNotice kind="success">Referred by a friend. {reward > 0 ? `You will both earn ${money(reward)} credit after your first paid order.` : 'You will both earn a reward after your first paid order.'}</FormNotice>}
       <TextField name="ref" label="Referral code" optional autoComplete="off" value={ref} onChange={e => setRef(e.target.value)} error={state?.fieldErrors?.ref} />
-      <button type="submit" disabled={pending} className={primary}>{pending ? 'Creating account…' : 'Create account'}</button>
+      <SubmitButton pending={pending} pendingLabel="Creating account…" className={primary}>Create account</SubmitButton>
       <p className="text-xs leading-relaxed text-muted">We use your details to process orders and send order updates. Marketing emails are opt-in.</p>
         <p className="text-xs leading-relaxed text-muted">By creating an account you agree to our <Link href="/terms" className="underline underline-offset-4">Terms</Link> and <Link href="/privacy" className="underline underline-offset-4">Privacy Policy</Link>.</p>
     </form>
@@ -145,6 +208,11 @@ export function ForgotForm({ devMail }: { devMail?: boolean }) {
   const [again, setAgain] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   useFocusFirstInvalid(form, state?.fieldErrors)
+  const toast = useToast()
+  useFormToast(state)
+  useEffect(() => {
+    if (state?.sent) toast.success('If that email has an account, a reset link is on its way.')
+  }, [state]) // eslint-disable-line react-hooks/exhaustive-deps -- once per result
 
   if (state?.sent && !again) {
     return <div className="grid gap-4">
@@ -158,7 +226,7 @@ export function ForgotForm({ devMail }: { devMail?: boolean }) {
   return <form ref={form} action={action} onSubmit={() => setAgain(false)} noValidate className="grid gap-4">
     <p className="text-sm text-muted">Enter the email you signed up with and we will send you a link to choose a new password.</p>
     <TextField name="email" label="Email" type="email" autoComplete="email" inputMode="email" defaultValue={state?.values?.email} error={state?.fieldErrors?.email} />
-    <button type="submit" disabled={pending} className={primary}>{pending ? 'Sending…' : 'Send reset link'}</button>
+    <SubmitButton pending={pending} pendingLabel="Sending…" className={primary}>Send reset link</SubmitButton>
     <Link href="/login" className="text-sm underline underline-offset-4">Back to sign in</Link>
   </form>
 }
