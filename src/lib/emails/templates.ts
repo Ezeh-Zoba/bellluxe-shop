@@ -193,6 +193,13 @@ function footerParts(b: Built, ctx: Ctx): { html: string; text: string[] } {
   }
 }
 
+// The logo is a PNG served from the live site (public/brand/logo-lockup.png). Email clients need an absolute https URL, so when the
+// site URL is unset or local we fall back to the public domain. It is navy on transparent, hence the white header band.
+const PUBLIC_SITE = 'https://www.bellsluxury.com'
+const publicBase = (ctx: Ctx): string => (ctx.site && /^https:\/\//.test(ctx.site) ? ctx.site : PUBLIC_SITE)
+const logoUrl = (ctx: Ctx): string => `${publicBase(ctx)}/brand/logo-lockup.png`
+const logoHome = (ctx: Ctx): string => publicBase(ctx)
+
 function layout(b: Built, ctx: Ctx): string {
   const footer = footerParts(b, ctx)
   return `<!DOCTYPE html>
@@ -209,9 +216,9 @@ function layout(b: Built, ctx: Ctx): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.canvas};">
 <tr><td align="center" style="padding:28px 12px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:${C.white};">
-<tr><td align="center" bgcolor="${C.brand}" style="padding:36px 32px 30px;background:${C.brand};">
-<div style="font-family:${SERIF};font-size:26px;line-height:1.2;letter-spacing:8px;text-transform:uppercase;color:${C.sand};">Belluxe Studios</div>
-<div style="margin-top:10px;font-family:${SANS};font-size:10px;letter-spacing:5px;text-transform:uppercase;color:${C.cream};">${esc(BRAND.tagline)}</div>
+<tr><td bgcolor="${C.brand}" style="height:6px;line-height:6px;font-size:6px;background:${C.brand};">&nbsp;</td></tr>
+<tr><td align="center" bgcolor="${C.white}" style="padding:30px 32px 26px;background:${C.white};">
+<a href="${esc(logoHome(ctx))}" style="text-decoration:none;"><img src="${esc(logoUrl(ctx))}" width="112" alt="${esc(BRAND.name)}. ${esc(BRAND.tagline)}" style="display:block;margin:0 auto;width:112px;max-width:100%;height:auto;border:0;font-family:${SERIF};font-size:20px;line-height:1.2;letter-spacing:6px;text-transform:uppercase;color:${C.brand};"></a>
 </td></tr>
 <tr><td bgcolor="${C.gold}" style="height:3px;line-height:3px;font-size:3px;background:${C.gold};">&nbsp;</td></tr>
 <tr><td style="padding:40px 36px 14px;background:${C.white};">
