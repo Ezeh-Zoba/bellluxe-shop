@@ -45,6 +45,9 @@
     "onlyBuiltDependencies": [
       "esbuild",
       "unrs-resolver"
-    ]
+    ],
+    "overrides": {
+      "jwks-rsa>jose": "5.10.0"
+    }
   }
 }
