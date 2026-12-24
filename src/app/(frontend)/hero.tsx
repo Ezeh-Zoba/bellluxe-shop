@@ -49,12 +49,16 @@ export default function Hero({ products }: { products: Item[]; dark?: boolean })
 
   return <section aria-roledescription="carousel" aria-label="Campaign" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}
     onTouchStart={e => { startX = e.touches[0].clientX }} onTouchEnd={e => { const dx = e.changedTouches[0].clientX - startX; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1) }}
-    className="relative isolate flex min-h-[430px] items-center overflow-hidden bg-[#5a4d3d] text-[#fffaf0] sm:min-h-[590px] lg:min-h-[min(43vw,660px)]">
+    className="relative isolate flex min-h-[430px] items-center overflow-hidden bg-[#5a4d3d] text-[#fffaf0] sm:min-h-[590px] lg:min-h-[min(48vw,720px)]">
 
     {/* Background images */}
-    {slides.map((s, k) => <div key={s.key} role="group" aria-roledescription="slide" aria-label={`${k + 1} of ${n}: ${s.name}`} aria-hidden={k !== i} className={`absolute inset-0 -z-10 ${s.inset ? 'lg:left-[38%] lg:[mask-image:linear-gradient(to_right,transparent,#000_26%)]' : ''}`}
+    {slides.map((s, k) => <div key={s.key} role="group" aria-roledescription="slide" aria-label={`${k + 1} of ${n}: ${s.name}`} aria-hidden={k !== i} className="absolute inset-0 -z-10"
       style={{ opacity: k === i ? 1 : 0, transform: reduce || k === i ? 'scale(1)' : 'scale(1.08)', transition: reduce ? 'none' : 'opacity 1.2s ease, transform 7s ease-out' }}>
-      <Image src={s.src} alt="" fill priority={k === 0} sizes="100vw" className="object-cover" style={{ objectPosition: s.pos }} draggable={false} />
+      {/* Wide screens: a blurred copy of the same photo fills the banner, so the sharp photo on the right fades into its own colours instead of a flat panel. */}
+      {s.inset && <div aria-hidden="true" className="absolute inset-0 hidden overflow-hidden lg:block"><Image src={s.src} alt="" fill sizes="30vw" className="scale-125 object-cover blur-3xl saturate-[.85]" style={{ objectPosition: s.pos }} draggable={false} /></div>}
+      <div className={`absolute inset-0 ${s.inset ? 'lg:left-[38%] lg:[mask-image:linear-gradient(to_right,transparent,#000_26%)]' : ''}`}>
+        <Image src={s.src} alt="" fill priority={k === 0} sizes="100vw" className="object-cover" style={{ objectPosition: s.pos }} draggable={false} />
+      </div>
     </div>)}
     <div aria-hidden="true" className="absolute inset-0 -z-[5] bg-linear-to-r from-[#181510]/55 via-[#181510]/18 to-transparent max-sm:via-[#181510]/38" />
     {/* Bottom scrim: keeps the dots, counter and arrows readable over bright photos in both themes */}
@@ -66,9 +70,9 @@ export default function Hero({ products }: { products: Item[]; dark?: boolean })
         <div className="flex items-center gap-3"><span className="h-px w-8 bg-[#d2b997]" /><p className="font-display text-xs font-medium uppercase tracking-[.24em] text-[#f0d4ae]">Belluxe Studios / Campaign 01</p></div>
         <h1 className="mt-4 font-editorial text-[clamp(2.25rem,6.4vw,6.4rem)] sm:mt-6 leading-[1] text-[#fffaf0] [text-shadow:0_2px_22px_rgb(24_21_16/.45)]">Knowledge<br />Is <em className="text-[#e7d3b5]">Power.</em></h1>
         <p className="mt-4 max-w-md text-base leading-relaxed text-[#fbf3e6] [text-shadow:0_1px_14px_rgb(24_21_16/.5)] sm:mt-6 sm:text-lg">Contemporary streetwear, seen through the lens of Belluxe Studios.</p>
-        <div className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap">
-          <Link href="/shop" className="font-display uppercase inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#f8f4e9] px-6 max-sm:w-full text-sm font-medium text-[#191815] transition-all hover:bg-white active:scale-[.98]">Shop Collection <Svg d={glyph.right} /></Link>
-          <Link href="/lookbook" className="font-display uppercase inline-flex min-h-12 items-center justify-center rounded-full border border-[#f8f4e9]/70 px-6 max-sm:w-full text-sm font-medium text-white transition-colors hover:bg-white/15">Discover More</Link>
+        <div className="mt-5 flex gap-2 sm:mt-8 sm:flex-wrap sm:gap-3">
+          <Link href="/shop" className="font-display uppercase inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#f8f4e9] px-6 text-sm font-medium text-[#191815] max-sm:min-h-11 max-sm:flex-1 max-sm:gap-1 max-sm:whitespace-nowrap max-sm:px-2 max-sm:text-xs max-[360px]:text-[11px] max-sm:[&_svg]:hidden transition-all hover:bg-white active:scale-[.98]">Shop Collection <Svg d={glyph.right} /></Link>
+          <Link href="/lookbook" className="font-display uppercase inline-flex min-h-12 items-center justify-center rounded-full border border-[#f8f4e9]/70 px-6 text-sm font-medium text-white max-sm:min-h-11 max-sm:flex-1 max-sm:whitespace-nowrap max-sm:px-2 max-sm:text-xs max-[360px]:text-[11px] transition-colors hover:bg-white/15">Discover More</Link>
         </div>
       </div>
     </div>
