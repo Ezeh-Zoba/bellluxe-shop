@@ -1,7 +1,7 @@
 // Order UI shared by /account, /account/orders, /account/orders/[id] and /order-confirmation.
 // Server-safe (no hooks); the only client island is the copy button.
 import Link from 'next/link'
-import CopyButton from '@/components/copy-button'
+import CopyField from '@/components/copy-field'
 import { money } from '@/components/money'
 import { FormNotice } from '@/components/form-fields'
 import { StatusChip } from '@/components/status-chip'
@@ -202,16 +202,21 @@ export function PickupPanel({ order }: { order: Pick<Order, 'status' | 'address'
   return <FormNotice kind="info">Store pickup. We will email you when your order is ready. Please wait for that email before visiting the store.</FormNotice>
 }
 
+/** The gift flag and note the customer added in the bag, shown back to them. `showNote={false}` hides the free text where the viewer is not verified. */
+export function OrderExtras({ order, showNote = true }: { order: Pick<Order, 'gift' | 'customerNote'>; showNote?: boolean }) {
+  const note = showNote ? order.customerNote?.trim() : ''
+  if (!order.gift && !note) return null
+  return <div className="rounded-3xl border border-line bg-paper p-4 sm:p-5" style={plain}>
+    <p className="text-xs text-muted">{order.gift ? 'Gift order' : 'Your order note'}</p>
+    {order.gift && <p className="mt-1 text-sm">This order is marked as a gift.</p>}
+    {note && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{order.gift && <span className="text-muted">Your note: </span>}{note}</p>}
+  </div>
+}
+
 export function TrackingBlock({ order }: { order: Pick<Order, 'trackingNumber' | 'carrier' | 'status'> }) {
   if (!order.trackingNumber) return null
   // No carrier tracking links are known to the app, so the number is copyable and the customer pastes it into the carrier's site.
-  return <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-line bg-paper p-4 sm:p-5">
-    <div className="min-w-0 flex-1" style={plain}>
-      <p className="text-xs text-muted">{order.carrier ? `Tracking with ${order.carrier}` : 'Tracking number'}</p>
-      <p className="mt-0.5 break-all text-lg tracking-wide" style={{ fontWeight: 700 }}>{order.trackingNumber}</p>
-    </div>
-    <CopyButton value={order.trackingNumber} label="Copy" className={`${outline} min-h-11 px-5`} ariaLabel="Copy tracking number" />
-  </div>
+  return <CopyField value={order.trackingNumber} label={order.carrier ? `Tracking with ${order.carrier}` : 'Tracking number'} ariaLabel="Copy tracking number" />
 }
 
 /* ---------- list card ---------- */
@@ -242,8 +247,8 @@ export function OrderCard({ order, products }: { order: Order; products?: Produc
       {order.status === 'ready' && order.fulfilment === 'pickup' && <p className="text-sm text-ok" style={{ ...plain, fontWeight: 600 }}>Ready for collection</p>}
       {order.trackingNumber && <p className="break-all text-xs text-muted" style={plain}>Tracking {order.trackingNumber}</p>}
       <div className="flex flex-wrap items-start gap-2 sm:justify-end">
-        <Link href={href} className={`${active ? primary : outline} flex-1 px-5 sm:flex-none`}>{active ? 'Track order' : 'View order'}</Link>
-        {plan && <ReorderButton plan={plan} />}
+        <Link href={href} className={`${active ? primary : outline} flex-1 whitespace-nowrap px-3 min-[380px]:px-5 sm:flex-none`}>{active ? 'Track order' : 'View order'}</Link>
+        {plan && <ReorderButton plan={plan} className="whitespace-nowrap px-3 min-[380px]:px-5" />}
       </div>
     </footer>
   </article>

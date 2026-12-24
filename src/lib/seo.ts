@@ -2,8 +2,9 @@
 // Server-only (it reads store settings through the service layer). Everything here derives from real data: no
 // invented ratings, reviews, prices or availability. See docs/seo.md.
 import type { Metadata } from 'next'
+import { CONTACT_EMAIL, TIKTOK_URL } from '@/lib/brand-contact'
 import { isSoldOut } from '@/components/stock'
-import { makeSiteSettings } from './make-site-settings'
+import { siteConfig } from './site-config'
 import { getDb } from './services'
 import type { Campaign, Photo, Product } from './types'
 
@@ -12,11 +13,11 @@ export const SITE_TAGLINE = 'Knowledge Is Power'
 const BRAND_IMAGE = '/brand/logo-original.jpg' // 512x640, the only brand artwork; replace with a 1200x630 share image
 
 /**
- * THE LAUNCH SWITCH. The site stays out of search engines while `.figma/make/site.json` has `robots.index: false`
- * (read through make-site-settings.ts). robots.txt, the root metadata and the legal pages all read this one flag,
- * so flipping it to `true` at launch makes the whole site indexable with no other code change.
+ * THE LAUNCH SWITCH. The site stays out of search engines while `allowSearchIndexing` is `false` in src/lib/site-config.ts.
+ * robots.txt, the root metadata and the legal pages all read this one flag, so flipping it to `true` at launch makes
+ * the whole site indexable with no other code change.
  */
-export const indexingAllowed: boolean = makeSiteSettings.robots?.index !== false
+export const indexingAllowed: boolean = siteConfig.allowSearchIndexing
 
 /** Robots metadata for the root layout: noindex while the switch is off, otherwise left to the defaults. */
 export const rootRobots: Metadata['robots'] = indexingAllowed ? undefined : { index: false, follow: false }
@@ -98,12 +99,11 @@ export const collectionDescription = (e: Pick<Campaign, 'title' | 'description'>
 
 type Img = { url: string; alt?: string }
 
-/** Open Graph / Twitter image: the given photo, else the site-settings share image, else the brand image. All absolute. */
+/** Open Graph / Twitter image: the given photo, else the brand image. All absolute. */
 export function shareImages(photos?: (Photo | null | undefined)[]): Img[] {
   const real = (photos ?? []).filter((p): p is Photo => !!p?.url).map(p => ({ url: absoluteUrl(p.url), alt: p.alt || undefined }))
   if (real.length) return real.slice(0, 4)
-  const fallback = makeSiteSettings.openGraph?.image || BRAND_IMAGE
-  return [{ url: absoluteUrl(fallback), alt: `${SITE_NAME} logo` }]
+  return [{ url: absoluteUrl(BRAND_IMAGE), alt: `${SITE_NAME} logo` }]
 }
 
 /**
@@ -158,8 +158,8 @@ export async function siteJsonLd(): Promise<Json[]> {
     url: absoluteUrl('/'),
     logo: absoluteUrl('/brand/icon-512.png'),
     foundingDate: '2020',
-    ...(instagram ? { sameAs: [instagram] } : {}),
-    ...(email ? { contactPoint: [{ '@type': 'ContactPoint', contactType: 'customer support', email }] } : {}),
+    sameAs: [...(instagram ? [instagram] : []), TIKTOK_URL],
+    contactPoint: [{ '@type': 'ContactPoint', contactType: 'customer support', email: email || CONTACT_EMAIL }],
   }
   const site: Json = {
     '@context': 'https://schema.org',

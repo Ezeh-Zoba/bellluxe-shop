@@ -3,7 +3,7 @@
 // Shared admin building blocks: toast, side sheet, confirm dialog, badge, form fields, tables, and the hook
 // that runs server actions (pending state, error toast, router refresh).
 import { useRouter } from 'next/navigation'
-import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { controlClass } from '@/components/ui'
 import { type ActionResult } from '../../_lib/shared'
@@ -25,15 +25,33 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 /* ---------- Running server actions ---------- */
 /**
  * Calls a server action, tracks pending, shows an error toast when it fails without field errors, and refreshes the
- * server data on success. Deliberately not wrapped in useTransition: the actions revalidate the storefront themselves.
+ * server data on success. The action call itself is not wrapped in useTransition (the actions revalidate the storefront
+ * themselves), but the refresh is, so `pending` stays true until the new data is on screen. Without that the button went back
+ * to normal the moment the server answered and the page looked unsaved for as long as the refresh took.
  */
+
+/* Count of actions in flight anywhere in the admin, so one slim bar at the top can show that something is saving. */
+let busyCount = 0
+const busyListeners = new Set<() => void>()
+const bumpBusy = (by: number) => { busyCount += by; busyListeners.forEach(l => l()) }
+export function useAdminBusy(): boolean {
+  return useSyncExternalStore(l => { busyListeners.add(l); return () => { busyListeners.delete(l) } }, () => busyCount > 0, () => false)
+}
+
 /** An "Undo" button on the success toast: `call` is the inverse server action. */
 export type UndoSpec = { call: () => Promise<ActionResult<object>>; /** Toast after a successful undo. */ message?: string; label?: string }
 
 export function useAction() {
   const router = useRouter()
   const toast = useToast()
-  const [pending, setPending] = useState(false)
+  const [calling, setCalling] = useState(false)
+  const [refreshing, startRefresh] = useTransition()
+  const pending = calling || refreshing
+  useEffect(() => {
+    if (!pending) return
+    bumpBusy(1)
+    return () => bumpBusy(-1)
+  }, [pending])
   async function doUndo(u: UndoSpec) {
     try {
       const r = await u.call()
@@ -44,7 +62,7 @@ export function useAction() {
     }
   }
   async function run<R extends ActionResult<object>>(call: () => Promise<R>, success?: string | ((r: Extract<R, { ok: true }>) => string), undo?: UndoSpec | ((r: Extract<R, { ok: true }>) => UndoSpec)): Promise<R | null> {
-    setPending(true)
+    setCalling(true)
     try {
       const r = await call()
       if (r.ok) {
@@ -52,17 +70,24 @@ export function useAction() {
         const msg = typeof success === 'function' ? success(ok) : success
         const u = typeof undo === 'function' ? undo(ok) : undo
         if (msg) toast(msg, 'ok', u ? { action: { label: u.label ?? 'Undo', onClick: () => { void doUndo(u) } } } : undefined)
-        router.refresh()
+        startRefresh(() => router.refresh())
       } else if (r.error && !r.fieldErrors) toast(r.error, 'error')
       return r
     } catch {
       toast('Something went wrong. Check your connection and try again.', 'error')
       return null
     } finally {
-      setPending(false)
+      setCalling(false)
     }
   }
   return { run, pending }
+}
+
+/** A thin bar across the top of the admin while any save or update is in flight (including the refresh that follows it). */
+export function AdminBusyBar() {
+  const busy = useAdminBusy()
+  if (!busy) return null
+  return <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[250] h-[3px] animate-pulse bg-brand" />
 }
 
 /** Copies text and toasts the result; says so when the browser blocks clipboard access instead of failing silently. */

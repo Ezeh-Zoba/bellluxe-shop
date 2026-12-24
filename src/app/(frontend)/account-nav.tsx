@@ -35,7 +35,7 @@ export function AccountNav({ links }: { links: AccountNavLink[] }) {
     return () => window.removeEventListener('resize', measure)
   }, [measure])
 
-  return <nav aria-label="Account sections" className="sticky top-[72px] z-20 -mx-4 mt-4 bg-paper/90 backdrop-blur-xl sm:-mx-8 lg:static lg:mx-0 lg:mt-5 lg:bg-transparent lg:backdrop-blur-none">
+  return <nav aria-label="Account sections" className="sticky top-(--header-h) z-20 -mx-4 mt-4 bg-paper/90 backdrop-blur-xl sm:-mx-8 lg:static lg:mx-0 lg:mt-5 lg:bg-transparent lg:backdrop-blur-none">
     <div className="relative">
       <ul ref={list} onScroll={measure} className="flex snap-x snap-proximity gap-2 overflow-x-auto px-4 py-2 [scrollbar-width:none] sm:px-8 lg:snap-none lg:flex-col lg:gap-1 lg:overflow-visible lg:p-0">
         {links.map(l => {

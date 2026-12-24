@@ -88,8 +88,12 @@ async function uniqueReferralCode(name: string) {
   return `${makeReferralCode(name)}${Math.floor(Math.random() * 10)}`
 }
 
-async function createUserDoc(input: { uid: string; email: string; name: string; provider: User['provider']; emailVerified: boolean }): Promise<User> {
+/** Only an https URL is kept, so a profile picture can never be a script or a plain-http image. */
+const safePhoto = (url: unknown): string | undefined => (typeof url === 'string' && url.length <= 500 && /^https:\/\//i.test(url) ? url : undefined)
+
+async function createUserDoc(input: { uid: string; email: string; name: string; provider: User['provider']; emailVerified: boolean; photoUrl?: string }): Promise<User> {
   return (await getDb()).saveUser({
+    ...(input.photoUrl ? { photoUrl: input.photoUrl } : {}),
     id: input.uid,
     email: normalizeEmail(input.email),
     name: input.name.trim(),
@@ -156,11 +160,15 @@ const firebaseAuth: Auth = {
       return { ok: false, error: 'Google sign-in could not be verified. Please try again.' }
     }
     const db = await getDb()
-    if (!(await db.getUser(claims.uid))) {
+    const photoUrl = safePhoto(claims.picture)
+    const existing = await db.getUser(claims.uid)
+    if (!existing) {
       await createUserDoc({
         uid: claims.uid, email: claims.email ?? '', name: claims.name || (claims.email ?? 'Customer').split('@')[0],
-        provider: 'google', emailVerified: claims.email_verified ?? true,
+        provider: 'google', emailVerified: claims.email_verified ?? true, photoUrl,
       })
+    } else if (photoUrl && existing.photoUrl !== photoUrl) {
+      await db.saveUser({ ...existing, photoUrl }) // keep the header avatar current if they changed their Google picture
     }
     await startSession(input.idToken)
     return { ok: true }

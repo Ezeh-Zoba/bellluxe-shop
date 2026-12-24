@@ -25,7 +25,7 @@ const BLOCKED_PREFIXES = ['/admin', '/dev']
 const isBlocked = (path: string) => BLOCKED_PREFIXES.some(p => path === p || path.startsWith(`${p}/`))
 
 const plain = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' } as const
-const pill = 'font-display uppercase inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full px-3.5 text-xs transition-all active:scale-[.98] sm:min-h-11 sm:px-4'
+const pill = 'font-display uppercase inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-full px-3.5 text-xs transition-all active:scale-[.98] max-[340px]:px-3 sm:min-h-11 sm:px-4'
 
 type Mode = 'hidden' | 'banner' | 'panel'
 
@@ -131,7 +131,7 @@ export default function CookieConsent() {
       <Option title="Marketing" text="Lets us measure our own ads and show you relevant offers." on={marketing} onChange={setMarketing} />
     </ul>}
 
-    <div className={`mt-2 flex items-center gap-1.5 sm:mt-3 sm:gap-2 ${panel ? 'flex-wrap' : 'sm:flex-wrap xl:mt-0 xl:shrink-0 xl:flex-nowrap'}`}>
+    <div className={`mt-2 flex items-center gap-1.5 sm:mt-3 sm:gap-2 flex-wrap ${panel ? '' : 'xl:mt-0 xl:shrink-0 xl:flex-nowrap'}`}>
       {panel ? <>
         <button type="button" onClick={() => save({ analytics, marketing })} className={`${pill} bg-brand text-on-brand hover:opacity-85`}>Save choices</button>
         <button type="button" onClick={() => save({ analytics: true, marketing: true })} className={`${pill} border border-line hover:bg-panel`}>Accept all</button>

@@ -329,7 +329,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
     <PaymentBanner className="mt-4" />
 
     {/* Progress: stays pinned under the site header on phones so people always see where they are. */}
-    <div className="sticky top-[72px] z-20 -mx-5 mt-5 border-b border-line/60 bg-paper px-5 py-3 sm:-mx-9 sm:px-9 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
+    <div className="sticky top-(--header-h) z-20 -mx-5 mt-5 border-b border-line/60 bg-paper px-5 py-3 sm:-mx-9 sm:px-9 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
       <ol aria-label="Checkout progress" className="flex items-center gap-2">
         {STEPS.map((s, i) => {
           const done = i < step && stepOk[i]

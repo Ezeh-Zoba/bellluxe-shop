@@ -9,7 +9,7 @@ import type { Order } from '@/lib/types'
 import { getStorefrontData, noIndex } from '../_lib/data'
 import { currentSession } from '../_lib/session'
 import { ClearBag, PaymentConfirmedToast, PendingRefresh } from '../order-confirmation-client'
-import { OrderLines, OrderTotals, PickupPanel } from '../order-parts'
+import { OrderExtras, OrderLines, OrderTotals, PickupPanel } from '../order-parts'
 import Storefront from '../storefront'
 
 export const metadata: Metadata = {
@@ -69,6 +69,8 @@ function Confirmed({ order, owner }: { order: Order; owner: boolean }) {
         <h2 className="font-editorial text-2xl">Order summary</h2>
         <OrderLines lines={order.lines} compact />
         <div className="mt-2 border-t border-line pt-4"><OrderTotals order={order} /></div>
+        {/* A guest who only has the link sees the gift flag but not their free-text note (it can hold private details). */}
+        {(order.gift || (owner && order.customerNote)) && <div className="mt-5"><OrderExtras order={order} showNote={owner} /></div>}
         <div className="mt-5 border-t border-line pt-4">
           <h3 className="font-display text-xs uppercase tracking-[.18em] text-muted">{order.fulfilment === 'pickup' ? 'Store pickup' : 'Delivering to'}</h3>
           {order.fulfilment === 'pickup'

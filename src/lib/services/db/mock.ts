@@ -15,6 +15,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from '../contracts'
 import type { Discount, StoreSettings } from '../../types'
+import { DISCOUNT_HOLD_MS, redeemRule, releaseRule, reserveRule } from './discount-rules'
 import { dataPath, persistEnabled } from './persist'
 import { SEED_VERSION, buildSeed, normalizeSettings, seedLooks, seedMessages, seedPriceScale, seedStockAlerts, type MockState } from './seed'
 
@@ -197,6 +198,12 @@ const mockDb: Db = {
     return `BL-${s.counters.order}`
   }),
   saveOrder: o => write(s => (upsert(s.orders, clone(o), x => x.id === o.id), o)),
+  claimPendingOrder: o => write(s => {
+    const stored = s.orders.find(x => x.id === o.id)
+    if (!stored || stored.status !== 'pending') return false
+    upsert(s.orders, clone(o), x => x.id === o.id)
+    return true
+  }),
 
   // users
   listUsers: () => read(s => newestFirst(s.users, u => u.createdAt)),
@@ -223,6 +230,23 @@ const mockDb: Db = {
     const saved: Discount = { ...clone(d), code: d.code.trim().toUpperCase() }
     upsert(s.discounts, saved, x => x.code === saved.code)
     return saved
+  }),
+  reserveDiscount: (code, orderId) => write(s => {
+    const i = s.discounts.findIndex(d => d.code === code.trim().toUpperCase())
+    const { ok, next } = reserveRule(s.discounts[i] ?? null, orderId, Date.now(), DISCOUNT_HOLD_MS)
+    if (next) s.discounts[i] = next
+    return ok
+  }),
+  releaseDiscount: (code, orderId) => write(s => {
+    const i = s.discounts.findIndex(d => d.code === code.trim().toUpperCase())
+    const next = releaseRule(s.discounts[i] ?? null, orderId)
+    if (next) s.discounts[i] = next
+  }),
+  redeemDiscount: (code, orderId) => write(s => {
+    const i = s.discounts.findIndex(d => d.code === code.trim().toUpperCase())
+    const { result, next } = redeemRule(s.discounts[i] ?? null, orderId)
+    if (next) s.discounts[i] = next
+    return result
   }),
   listReferrals: () => read(s => newestFirst(s.referrals, r => r.createdAt)),
   saveReferral: r => write(s => (upsert(s.referrals, clone(r), x => x.id === r.id), r)),

@@ -11,7 +11,7 @@ import { deliveryEstimate, planReorder } from '../../../_lib/order-helpers'
 import { loadAccountOrders } from '../../../_lib/orders'
 import { requireCustomer } from '../../../_lib/session'
 import AccountShell, { Card } from '../../../account-shell'
-import { OrderLines, OrderTimeline, OrderTotals, PickupPanel, statusSummary, TrackingBlock } from '../../../order-parts'
+import { OrderExtras, OrderLines, OrderTimeline, OrderTotals, PickupPanel, statusSummary, TrackingBlock } from '../../../order-parts'
 import { ReorderButton } from '../../../reorder-button'
 import Storefront from '../../../storefront'
 
@@ -42,7 +42,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         <div>
           <Link href="/account/orders" className="inline-flex min-h-11 items-center gap-2 text-sm"><span aria-hidden="true">←</span> All orders</Link>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0"><h1 className="break-all font-editorial text-3xl sm:text-4xl">{order.id}</h1><p className="mt-1 text-sm text-muted" style={plain}>Placed {formatStamp(order.createdAt)}</p></div>
+            <div className="min-w-0"><h1 className="break-all font-editorial text-xl sm:text-4xl">{order.id}</h1><p className="mt-1 text-sm text-muted" style={plain}>Placed {formatStamp(order.createdAt)}</p></div>
             <StatusChip status={order.status} />
           </div>
           {summary && <p className="mt-3 text-base" style={{ ...plain, fontWeight: 600 }}>{summary}</p>}
@@ -60,6 +60,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <div className="mt-4 border-t border-line pt-4"><OrderTotals order={order} /></div>
           {plan && <div className="mt-4"><ReorderButton plan={plan} className="w-full sm:w-auto" /></div>}
         </Card>
+
+        <OrderExtras order={order} />
 
         <div className="grid gap-5 md:grid-cols-2">
           {order.fulfilment === 'pickup'

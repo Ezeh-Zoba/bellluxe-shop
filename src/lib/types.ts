@@ -76,6 +76,8 @@ export type User = {
   createdAt: string
   /** Set once the welcome email went out, so a repeat sign-in never sends it twice. */
   welcomeSentAt?: string
+  /** Profile picture from Google (https only), refreshed on each Google sign-in. Password accounts have none. */
+  photoUrl?: string
 }
 
 export type Subscriber = {
@@ -95,6 +97,9 @@ export type Discount = {
   firstOrderOnly: boolean
   redeemed: boolean
   redeemedByOrder?: string
+  /** A single-use code is held by one unpaid order at a time (released on cancel, expires after an hour). */
+  reservedBy?: string
+  reservedAt?: string
   expiresAt?: string
   source: 'newsletter' | 'referral' | 'manual'
 }

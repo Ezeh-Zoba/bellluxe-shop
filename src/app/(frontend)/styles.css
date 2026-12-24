@@ -26,6 +26,10 @@
 }
 
 @layer base {
+  /* Height of the sticky site header: tighter on phones (more room for the product), full size from sm up.
+     Sticky bars under it (shop toolbar, checkout steps, account tabs) read this so they never overlap or leave a gap. */
+  :root { --header-h: 60px; }
+  @media (min-width: 640px) { :root { --header-h: 72px; } }
   :root, [data-theme='light'] { --paper: #faf9f6; --panel: #eeece6; --ink: #191815; --muted: #54504a; --line: #d7d3ca; --danger: #b3261e; --ok: #1f7a4d; --warn: #9a5b00; --info: #1d5fa8; --brand: #334678; --on-brand: #faf9f6; --brand-ink: #334678; --brand-soft: #e3e8f4; }
   /* Dark mode keeps the exact #334678 for filled surfaces (cream text on it is ~8:1). Blue text and thin accents use a lighter tint
      (#9db2e8 is ~8:1 on the dark paper), because #334678 itself is only ~1.9:1 against #121110. */
@@ -49,11 +53,8 @@
   }
 }
 
-.figma-custom-code-fragment {
-  display: contents;
-}
-
-.figma-bypass-link {
+/* "Skip to content" link: off-screen until it gets keyboard focus. */
+.skip-link {
   position: fixed;
   top: 8px;
   left: 8px;
@@ -67,7 +68,7 @@
   text-decoration: none;
 }
 
-.figma-bypass-link:focus {
+.skip-link:focus {
   transform: translateY(0);
   outline: 2px solid #fff;
   outline-offset: 2px;
@@ -84,6 +85,24 @@
 
 @keyframes reveal-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 main > section { animation: reveal-up .7s ease-out both; }
+
+/* Clothing rail on phones and tablets: scroll-driven motion (CSS only; browsers without scroll timelines simply skip it).
+   - .rail-strip glides in from the right as the section scrolls into view.
+   - .rail-card is full size while it sits fully in the rail and shrinks/dims slightly as it slides in or out at the edges.
+   transform and filter are used (not scale/opacity) so they stack with the cards' own hover and "take down" states. */
+@supports (animation-timeline: view()) {
+  @media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
+    .rail-strip { animation: rail-in linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
+    .rail-card { animation: rail-focus linear both; animation-timeline: view(inline); animation-range: entry 0% exit 100%; }
+  }
+}
+@keyframes rail-in { from { opacity: 0; transform: translateX(56px); } to { opacity: 1; transform: none; } }
+@keyframes rail-focus {
+  entry 0% { transform: scale(.88) rotate(1.5deg); filter: opacity(.5); }
+  entry 100% { transform: none; filter: none; }
+  exit 0% { transform: none; filter: none; }
+  exit 100% { transform: scale(.88) rotate(-1.5deg); filter: opacity(.5); }
+}
 
 .cutout img { mix-blend-mode: multiply; }
 /* Edge fade on horizontally scrolling chip rows and rails (phones): the content visibly continues past the edge.

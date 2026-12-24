@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 
 export type SessionInfo =
   | { signedIn: false }
-  | { signedIn: true; name: string; email: string; role: 'customer' | 'admin'; firstOrderDiscountAvailable: boolean }
+  | { signedIn: true; name: string; email: string; picture?: string; role: 'customer' | 'admin'; firstOrderDiscountAvailable: boolean }
 
 const FRESH_MS = 4000
 let last: { at: number; value: SessionInfo } | null = null

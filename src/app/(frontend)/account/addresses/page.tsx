@@ -23,7 +23,7 @@ export default async function AddressesPage() {
     <AccountShell user={user} orderCount={orders.length}>
       <div className="grid gap-5">
         <div>
-          <h1 className="font-editorial text-3xl sm:text-4xl">Addresses</h1>
+          <h1 className="font-editorial text-2xl sm:text-4xl">Addresses</h1>
           <p className="mt-1 text-sm text-muted" style={plain}>The first address is your default and fills in at checkout. Save up to 5.</p>
         </div>
         <Card id="addresses"><AddressBook addresses={user.addresses} /></Card>

@@ -1,9 +1,9 @@
 // Rewards: first-order 5% banner (with the single-use code), reward credit, and the referral code and link with counts.
 // `compact` is the short version for the account overview (welcome code + referral code); the full panel lives at /account/rewards.
 import Link from 'next/link'
-import CopyButton from '@/components/copy-button'
+import CopyField from '@/components/copy-field'
 import { money } from '@/components/money'
-import { button, outline, plain } from '@/components/ui'
+import { button, plain } from '@/components/ui'
 import type { Discount, StoreSettings, User } from '@/lib/types'
 import { formatDay } from './_lib/format'
 import { Card, cardAction } from './account-shell'
@@ -16,7 +16,7 @@ const describe = (d: Discount) => (d.type === 'percent' ? `${d.value}% off` : `$
 function Tile({ label, value }: { label: string; value: string }) {
   return <div className="min-w-0 rounded-2xl bg-panel p-3 sm:p-4">
     <p className="text-xs text-muted" style={plain}>{label}</p>
-    <p className="mt-1 font-editorial text-xl leading-none whitespace-nowrap min-[400px]:text-2xl sm:text-3xl">{value}</p>
+    <p className="mt-1 font-editorial text-lg leading-none whitespace-nowrap min-[360px]:text-xl min-[400px]:text-2xl sm:text-3xl">{value}</p>
   </div>
 }
 
@@ -35,17 +35,14 @@ export default function RewardsPanel({ user, settings, welcome, extra, summary, 
   const credit = summary?.credit ?? user.rewardCredit
   const shareMessage = 'Shop Belluxe Studios with my link and we both earn a reward.'
   const reward = settings.referralReward > 0 ? `${money(settings.referralReward)} credit` : 'a reward'
-  const banner = showBanner && <div className="rounded-2xl bg-brand p-5 text-on-brand sm:p-6">
+  const banner = showBanner && <div className="rounded-2xl bg-brand p-4 text-on-brand sm:p-6">
     <p className="font-display text-xs uppercase tracking-[.18em] opacity-70">Welcome offer</p>
-    <p className="mt-2 font-editorial text-3xl leading-tight">{percent}% off your first order</p>
+    <p className="mt-1.5 font-editorial text-xl leading-tight min-[400px]:text-2xl sm:mt-2 sm:text-3xl">{percent}% off your first order</p>
     {welcome ? <>
-      <p className="mt-2 text-sm opacity-80" style={plain}>Single-use code, tied to <span className="break-all">{user.email}</span>.{welcome.expiresAt ? ` Expires ${formatDay(welcome.expiresAt)}.` : ''} Enter it in the discount field at checkout.</p>
-      <div className="mt-4 grid gap-3">
-        <code className="block rounded-xl border border-dashed border-paper/50 bg-paper/10 px-4 py-3 text-center text-lg tracking-wider break-all sm:text-xl sm:tracking-widest" style={{ fontFamily: 'var(--font-sans)', fontWeight: 700 }}>{welcome.code}</code>
-        <div className="grid grid-cols-2 gap-2">
-          <CopyButton value={welcome.code} className={`${button} min-h-11 border border-paper/40 px-3 whitespace-nowrap text-paper hover:bg-paper/10`} ariaLabel="Copy discount code" />
-          <Link href="/shop" className={`${button} min-h-11 bg-paper px-3 whitespace-nowrap text-ink hover:opacity-85`}>Shop now</Link>
-        </div>
+      <p className="mt-1.5 text-[13px] leading-snug opacity-80 sm:mt-2 sm:text-sm" style={plain}>Single-use code<span className="hidden sm:inline">, tied to <span className="break-all">{user.email}</span></span>.{welcome.expiresAt ? ` Expires ${formatDay(welcome.expiresAt)}.` : ''} Enter it at checkout.</p>
+      <div className="mt-3 grid gap-2.5 sm:mt-4 sm:gap-3">
+        <CopyField tone="brand" value={welcome.code} ariaLabel="Copy discount code" />
+        <Link href="/shop" className={`${button} min-h-11 bg-paper px-3 whitespace-nowrap text-ink hover:opacity-85`}>Shop now</Link>
       </div>
     </> : <>
       <p className="mt-2 text-sm opacity-80" style={plain}>You are eligible for {percent}% off your first order. Get your single-use code by email and it will appear here too.</p>
@@ -58,12 +55,9 @@ export default function RewardsPanel({ user, settings, welcome, extra, summary, 
       <div className="grid gap-4">
         {banner}
         {summary
-          ? <div className="rounded-2xl bg-panel p-4">
-            <p className="text-xs text-muted" style={plain}>Refer a friend. You both earn {reward}.</p>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-              <code className="min-w-0 break-all font-editorial text-2xl leading-none tracking-wide">{summary.code}</code>
-              <CopyButton value={summary.code} label="Copy code" className={`${outline} min-h-11 px-5`} ariaLabel="Copy referral code" />
-            </div>
+          ? <div className="rounded-2xl border border-line p-3 sm:p-4">
+            <p className="mb-2 text-xs text-muted" style={plain}>Refer a friend. You both earn {reward}.</p>
+            <CopyField value={summary.code} label="Your referral code" ariaLabel="Copy referral code" />
           </div>
           : <p className="rounded-xl border border-line bg-panel px-4 py-3 text-sm text-muted" style={plain}>Your referral link is not available right now. Please try again shortly.</p>}
       </div>
@@ -75,9 +69,8 @@ export default function RewardsPanel({ user, settings, welcome, extra, summary, 
     <div className="grid gap-5">
       {banner}
 
-      {extra.length > 0 && <ul className="grid gap-2" aria-label="Your other discount codes">{extra.map(d => <li key={d.code} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line p-3 pl-4">
-        <div className="min-w-0 flex-1" style={plain}><p className="break-all text-base" style={{ fontWeight: 700, letterSpacing: '.08em' }}>{d.code}</p><p className="text-xs text-muted">{describe(d)}{d.expiresAt ? ` · expires ${formatDay(d.expiresAt)}` : ''}</p></div>
-        <CopyButton value={d.code} className={`${button} min-h-11 border border-line px-4 hover:bg-panel`} ariaLabel={`Copy code ${d.code}`} />
+      {extra.length > 0 && <ul className="grid gap-2" aria-label="Your other discount codes">{extra.map(d => <li key={d.code}>
+        <CopyField tone="paper" value={d.code} hint={`${describe(d)}${d.expiresAt ? ` · expires ${formatDay(d.expiresAt)}` : ''}`} ariaLabel={`Copy code ${d.code}`} />
       </li>)}</ul>}
 
       <div>

@@ -1,5 +1,5 @@
 {
-  "name": "figma-make-app",
+  "name": "belluxe-studios",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -12,23 +12,13 @@
     "test:e2e": "playwright test --project=flows-phone --project=flows-desktop --project=\"responsive-*\"",
     "test:flows": "playwright test --project=flows-phone --project=flows-desktop",
     "test:responsive": "playwright test --project=\"responsive-*\"",
-    "test:visual": "playwright test --project=\"visual-*\""
+    "test:visual": "playwright test --project=\"visual-*\"",
+    "test:unit": "node scripts/run-unit-tests.mjs"
   },
   "dependencies": {
-    "@payloadcms/figma": "1.0.0-beta.6",
-    "@payloadcms/next": "4.0.0-beta.12",
-    "@payloadcms/plugin-cloud-storage": "4.0.0-beta.12",
-    "@payloadcms/plugin-mcp": "4.0.0-beta.12",
-    "@payloadcms/richtext-lexical": "4.0.0-beta.12",
-    "@payloadcms/translations": "4.0.0-beta.12",
-    "@payloadcms/ui": "4.0.0-beta.12",
     "firebase": "^13.5.1",
     "firebase-admin": "^14.7.0",
-    "graphql": "^16.8.1",
-    "html-react-parser": "^5.2.10",
-    "monaco-editor": "0.55.1",
     "next": "16.4.6",
-    "payload": "4.0.0-beta.12",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

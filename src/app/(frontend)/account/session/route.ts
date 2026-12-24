@@ -17,6 +17,7 @@ export async function GET() {
       signedIn: true,
       name: user?.name ?? session.name,
       email: user?.email ?? session.email,
+      picture: user?.photoUrl,
       role: session.role,
       firstOrderDiscountAvailable: Boolean(user?.firstOrderDiscountAvailable),
     }, { headers })

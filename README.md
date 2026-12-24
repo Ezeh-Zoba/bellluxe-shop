@@ -53,7 +53,6 @@ src/
   lib/
     seed-data.ts       Local product and collection catalog
     store-data.ts      Data access layer (swap for a database later)
-legacy-payload/        Parked CMS code from the original design export (unused)
 ```
 
 ## Catalog data

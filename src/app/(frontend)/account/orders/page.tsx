@@ -49,7 +49,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     <AccountShell user={user} orderCount={loaded.visible.length}>
       <div className="grid gap-5">
         <div>
-          <h1 className="font-editorial text-3xl sm:text-4xl">Orders</h1>
+          <h1 className="font-editorial text-2xl sm:text-4xl">Orders</h1>
           <p className="mt-1 text-sm text-muted" style={plain}>Track and review everything you have ordered.</p>
         </div>
 

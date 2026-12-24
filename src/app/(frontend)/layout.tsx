@@ -1,34 +1,20 @@
 import React from "react"
 import type { Metadata } from "next"
-import Script from "next/script"
 import AuthOverlay from "@/components/auth-overlay"
 import CookieConsent from "@/components/cookie-consent"
+import HoverTips from "@/components/hover-tips"
 import NavigationProgress from "@/components/navigation-progress"
 import { ToastProvider } from "@/components/toast"
 import NewsletterPopup from "@/components/newsletter-popup"
 import JsonLd from "@/components/json-ld"
 import { BRAND_ICONS } from "@/lib/brand-icons"
-import { BodyCustomCode, renderHeadCustomCode } from "@/lib/make-custom-code"
-import {
-  makeSiteSettings,
-  sanitizeHtmlAttribute,
-} from "@/lib/make-site-settings"
+import { siteConfig } from "@/lib/site-config"
 import { getDb, mockedServices } from "@/lib/services"
 import { SITE_NAME, rootRobots, shareImages, siteJsonLd, siteUrl } from "@/lib/seo"
 import { DevBanner } from "./dev/dev-banner"
 import "./styles.css"
 
-const defaultTitle = "Belluxe Studios — Knowledge Is Power"
-const title = makeSiteSettings.title ?? defaultTitle
-const description =
-  makeSiteSettings.description ??
-  "The Belluxe Studios digital showroom. Explore the collection, clothing rail and archive. Est. 2020."
-// An icon set in the Figma site settings wins; otherwise the Belluxe logo icons (src/lib/brand-icons.ts).
-const siteIcon = makeSiteSettings.icons?.icon
-const socialImage = makeSiteSettings.openGraph?.image
-const googleAnalyticsId = sanitizeHtmlAttribute(
-  makeSiteSettings.analytics?.googleAnalyticsId,
-)
+const { title, description, language } = siteConfig
 
 const THEME_SCRIPT = "try{var t=localStorage.getItem('belluxe-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}"
 
@@ -37,23 +23,23 @@ export const metadata: Metadata = {
   // Pages give a short title; the template adds the brand. The default is used where a page sets none.
   title: { default: title, template: `%s | ${SITE_NAME}` },
   description,
-  // noindex while .figma/make/site.json has robots.index=false (see src/lib/seo.ts). Pages must not set their own
+  // noindex while allowSearchIndexing is false in src/lib/site-config.ts (see src/lib/seo.ts). Pages must not set their own
   // robots unless they are noindex, or they would override this.
   robots: rootRobots,
-  icons: siteIcon ? { icon: siteIcon } : BRAND_ICONS,
+  icons: BRAND_ICONS,
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
     locale: "en_NG",
     title,
     description,
-    images: shareImages(socialImage ? [{ url: socialImage, alt: SITE_NAME }] : undefined),
+    images: shareImages(),
   },
   twitter: {
     card: "summary_large_image",
     title,
     description,
-    images: shareImages(socialImage ? [{ url: socialImage, alt: SITE_NAME }] : undefined).map((i) => i.url),
+    images: shareImages().map((i) => i.url),
   },
 }
 
@@ -72,8 +58,6 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const language = sanitizeHtmlAttribute(makeSiteSettings.language) || "en"
-  const customScripts = makeSiteSettings.customScripts
   const percent = await welcomeDiscountPercent()
   const siteLd = await siteJsonLd()
 
@@ -81,13 +65,10 @@ export default async function RootLayout({
     <html lang={language} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        {renderHeadCustomCode(customScripts?.headStart, "head-start")}
-        {renderHeadCustomCode(customScripts?.headEnd, "head-end")}
       </head>
       <body className="min-h-screen bg-white text-zinc-950 antialiased">
-        <BodyCustomCode html={customScripts?.bodyStart} />
         <JsonLd data={siteLd} />
-        <a className="figma-bypass-link" href="#main">
+        <a className="skip-link" href="#main">
           Skip to content
         </a>
         <ToastProvider placement="storefront">
@@ -100,24 +81,8 @@ export default async function RootLayout({
           <NewsletterPopup percent={percent} />
           <CookieConsent />
           <AuthOverlay />
+          <HoverTips />
         </ToastProvider>
-        {googleAnalyticsId && (
-          <>
-            <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${googleAnalyticsId}`}
-              strategy="afterInteractive"
-            />
-            <Script id="figma-google-analytics" strategy="afterInteractive">
-              {`
-window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', ${JSON.stringify(googleAnalyticsId)});
-`}
-            </Script>
-          </>
-        )}
-        <BodyCustomCode html={customScripts?.bodyEnd} />
       </body>
     </html>
   )

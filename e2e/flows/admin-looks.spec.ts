@@ -25,7 +25,11 @@ test('a look built in the admin appears on the Lookbook and can be removed', asy
 
   // Draft looks never reach customers.
   await page.goto('/admin/looks')
-  await page.getByRole('button', { name: `Actions for ${title}` }).click()
+  // A production build paints before React hydrates, so a very early click can be lost: retry until the menu opens.
+  await expect(async () => {
+    await page.getByRole('button', { name: `Actions for ${title}` }).click({ timeout: 3_000 })
+    await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 20_000 })
   await page.getByRole('menuitem', { name: 'Delete' }).click()
   await page.getByRole('button', { name: 'Delete look' }).click()
   await expect(page.getByRole('heading', { name: title })).toHaveCount(0)

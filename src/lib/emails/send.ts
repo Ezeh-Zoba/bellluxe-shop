@@ -12,14 +12,16 @@ export async function sendEmail(kind: EmailKind, to: string, data: EmailData = {
   if (!isValidEmail(recipient)) throw new Error(`sendEmail(${kind}): invalid recipient`)
 
   let enriched = data
-  if (typeof data.supportEmail !== 'string' || !data.supportEmail) {
+  const needSupport = typeof data.supportEmail !== 'string' || !data.supportEmail
+  const needInstagram = typeof data.instagramUrl !== 'string' || !data.instagramUrl
+  if (needSupport || needInstagram) {
     try {
       const settings = await (await getDb()).getSettings()
-      if (settings?.supportEmail && isValidEmail(normalizeEmail(settings.supportEmail))) {
-        enriched = { ...data, supportEmail: settings.supportEmail.trim() }
-      }
+      enriched = { ...data }
+      if (needSupport && settings?.supportEmail && isValidEmail(normalizeEmail(settings.supportEmail))) enriched.supportEmail = settings.supportEmail.trim()
+      if (needInstagram && settings?.instagramUrl) enriched.instagramUrl = settings.instagramUrl.trim()
     } catch {
-      // settings are only used for the footer line; never block an email on them
+      // settings are only used for the footer; never block an email on them
     }
   }
 

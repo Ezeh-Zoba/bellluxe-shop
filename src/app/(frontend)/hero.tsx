@@ -25,8 +25,8 @@ const Svg =({ d }: { d: string }) => <svg aria-hidden="true" viewBox="0 0 24 24"
 
 export default function Hero({ products }: { products: Item[]; dark?: boolean }) {
   const slides = SLIDES.flatMap((s, k) => {
-    // `inset`: campaign photos are portrait and only ~480 px wide, so on large screens they sit in the right part of the
-    // banner (fading into the dark left, where the headline is) instead of being stretched across the full width.
+    // `inset`: campaign photos are portrait and only ~480 px wide, so on large screens they fill the right two-thirds of the banner
+    // (not the full width) and fade into brand blue on the left, where the headline is. Phones show the photo full-bleed behind the text.
     if ('photo' in s) return [{ key: `photo-${k}`, name: s.name, src: s.photo, pos: s.pos ?? '50% 50%', inset: true }]
     const p = products.find(x => x.slug === s.slug)
     return p?.photos[0] ? [{ key: s.slug, name: p.name, src: p.photos[0].url, pos: '50% 50%', inset: false }] : []
@@ -49,18 +49,19 @@ export default function Hero({ products }: { products: Item[]; dark?: boolean })
 
   return <section aria-roledescription="carousel" aria-label="Campaign" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}
     onTouchStart={e => { startX = e.touches[0].clientX }} onTouchEnd={e => { const dx = e.changedTouches[0].clientX - startX; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1) }}
-    className="relative isolate flex min-h-[430px] items-center overflow-hidden bg-[#5a4d3d] text-[#fffaf0] sm:min-h-[590px] lg:min-h-[min(48vw,720px)]">
+    className="relative isolate flex min-h-[min(150vw,640px)] items-center max-sm:items-end overflow-hidden bg-[#5a4d3d] text-[#fffaf0] lg:bg-[#334678] sm:min-h-[590px] lg:min-h-[min(48vw,720px)]">
 
     {/* Background images */}
     {slides.map((s, k) => <div key={s.key} role="group" aria-roledescription="slide" aria-label={`${k + 1} of ${n}: ${s.name}`} aria-hidden={k !== i} className="absolute inset-0 -z-10"
       style={{ opacity: k === i ? 1 : 0, transform: reduce || k === i ? 'scale(1)' : 'scale(1.08)', transition: reduce ? 'none' : 'opacity 1.2s ease, transform 7s ease-out' }}>
-      {/* Wide screens: a blurred copy of the same photo fills the banner, so the sharp photo on the right fades into its own colours instead of a flat panel. */}
-      {s.inset && <div aria-hidden="true" className="absolute inset-0 hidden overflow-hidden lg:block"><Image src={s.src} alt="" fill sizes="30vw" className="scale-125 object-cover blur-3xl saturate-[.85]" style={{ objectPosition: s.pos }} draggable={false} /></div>}
-      <div className={`absolute inset-0 ${s.inset ? 'lg:left-[38%] lg:[mask-image:linear-gradient(to_right,transparent,#000_26%)]' : ''}`}>
-        <Image src={s.src} alt="" fill priority={k === 0} sizes="100vw" className="object-cover" style={{ objectPosition: s.pos }} draggable={false} />
+      {/* Wide screens: the photo takes the right two-thirds of the banner and runs back under the headline. A brand-blue wash fades it in from the left,
+          so the text always sits on solid blue or a soft blue-tinted photo, with no hard seam. */}
+      <div className={`absolute inset-0 ${s.inset ? 'lg:left-auto lg:w-[clamp(560px,66vw,1180px)]' : ''}`}>
+        <Image src={s.src} alt={s.name} fill priority={k === 0} sizes={s.inset ? '(min-width: 1024px) 66vw, 100vw' : '100vw'} className="object-cover" style={{ objectPosition: s.pos }} draggable={false} />
+        {s.inset && <div aria-hidden="true" className="absolute inset-0 hidden lg:block" style={{ background: 'linear-gradient(to right, #334678 0%, rgb(51 70 120 / .88) 14%, rgb(51 70 120 / .55) 32%, rgb(51 70 120 / .18) 52%, transparent 70%)' }} />}
       </div>
     </div>)}
-    <div aria-hidden="true" className="absolute inset-0 -z-[5] bg-linear-to-r from-[#181510]/36 via-[#181510]/10 to-transparent max-sm:from-[#181510]/50 max-sm:via-[#181510]/30" />
+    <div aria-hidden="true" className="absolute inset-0 -z-[5] lg:hidden bg-linear-to-r from-[#181510]/36 via-[#181510]/10 to-transparent max-sm:bg-linear-to-t max-sm:from-[#181510]/80 max-sm:via-[#181510]/30 max-sm:via-45% max-sm:to-transparent max-sm:to-70%" />
     {/* Bottom scrim: keeps the dots, counter and arrows readable over bright photos in both themes */}
     <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-[5] h-28 bg-linear-to-t sm:h-44 from-[#181510]/35 via-[#181510]/10 to-transparent" />
 
@@ -79,7 +80,7 @@ export default function Hero({ products }: { products: Item[]; dark?: boolean })
 
     {/* Controls */}
     <div className="absolute inset-x-0 bottom-0 z-10">
-      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-4 px-5 pb-3 sm:px-9 sm:pb-5 lg:px-14 xl:pr-32">
+      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-4 px-5 pb-3 sm:px-9 sm:pb-5 lg:px-14 lg:pr-28 xl:pr-32">
         <div className="flex items-center gap-2" role="group" aria-label="Choose background image">
           {slides.map((s, k) => <button key={s.key} aria-label={`Show image ${k + 1}: ${s.name}`} aria-current={k === i} onClick={() => setI(k)} className="flex h-11 min-w-11 items-center justify-center px-1">
             <span className={`relative block h-1.5 overflow-hidden rounded-full bg-white/45 shadow-[0_0_0_1px_rgb(0_0_0/.15)] transition-all duration-300 ${k === i ? 'w-12' : 'w-4'}`}>

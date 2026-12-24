@@ -44,7 +44,8 @@ export async function uploadImageAction(formData: unknown): Promise<ActionResult
   try {
     const { url } = await (await getStorage()).put(read.image)
     return { ok: true, url }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('The image could not be stored. Please try again.')
   }
 }
@@ -159,7 +160,8 @@ export async function createProductAction(input: unknown): Promise<ActionResult<
     await db.saveProduct(assemble(p, { date: new Date().toISOString().slice(0, 10), stock: p.stock }))
     refreshStorefront()
     return { ok: true, slug: p.slug }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not save the product. Please try again.')
   }
 }
@@ -177,7 +179,8 @@ export async function updateProductAction(slug: unknown, input: unknown): Promis
     await db.saveProduct(assemble(parsed.value, { date: existing.date, source: existing.source, stock: existing.stock }))
     refreshStorefront()
     return { ok: true, slug: existing.slug }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not save the product. Please try again.')
   }
 }
@@ -202,7 +205,8 @@ export async function patchProductAction(slug: unknown, patch: unknown): Promise
     })
     refreshStorefront()
     return { ok: true }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not update the product. Please try again.')
   }
 }
@@ -216,7 +220,8 @@ export async function deleteProductAction(slug: unknown): Promise<ActionResult> 
     await db.deleteProduct(slug)
     refreshStorefront()
     return { ok: true }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not delete the product. Please try again.')
   }
 }
@@ -238,7 +243,8 @@ export async function notifyWaitingAction(slug: unknown): Promise<ActionResult<{
     if (!p) return failMsg('That product no longer exists. Refresh the page.')
     if (p.stock != null && p.stock <= 0) return failMsg('Add stock first, then notify the customers who are waiting.')
     return { ok: true, notified: await notifyWaiting(s) }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not notify the customers. Please try again.')
   }
 }
@@ -330,7 +336,8 @@ export async function createCollectionAction(input: unknown): Promise<ActionResu
     await db.saveCampaign({ slug: parsed.slug, ...parsed.value })
     refreshStorefront()
     return { ok: true, slug: parsed.slug }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not save the collection. Please try again.')
   }
 }
@@ -346,7 +353,8 @@ export async function updateCollectionAction(slug: unknown, input: unknown): Pro
     await db.saveCampaign({ slug: existing.slug, ...parsed.value })
     refreshStorefront()
     return { ok: true, slug: existing.slug }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not save the collection. Please try again.')
   }
 }
@@ -371,7 +379,8 @@ export async function setCollectionProductsAction(slug: unknown, productSlugs: u
     }
     refreshStorefront()
     return { ok: true, added, removed }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not update the collection’s products. Please try again.')
   }
 }
@@ -391,7 +400,8 @@ export async function deleteCollectionAction(slug: unknown): Promise<ActionResul
     }
     refreshStorefront()
     return { ok: true, detached }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not delete the collection. Please try again.')
   }
 }
@@ -438,7 +448,8 @@ export async function createLookAction(input: unknown): Promise<ActionResult<{ s
     await db.saveLook({ slug: parsed.slug, position, ...parsed.value })
     refreshStorefront()
     return { ok: true, slug: parsed.slug }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not save the look. Please try again.')
   }
 }
@@ -454,7 +465,8 @@ export async function updateLookAction(slug: unknown, input: unknown): Promise<A
     await db.saveLook({ slug: existing.slug, position: existing.position, ...parsed.value })
     refreshStorefront()
     return { ok: true, slug: existing.slug }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not save the look. Please try again.')
   }
 }
@@ -466,7 +478,8 @@ export async function deleteLookAction(slug: unknown): Promise<ActionResult> {
     await (await getDb()).deleteLook(slug)
     refreshStorefront()
     return { ok: true }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not delete the look. Please try again.')
   }
 }
@@ -486,7 +499,8 @@ export async function moveLookAction(slug: unknown, direction: unknown): Promise
     for (const [position, l] of next.entries()) if (l.position !== position) await db.saveLook({ ...l, position })
     refreshStorefront()
     return { ok: true }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not move the look. Please try again.')
   }
 }
@@ -521,7 +535,8 @@ export async function updateOrderStatusAction(id: unknown, status: unknown, opts
       for (const slug of new Set(res.order.lines.map(l => l.slug))) notified += await notifyWaiting(slug)
     }
     return { ok: true, status: res.order.status, notified }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not update the order. Please try again.')
   }
 }
@@ -545,7 +560,8 @@ export async function updateTrackingAction(id: unknown, trackingNumber: unknown,
       history: [...order.history, { status: order.status, at: now, note: 'Tracking details updated' }],
     }))
     return { ok: true }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not save the tracking details. Please try again.')
   }
 }
@@ -590,7 +606,8 @@ export async function saveSettingsAction(input: unknown): Promise<ActionResult> 
     await db.saveSettings(next)
     refreshStorefront() // shipping and discount copy is shown across the storefront
     return { ok: true }
-  } catch {
+  } catch (err) {
+    console.error('[admin action]', err)
     return failMsg('Could not save the settings. Please try again.')
   }
 }

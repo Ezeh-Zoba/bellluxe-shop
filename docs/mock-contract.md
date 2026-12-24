@@ -4,7 +4,7 @@ Read `src/lib/types.ts` and `src/lib/services/contracts.ts` + `src/lib/services/
 
 ## Rules for everyone
 - This is Next.js 16 with breaking changes. Before writing any Next code read the relevant guide in `node_modules/next/dist/docs/` (params are async, etc.).
-- Leave all Payload and Figma code and files alone (`src/app/(payload)`, `@payloadcms/*`, `.figma`, `make-*` libs, `next.config.ts` preview config). Do not delete them.
+- (Historical) The old Payload and Figma template files were removed later, at the owner's request; do not reintroduce them.
 - Styling: Tailwind v4 utilities plus the existing look of the site. Match the existing design language; read the neighbouring components before writing UI.
 - Do not install npm packages. Use only what is in `package.json`.
 - No secrets. Live adapters read `process.env.*` on the server only.

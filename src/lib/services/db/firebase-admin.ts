@@ -109,6 +109,8 @@ export interface DecodedClaims {
   uid: string
   email?: string
   name?: string
+  /** Google profile picture URL, present for Google sign-ins. */
+  picture?: string
   email_verified?: boolean
   /** Custom claim: set to 'admin' for staff. Absent means customer. */
   role?: string

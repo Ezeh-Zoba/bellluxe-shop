@@ -43,15 +43,15 @@ export default async function AccountPage() {
   const latestPlan = latest?.status === 'delivered' ? planReorder(latest.lines, data.products) : null
 
   const stat = (label: string, value: string, href: string) => <Link key={label} href={href} className="group flex min-h-20 min-w-0 flex-col justify-center rounded-2xl border border-line bg-paper p-3 text-left transition-all hover:border-ink sm:rounded-3xl sm:p-5">
-    <p className="font-editorial text-xl leading-none whitespace-nowrap min-[400px]:text-2xl sm:text-4xl">{value}</p>
-    <p className="mt-1.5 truncate font-display text-[11px] uppercase tracking-wider text-muted sm:text-xs">{label}</p>
+    <p className="font-editorial text-lg leading-none whitespace-nowrap min-[360px]:text-xl min-[400px]:text-2xl sm:text-4xl">{value}</p>
+    <p className="mt-1.5 font-display text-[10px] uppercase tracking-wide whitespace-nowrap text-muted min-[400px]:text-[11px] min-[400px]:tracking-wider sm:text-xs">{label}</p>
   </Link>
 
   return <Storefront {...data} route="account">
     <AccountShell user={user} orderCount={orders.length}>
-      <div className="grid gap-5">
+      <div className="grid gap-4 sm:gap-5">
         <div>
-          <h1 className="font-editorial text-3xl sm:text-4xl">Hi, {first}</h1>
+          <h1 className="font-editorial text-2xl sm:text-4xl">Hi, {first}</h1>
           <p className="mt-1 text-sm text-muted" style={plain}>Member since {formatDay(user.createdAt)}</p>
         </div>
 

@@ -28,7 +28,7 @@ from content, links, and time.
   collection, fit and fabric only (no invented claims).
 - **Canonical:** `alternates.canonical` per page, resolved against `metadataBase`. Query strings (`/shop?q=...`) canonicalise to `/shop`.
 - **Open Graph / Twitter:** `summary_large_image`, absolute image URLs. Image order: product's own photos, then the
-  collection image, then `openGraph.image` from site.json, then `/brand/logo-original.jpg`.
+  collection image, then `/brand/logo-original.jpg`.
   Products use `og:type=website` because Next 16 rejects `product` in `openGraph.type`; the Product JSON-LD carries the product meaning.
 - **Structured data (real data only):**
   - Organization (name, logo, founding year, support email and Instagram from store settings when set) and WebSite with a
@@ -79,13 +79,13 @@ Vercel a localhost value is treated as "not configured" and we fall back to `VER
 
 ## B. The launch switch (read this before launch)
 
-The site is `noindex` because of one flag: `.figma/make/site.json`
+The site is `noindex` because of one flag in `src/lib/site-config.ts`:
 
-```json
-"robots": { "index": false }
+```ts
+allowSearchIndexing: false,
 ```
 
-To allow indexing at launch, change it to `"index": true` (or remove the `robots` block), commit, deploy to **Production**.
+To allow indexing at launch, change it to `true`, commit, deploy to **Production**.
 That single change:
 
 1. removes the `noindex, nofollow` meta tag from the root metadata (and so from every page that does not set its own),
@@ -93,7 +93,6 @@ That single change:
 3. makes the legal pages indexable.
 
 No other code change is needed. Do **not** do this before the owner is ready; before flipping, finish the checklist in section G.
-Do not delete `.figma/make/site.json`: `src/lib/make-site-settings.ts` reads it (see AGENTS.md, "Legacy leftovers").
 
 Preview deployments should stay out of search results either way. Vercel adds `X-Robots-Tag: noindex` to previews by
 default, and they sit behind Vercel Authentication.
@@ -224,11 +223,11 @@ data makes pages eligible for rich results; it does not guarantee them.
    It is also read at build time, so redeploy after changing it.
 2. **Confirm the canonical domain** (www or apex) and set the other to redirect to it in Vercel > Project > Settings > Domains.
    `next.config.ts` has no www/apex redirect; Vercel handles that and http to https. `NEXT_PUBLIC_SITE_URL` must match the chosen domain exactly.
-3. **Replace the share image.** The only brand artwork is `/brand/logo-original.jpg` (512x640). A 1200x630 branded image set as
-   `openGraph.image` in `.figma/make/site.json` (or a new asset) gives much better link previews.
+3. **Replace the share image.** The only brand artwork is `/brand/logo-original.jpg` (512x640). A 1200x630 branded image (replace
+   `BRAND_IMAGE` in `src/lib/seo.ts`) gives much better link previews.
 4. **Flip the launch switch** (section B) when ready.
 5. **Verify Search Console** (DNS TXT) and submit `sitemap.xml` (section C). Optionally verify Bing Webmaster Tools by importing from Search Console.
-6. Confirm Google Analytics is set (`analytics.googleAnalyticsId` in site.json) if you want search traffic reports.
+6. Google Analytics is not wired in (the old site.json hook was removed). Add it, behind the cookie banner's analytics choice, if you want search traffic reports.
 7. Fill in real descriptions, fit, fabric and alt text for each product, and descriptions for each collection.
 
 ## H. Audit findings

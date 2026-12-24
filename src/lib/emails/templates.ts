@@ -22,6 +22,7 @@
 // order-ready         { order, pickupAddress?, pickupHours? }   (store pickup only: "ready to collect")
 // Pickup orders also take pickupAddress / pickupHours on order-confirmed, order-ready, order-delivered and admin-new-order.
 // Optional on every kind: siteUrl, supportEmail.
+import { CONTACT_EMAIL, INSTAGRAM_URL, TIKTOK_HANDLE, TIKTOK_URL } from '@/lib/brand-contact'
 import type { Address, EmailKind, Order } from '@/lib/types'
 import { escapeHtml as esc, formatDate, formatNaira, formatNairaHtml } from './format'
 import { htmlToText, safeUrl, sanitizeEmailHtml } from './sanitize'
@@ -61,7 +62,7 @@ function orderFrom(kind: EmailKind, d: EmailData): Order {
   return o as unknown as Order
 }
 
-type Ctx = { site: string; support?: string }
+type Ctx = { site: string; support?: string; instagram?: string }
 const link = (ctx: Ctx, path: string): string => `${ctx.site}${path}`
 
 function imageUrl(src: string | undefined, ctx: Ctx): string | null {
@@ -71,6 +72,29 @@ function imageUrl(src: string | undefined, ctx: Ctx): string | null {
 }
 
 const isPickup = (o: Pick<Order, 'fulfilment'>): boolean => o.fulfilment === 'pickup'
+
+/**
+ * The gift flag and order note the customer typed in the bag. The customer's email echoes them back ("this is what we
+ * received"); the store's new-order email shows them as packing instructions. Both come from the customer, so they are escaped.
+ */
+const extrasHtml = (o: Pick<Order, 'gift' | 'customerNote'>, staff = false): string => {
+  const note = o.customerNote?.trim()
+  if (!o.gift && !note) return ''
+  const parts = [
+    o.gift ? (staff ? '<strong>GIFT ORDER.</strong> Pack it accordingly.' : '<strong>Gift order.</strong> This order is marked as a gift.') : '',
+    note ? `<strong>${staff ? 'Customer note' : 'Your note'}:</strong><br>${esc(note).replace(/\r?\n/g, '<br>')}` : '',
+  ].filter(Boolean)
+  return notice(parts.join('<br><br>'))
+}
+const extrasText = (o: Pick<Order, 'gift' | 'customerNote'>, staff = false): string[] => {
+  const note = o.customerNote?.trim()
+  if (!o.gift && !note) return []
+  return [
+    ...(o.gift ? [staff ? 'GIFT ORDER: pack it accordingly.' : 'Gift order: this order is marked as a gift.'] : []),
+    ...(note ? [`${staff ? 'Customer note' : 'Your note'}: ${note.replace(/\r?\n/g, ' ')}`] : []),
+    '',
+  ]
+}
 const pickupLines = (d: EmailData): string[] => [str(d, 'pickupAddress'), str(d, 'pickupHours') && `Opening hours: ${str(d, 'pickupHours')}`].filter((v): v is string => !!v)
 
 const addressLines = (name: string, a: Address): string[] =>
@@ -194,16 +218,14 @@ function footerParts(b: Built, ctx: Ctx): { html: string; text: string[] } {
   if (b.unsubscribeUrl) {
     const url = safeUrl(b.unsubscribeUrl)
     return {
-      html: `You are receiving this email because you subscribed to ${esc(BRAND.name)} updates.${url ? `<br><a href="${esc(url)}" style="color:${C.sand};text-decoration:underline;">Unsubscribe</a>` : ''}`,
-      text: [`You are receiving this email because you subscribed to ${BRAND.name} updates.`, ...(url ? [`Unsubscribe: ${url}`] : [])],
+      html: `You are receiving this email because you subscribed to ${esc(BRAND.name)} updates. Contact us at <a href="mailto:${esc(ctx.support || CONTACT_EMAIL)}" style="color:${C.sand};text-decoration:underline;">${esc(ctx.support || CONTACT_EMAIL)}</a>.${url ? `<br><a href="${esc(url)}" style="color:${C.sand};text-decoration:underline;">Unsubscribe</a>` : ''}`,
+      text: [`You are receiving this email because you subscribed to ${BRAND.name} updates. Contact us at ${ctx.support || CONTACT_EMAIL}.`, ...(url ? [`Unsubscribe: ${url}`] : [])],
     }
   }
-  const support = ctx.support
+  const support = ctx.support || CONTACT_EMAIL
   return {
-    html: support
-      ? `Questions? Reply to this email or write to <a href="mailto:${esc(support)}" style="color:${C.sand};text-decoration:underline;">${esc(support)}</a>.`
-      : 'Questions? Reply to this email and our team will help.',
-    text: [support ? `Questions? Reply to this email or write to ${support}.` : 'Questions? Reply to this email and our team will help.'],
+    html: `Questions? Reply to this email or write to <a href="mailto:${esc(support)}" style="color:${C.sand};text-decoration:underline;">${esc(support)}</a>.`,
+    text: [`Questions? Reply to this email or write to ${support}.`],
   }
 }
 
@@ -213,6 +235,23 @@ const PUBLIC_SITE = 'https://www.bellsluxury.com'
 const publicBase = (ctx: Ctx): string => (ctx.site && /^https:\/\//.test(ctx.site) ? ctx.site : PUBLIC_SITE)
 const logoUrl = (ctx: Ctx): string => `${publicBase(ctx)}/brand/logo-lockup.png`
 const logoHome = (ctx: Ctx): string => publicBase(ctx)
+
+// Instagram and TikTok icons: small PNGs from the live site (public/brand/email-*.png), because most mail apps do not draw SVG.
+// Each link has alt text and a visible label under the icons so the row still works with images switched off.
+function socialLinks(ctx: Ctx): { name: string; href: string; icon: string }[] {
+  const ig = safeUrl(ctx.instagram ?? '') || INSTAGRAM_URL
+  return [
+    { name: 'Instagram', href: ig, icon: `${publicBase(ctx)}/brand/email-instagram.png` },
+    { name: 'TikTok', href: TIKTOK_URL, icon: `${publicBase(ctx)}/brand/email-tiktok.png` },
+  ]
+}
+function socialRow(ctx: Ctx): string {
+  const links = socialLinks(ctx)
+  const icons = links.map(l => `<a href="${esc(l.href)}" style="display:inline-block;margin:0 6px;text-decoration:none;"><img src="${esc(l.icon)}" width="36" height="36" alt="${esc(l.name)}" style="display:block;width:36px;height:36px;border:0;font-family:${SANS};font-size:11px;color:${C.sand};"></a>`).join('')
+  const labels = links.map(l => `<a href="${esc(l.href)}" style="color:${C.sand};text-decoration:underline;">${esc(l.name === 'TikTok' ? `TikTok ${TIKTOK_HANDLE}` : l.name)}</a>`).join(' &nbsp;·&nbsp; ')
+  return `<div style="margin-top:18px;line-height:0;">${icons}</div>
+<div style="margin-top:10px;font-family:${SANS};font-size:12px;line-height:1.7;color:#b0a99c;">Follow us: ${labels}</div>`
+}
 
 function layout(b: Built, ctx: Ctx): string {
   const footer = footerParts(b, ctx)
@@ -241,6 +280,7 @@ ${b.body}
 <tr><td align="center" bgcolor="${C.ink}" style="padding:28px 32px;background:${C.ink};">
 <div style="font-family:${SERIF};font-size:12px;letter-spacing:4px;text-transform:uppercase;color:${C.sand};">${esc(BRAND.tagline)}</div>
 <div style="margin-top:12px;font-family:${SANS};font-size:12px;line-height:1.7;color:#b0a99c;">${footer.html}</div>
+${socialRow(ctx)}
 <div style="margin-top:12px;font-family:${SANS};font-size:11px;color:#8a8478;">&copy; ${new Date().getFullYear()} ${esc(BRAND.name)}</div>
 </td></tr>
 </table>
@@ -261,6 +301,7 @@ function textLayout(b: Built, ctx: Ctx): string {
     '',
     rule,
     ...footerParts(b, ctx).text,
+    ...socialLinks(ctx).map(l => `${l.name}: ${l.href}`),
     `${BRAND.name} - ${BRAND.tagline}`,
   ].join('\n')
 }
@@ -407,6 +448,7 @@ const builders: Record<EmailKind, Builder> = {
         totalsHtml(order) +
         rule +
         spacer(22) +
+        extrasHtml(order) +
         addressHtml(order, 'Shipping to', d) +
         button('View your order', track),
       text: [
@@ -420,6 +462,7 @@ const builders: Record<EmailKind, Builder> = {
         '',
         ...T.totals(order),
         '',
+        ...extrasText(order),
         ...T.address(order, 'Shipping to', d),
         '',
         `View your order: ${track}`,
@@ -696,6 +739,7 @@ const builders: Record<EmailKind, Builder> = {
         rule +
         spacer(22) +
         (isPickup(order) ? notice('<strong>STORE PICKUP.</strong> No delivery. Mark the order Ready when it is packed: the customer is emailed to come and collect it.') : '') +
+        extrasHtml(order, true) +
         addressHtml(order, 'Deliver to', d) +
         button('Open the order', orders),
       text: [
@@ -713,6 +757,7 @@ const builders: Record<EmailKind, Builder> = {
         ...T.totals(order),
         '',
         ...(isPickup(order) ? ['STORE PICKUP: no delivery. Mark the order Ready when it is packed.', ''] : []),
+        ...extrasText(order, true),
         ...T.address(order, 'Deliver to', d),
         '',
         `Open the order: ${orders}`,
@@ -729,6 +774,7 @@ export function render(kind: EmailKind, data: EmailData = {}): RenderedEmail {
   const ctx: Ctx = {
     site: (str(d, 'siteUrl') ?? process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/+$/, ''),
     support: str(d, 'supportEmail'),
+    instagram: str(d, 'instagramUrl'),
   }
   const built = build(d, ctx)
   return { subject: oneLine(built.subject), html: layout(built, ctx), text: textLayout(built, ctx) }

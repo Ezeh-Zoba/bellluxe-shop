@@ -44,7 +44,7 @@ export function ReorderButton({ plan, className = '' }: { plan: ReorderPlan; cla
   }
 
   return <>
-    <SubmitButton type="button" onClick={reorder} pending={busy} pendingLabel="Adding…" disabled={none} className={`${outline} flex-1 px-5 sm:flex-none ${className}`}>{none ? 'Sold out' : 'Buy again'}</SubmitButton>
+    <SubmitButton type="button" onClick={reorder} pending={busy} pendingLabel="Adding…" disabled={none} className={`${outline} flex-1 px-3 min-[380px]:px-5 sm:flex-none ${className}`}>{none ? 'Sold out' : 'Buy again'}</SubmitButton>
     {none && <p className="w-full text-xs text-muted" style={plain}>These pieces are no longer available.</p>}
     {!none && plan.skipped > 0 && <p className="w-full text-xs text-muted" style={plain}>{plan.skipped} sold-out item{plan.skipped === 1 ? '' : 's'} will be skipped.</p>}
     {failed && <p role="alert" className="w-full text-xs text-danger" style={plain}>Your browser blocked saving the bag. Add the items from the shop instead.</p>}

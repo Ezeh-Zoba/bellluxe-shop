@@ -8,8 +8,8 @@ with **Firebase** (Firestore, Auth, Storage) as the backend, **Paystack** for pa
 This file is supplied as project instructions at the start of each task. Do not reread it before
 opening source.
 
-This project does **not** use Figma Make or Payload CMS. Do not run `figma make ...` commands, load
-`payload-*` skills, or follow a Payload workflow. See "Legacy leftovers" below.
+This project does **not** use Figma Make or Payload CMS (their files were removed). Do not run `figma make ...`
+commands, load `payload-*` skills, or follow a Payload workflow.
 
 ## This is NOT the Next.js you know
 
@@ -171,23 +171,15 @@ Before calling a task done:
 - Seed with `scripts/seed-firestore.ts` (never `--force` against real data without asking); do not
   hardcode catalog data in pages.
 
-## Legacy leftovers
+## Site settings and the search-engine switch
 
-The repo began as a Figma Make + Payload template. These remnants are **unused by the app** and
-are not to be extended:
+Site-wide title, description, language and the **launch switch** live in `src/lib/site-config.ts`. While
+`allowSearchIndexing` is `false` there, robots.txt disallows everything and every page sends `noindex`, which is why
+the live site is currently hidden from Google. Flip it to `true` at launch (only when the user says so); do not set
+robots metadata anywhere else. See `docs/seo.md`.
 
-- `legacy-payload/` - the old Payload config, collections and image loader
-- `.figma/` - Figma Make lifecycle scripts
-- `@payloadcms/*`, `payload` and `graphql` in `package.json` (and the `figma-make-app` package name)
-- `src/app/(frontend)/.figma/make/[asset]/route.ts` and `src/lib/make-custom-code.tsx`
-
-**Not unused:** `src/lib/make-site-settings.ts` reads `.figma/make/site.json`, and the storefront layout uses it for the
-site title, description, icons and **robots**. `robots.index: false` there is why the live site currently sends
-`noindex`. Change that file (not metadata elsewhere) to allow search indexing at launch.
-
-Do not delete them as a side effect of other work. Check what still references them (grep `src/`)
-and get the user's confirmation before removing anything, since the removal also changes
-`package.json` and the lockfile.
+The repo began as a Figma Make + Payload template. Those leftovers (`.figma/`, `legacy-payload/`, the `@payloadcms/*`
+packages) were removed on the owner's request; do not reintroduce them.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -99,6 +99,10 @@ export async function transitionOrder(
 
   const wasPaid = wasEverPaid(order)
   const notes: string[] = opts.note ? [opts.note] : []
+  // A never-paid order gives its single-use code back so the customer (or anyone) can use it again.
+  if (status === 'cancelled' && !wasPaid && order.discountCode) {
+    await db.releaseDiscount(order.discountCode, order.id).catch(e => console.error(`[orders] could not release discount for ${order.id}: ${errorMessage(e)}`))
+  }
 
   let restockedSlugs: string[] = []
   if (status === 'cancelled' || status === 'refunded') {
@@ -223,7 +227,9 @@ export async function markOrderPaid(db: Db, order: Order, opts: { note?: string 
   order.status = 'paid'
   order.history.push({ status: 'paid', at, note: opts.note ?? 'Payment confirmed' })
   order.updatedAt = at
-  await db.saveOrder(order) // 1. claim (the only step allowed to throw)
+  // 1. claim (the only step allowed to throw). Atomic in the database: if a webhook and a callback race on two server
+  //    instances, exactly one gets true and does the work below; the other returns the stored order untouched.
+  if (!(await db.claimPendingOrder(order))) return (await db.getOrder(order.id)) ?? order
 
   let stock: StockResult = { deducted: false, low: [], failed: [], issues: [] }
   try {
@@ -240,12 +246,11 @@ export async function markOrderPaid(db: Db, order: Order, opts: { note?: string 
   if (order.discountCode) {
     try {
       const discount = await db.getDiscount(order.discountCode) // 3
-      if (discount) {
-        if (discount.redeemed && discount.redeemedByOrder !== order.id) {
-          addNote(order, `Discount code ${discount.code} had already been redeemed by order ${discount.redeemedByOrder ?? 'another order'}. Review.`)
-        } else if (!discount.redeemed && discount.singleUse) {
-          await db.saveDiscount({ ...clone(discount), redeemed: true, redeemedByOrder: order.id })
-        }
+      if (discount?.singleUse) {
+        // Atomic: normally this order already holds the code from checkout, so this just spends it.
+        const outcome = await db.redeemDiscount(discount.code, order.id)
+        if (outcome === 'taken') addNote(order, `Discount code ${discount.code} had already been redeemed by another order. Review.`)
+        else if (outcome === 'missing') addNote(order, `Discount code ${discount.code} no longer exists, so it could not be marked as used. Check it manually.`)
       }
     } catch (e) {
       console.error(`[orders] could not redeem discount for ${order.id}: ${errorMessage(e)}`)

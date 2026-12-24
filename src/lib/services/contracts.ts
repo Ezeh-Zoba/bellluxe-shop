@@ -33,6 +33,12 @@ export interface Db {
   getOrderByReference(ref: string): Promise<Order | null>
   nextOrderId(): Promise<string>
   saveOrder(o: Order): Promise<Order>
+  /**
+   * The pending -> paid claim. Writes `o` only if the STORED order is still pending and returns true; returns false
+   * (writing nothing) if another event already moved it. Atomic, so a webhook and a callback landing on two server
+   * instances cannot both win.
+   */
+  claimPendingOrder(o: Order): Promise<boolean>
   // users
   listUsers(): Promise<User[]>
   getUser(id: string): Promise<User | null>
@@ -46,6 +52,10 @@ export interface Db {
   listDiscounts(): Promise<Discount[]>
   getDiscount(code: string): Promise<Discount | null>
   saveDiscount(d: Discount): Promise<Discount>
+  /** Single-use codes. Each is ONE atomic step (a transaction on Firestore), so two orders can never both get a code. */
+  reserveDiscount(code: string, orderId: string): Promise<boolean>
+  releaseDiscount(code: string, orderId: string): Promise<void>
+  redeemDiscount(code: string, orderId: string): Promise<'redeemed' | 'taken' | 'missing'>
   listReferrals(): Promise<Referral[]>
   saveReferral(r: Referral): Promise<Referral>
   listNewsletters(): Promise<Newsletter[]>

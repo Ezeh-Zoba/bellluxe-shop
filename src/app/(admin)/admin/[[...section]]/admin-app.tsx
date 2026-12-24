@@ -10,7 +10,7 @@ import { BrandMark } from '@/components/brand-logo'
 import { signOutAction } from './actions'
 import { sections } from './sections'
 import { Spinner } from '@/components/spinner'
-import { Avatar, btn, nm, ToastProvider, useToast } from './ui'
+import { AdminBusyBar, Avatar, btn, nm, ToastProvider, useToast } from './ui'
 
 const icons: Record<string, string> = {
   '': 'M3 12 12 3l9 9M5 10v10h14V10', products: 'M4 7l8-4 8 4v10l-8 4-8-4ZM4 7l8 4 8-4M12 11v10', orders: 'M6 2h12l2 5v13H4V7ZM4 7h16M9 11h6', inventory: 'M3 7h18M5 7v13h14V7M9 11h6',
@@ -28,7 +28,7 @@ export type AdminAppProps = {
 }
 
 export default function AdminApp(props: AdminAppProps) {
-  return <ToastProvider><Shell {...props} /></ToastProvider>
+  return <ToastProvider><AdminBusyBar /><Shell {...props} /></ToastProvider>
 }
 
 function Shell({ admin, badges, mocked, children }: AdminAppProps) {

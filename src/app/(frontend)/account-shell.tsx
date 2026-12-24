@@ -41,10 +41,10 @@ export default function AccountShell({ user, orderCount, children }: { user: Pic
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-8">
       <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start lg:rounded-3xl lg:border lg:border-line lg:bg-paper lg:p-5">
         <div className="flex items-center gap-3 lg:flex-col lg:items-start lg:gap-4">
-          <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-brand font-display text-base text-on-brand lg:size-16 lg:text-xl">{initials(user.name)}</span>
+          <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-brand font-display text-sm text-on-brand lg:size-16 lg:text-xl">{initials(user.name)}</span>
           <div className="min-w-0 flex-1 lg:w-full">
-            <p className="break-words font-editorial text-xl leading-tight lg:text-2xl">{user.name}</p>
-            <p className="break-all text-sm text-muted" style={plain}>{user.email}</p>
+            <p className="truncate font-editorial text-lg leading-tight lg:whitespace-normal lg:break-words lg:text-2xl">{user.name}</p>
+            <p className="truncate text-[13px] text-muted sm:text-sm lg:whitespace-normal lg:break-all" style={plain} title={user.email}>{user.email}</p>
           </div>
           <div className="lg:hidden"><SignOutButton label="Sign out" className="grid size-11 place-items-center rounded-full border border-line text-muted hover:bg-panel hover:text-ink"><Ico n="out" size={18} /></SignOutButton></div>
         </div>
@@ -60,12 +60,12 @@ export default function AccountShell({ user, orderCount, children }: { user: Pic
 }
 
 /** Class for the small outline button in a card header ("View all", "Details"): a real 44px tap target. */
-export const cardAction = 'font-display inline-flex min-h-11 shrink-0 items-center rounded-full border border-line px-4 text-xs uppercase transition-colors hover:bg-panel'
+export const cardAction = 'font-display inline-flex min-h-11 shrink-0 items-center rounded-full border border-line px-3.5 text-xs whitespace-nowrap uppercase sm:px-4 transition-colors hover:bg-panel'
 
 /** Card used by every account section. */
 export function Card({ title, icon, action, children, id, className = '' }: { title?: string; icon?: string; action?: ReactNode; children: ReactNode; id?: string; className?: string }) {
-  return <section id={id} className={`min-w-0 scroll-mt-28 rounded-3xl border border-line bg-paper p-4 sm:p-6 ${className}`}>
-    {title && <div className="mb-4 flex items-center justify-between gap-3"><h2 className="flex min-w-0 items-center gap-3 font-editorial text-xl sm:text-2xl">{icon && <span className="grid size-9 shrink-0 place-items-center rounded-full bg-panel"><Ico n={icon} /></span>}<span className="min-w-0 break-words">{title}</span></h2>{action}</div>}
+  return <section id={id} className={`min-w-0 scroll-mt-28 rounded-3xl border border-line bg-paper p-3.5 sm:p-6 ${className}`}>
+    {title && <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4 sm:gap-3"><h2 className="flex min-w-0 items-center gap-2.5 font-editorial text-lg sm:gap-3 sm:text-2xl">{icon && <span className="hidden size-8 shrink-0 place-items-center rounded-full bg-panel min-[380px]:grid sm:size-9"><Ico n={icon} size={16} /></span>}<span className="min-w-0">{title}</span></h2>{action}</div>}
     {children}
   </section>
 }

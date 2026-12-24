@@ -32,7 +32,7 @@ export default async function RewardsPage() {
     <AccountShell user={user} orderCount={orders.length}>
       <div className="grid gap-5">
         <div>
-          <h1 className="font-editorial text-3xl sm:text-4xl">Rewards</h1>
+          <h1 className="font-editorial text-2xl sm:text-4xl">Rewards</h1>
           <p className="mt-1 text-sm text-muted" style={plain}>Your welcome offer, credit and referrals.</p>
         </div>
         <RewardsPanel user={user} settings={data.settings} welcome={welcome} extra={extra} summary={summary} />

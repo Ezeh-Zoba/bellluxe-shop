@@ -12,7 +12,7 @@ export type LegalSection = { id: string; title: string; body: ReactNode }
 
 /**
  * Metadata shared by the legal pages: a canonical path and share tags. Robots are deliberately NOT set here, so these
- * pages follow the site-wide launch switch (noindex until .figma/make/site.json has robots.index=true).
+ * pages follow the site-wide launch switch (noindex until allowSearchIndexing is true in src/lib/site-config.ts).
  */
 export function legalMetadata(path: string, title: string, description: string): Metadata {
   return pageMetadata({ title, description, path })

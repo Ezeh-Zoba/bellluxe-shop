@@ -45,6 +45,7 @@ export default function Orders({ orders, initialQuery, initialStatus, initialOpe
   const [range, setRange] = useState<Range>('all')
   const [sort, setSort] = useState<Sort>('newest')
   const [way, setWay] = useState<Way>('any')
+  const [busyId, setBusyId] = useState('') // the row whose quick button was just pressed, so only that button shows the spinner
 
   const abandoned = useMemo(() => orders.filter(isAbandoned), [orders])
   const real = orders.length - abandoned.length
@@ -64,6 +65,7 @@ export default function Orders({ orders, initialQuery, initialStatus, initialOpe
   /** The one obvious next step. Paid orders start processing in one tap; shipping needs a carrier and tracking number, so that opens the order. */
   const quickAction = (o: Order) => (o.status === 'paid' ? { label: 'Start processing' } : o.status === 'processing' ? { label: isPickup(o) ? 'Mark ready for pickup' : 'Mark shipped' } : o.status === 'ready' ? { label: 'Mark collected' } : null)
   const doQuick = (o: Order) => {
+    setBusyId(o.id)
     // Pickup steps need no carrier or tracking number, so they run in one tap. Shipping opens the order to ask for them.
     if (o.status === 'ready') { void run(() => updateOrderStatusAction(o.id, 'delivered', {}), `Order ${o.id} marked collected.`); return }
     if (o.status === 'processing' && isPickup(o)) { void run(() => updateOrderStatusAction(o.id, 'ready', {}), `Order ${o.id} is ready for pickup. The customer has been emailed.`); return }
@@ -104,13 +106,13 @@ export default function Orders({ orders, initialQuery, initialStatus, initialOpe
           </div>
           <button type="button" onClick={() => setOpenId(o.id)} className="flex w-full items-baseline justify-between gap-3 pr-2.5 text-left" style={nm}><span className="min-w-0 truncate">{o.name}</span><span className="shrink-0 font-semibold" style={nm}>{money(o.total)}</span></button>
           <div className={`flex items-center justify-between gap-3 pr-2.5 ${quick ? 'mt-1 min-h-9' : 'pb-1.5'}`}><span className="text-sm text-muted" style={nm}>{itemCount} item{itemCount === 1 ? '' : 's'}</span>
-            {quick && <button type="button" className={`${btnSmall} min-h-9 shrink-0`} disabled={pending} onClick={() => doQuick(o)}>{quick.label}</button>}</div>
+            {quick && <SubmitButton type="button" className={`${btnSmall} min-h-9 shrink-0`} pending={pending && busyId === o.id} pendingLabel="Updating…" disabled={pending} onClick={() => doQuick(o)}>{quick.label}</SubmitButton>}</div>
         </div>,
         cells: [
           <div key="i" className="whitespace-nowrap"><button type="button" className="font-semibold underline-offset-4 hover:underline" onClick={() => setOpenId(o.id)}>{o.id}</button><span className="block text-xs text-muted" style={nm}>{fmtDate(o.createdAt)}</span></div>,
           <div key="c" className="flex items-center gap-3"><Avatar name={o.name} /><div className="min-w-0 flex-1"><p className="truncate font-semibold" style={nm}>{o.name}</p><p className="truncate text-muted" style={nm}>{o.email}</p></div></div>,
           <span key="t" className="whitespace-nowrap">{money(o.total)}<span className="block text-xs text-muted" style={nm}>{itemCount} item{itemCount === 1 ? '' : 's'}</span></span>,
-          <span key="s" className="flex flex-wrap items-center gap-2">{isPickup(o) && <Badge>Pickup</Badge>}<Badge>{statusLabel(o.status, o.fulfilment)}</Badge>{quick && <button type="button" className={`${btnSmall} min-h-8 whitespace-nowrap`} disabled={pending} onClick={() => doQuick(o)}>{quick.label}</button>}</span>,
+          <span key="s" className="flex flex-wrap items-center gap-2">{isPickup(o) && <Badge>Pickup</Badge>}<Badge>{statusLabel(o.status, o.fulfilment)}</Badge>{quick && <SubmitButton type="button" className={`${btnSmall} min-h-8 whitespace-nowrap`} pending={pending && busyId === o.id} pendingLabel="Updating…" disabled={pending} onClick={() => doQuick(o)}>{quick.label}</SubmitButton>}</span>,
           menu,
         ],
       }})} />

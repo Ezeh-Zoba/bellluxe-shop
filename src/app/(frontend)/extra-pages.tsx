@@ -11,6 +11,7 @@ import { money } from '@/components/money'
 import { readNewsletter, subscribeToNewsletter, writeNewsletter } from '@/components/newsletter-client'
 import { SubmitButton } from '@/components/spinner'
 import { useToast } from '@/components/toast'
+import { CONTACT_EMAIL, TIKTOK_HANDLE, TIKTOK_URL } from '@/lib/brand-contact'
 import { postJson } from '@/lib/post-json'
 import type { StoreSettings } from '@/lib/types'
 
@@ -25,7 +26,7 @@ const pillOutline = `${pill} border border-line hover:bg-panel`
 const inputBase = controlClass
 
 const ICONS: Record<string, string> = {
-  mail: 'M3 6h18v12H3ZM3 7l9 7 9-7', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2', check: 'M5 12l5 5 9-10', chev: 'M9 6l6 6-6 6',
+  tiktok: 'M14 3v11.2a3.7 3.7 0 1 1-3.7-3.7M14 3c.3 2.5 2 4.3 4.7 4.6', mail: 'M3 6h18v12H3ZM3 7l9 7 9-7', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2', check: 'M5 12l5 5 9-10', chev: 'M9 6l6 6-6 6',
   bag: 'M6 8h12l1 13H5ZM9 8a3 3 0 0 1 6 0', truck: 'M3 6h11v10H3ZM14 10h4l3 3v3h-7ZM7 19a1.5 1.5 0 1 0 0-.1ZM17 19a1.5 1.5 0 1 0 0-.1Z',
   pin: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11ZM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z', user: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 8 0 0 1 16 0',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4', ruler: 'M3 17 17 3l4 4L7 21ZM8 12l2 2M11 9l2 2M14 6l2 2', ret: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
@@ -124,7 +125,7 @@ export function Newsletter({ percent = 5 }: { percent?: number }) {
 
 /* ---------- Contact + FAQ ---------- */
 export function ContactForm({ settings }: { settings: StoreSettings }) {
-  const supportEmail = settings.supportEmail
+  const supportEmail = settings.supportEmail || CONTACT_EMAIL
   const [sent, setSent] = useState(false)
   const toast = useToast()
   const [sending, setSending] = useState(false)
@@ -168,6 +169,7 @@ export function ContactForm({ settings }: { settings: StoreSettings }) {
   // No phone or WhatsApp number exists in the store settings, so none is shown (add one there, then a row here).
   const info: { icon: string; t: string; d: ReactNode }[] = [
     { icon: 'mail', t: 'Email', d: <a href={`mailto:${supportEmail}`} className="underline underline-offset-4">{supportEmail}</a> },
+    { icon: 'tiktok', t: 'TikTok', d: <a href={TIKTOK_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{TIKTOK_HANDLE}<span className="sr-only"> (opens in a new tab)</span></a> },
     { icon: 'clock', t: 'Response time', d: 'We reply within 2 business days.' },
   ]
   return <section className={pageWrap}>

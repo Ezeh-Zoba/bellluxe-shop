@@ -53,6 +53,7 @@
 import type { Db } from '../contracts'
 import type { Campaign, ContactMessage, Discount, Look, Newsletter, Order, Product, Referral, StockAlert, StoreSettings, Subscriber, User } from '../../types'
 import { firestore, type FsQuery } from './firebase-admin'
+import { DISCOUNT_HOLD_MS, redeemRule, releaseRule, reserveRule } from './discount-rules'
 import { defaultSettings, normalizeSettings } from './seed'
 
 const COL = {
@@ -85,6 +86,18 @@ async function getWhere<T>(name: string, field: string, value: unknown): Promise
 async function save<T extends object>(name: string, id: string, value: T): Promise<T> {
   await (await docRef(name, id)).set(clean(value))
   return value
+}
+
+/** One discount read-decide-write inside a transaction (Firestore retries it if another writer got in first). */
+async function discountStep<T>(code: string, decide: (d: Discount | null) => { out: T; next: Discount | null }): Promise<T> {
+  const db = await firestore()
+  const ref = db.collection(COL.discounts).doc(upper(code))
+  return db.runTransaction(async tx => {
+    const snap = await tx.get(ref)
+    const { out, next } = decide(snap.exists ? (snap.data() as Discount) : null)
+    if (next) tx.set(ref, clean(next))
+    return out
+  })
 }
 
 async function remove(name: string, id: string): Promise<void> {
@@ -144,6 +157,16 @@ const firestoreDb: Db = {
     return `BL-${n}`
   },
   saveOrder: o => save(COL.orders, o.id, o),
+  async claimPendingOrder(o) {
+    const db = await firestore()
+    const ref = db.collection(COL.orders).doc(o.id)
+    return db.runTransaction(async tx => {
+      const snap = await tx.get(ref)
+      if (!snap.exists || (snap.data() as Order).status !== 'pending') return false
+      tx.set(ref, clean(o))
+      return true
+    })
+  },
 
   // users
   async listUsers() {
@@ -163,6 +186,9 @@ const firestoreDb: Db = {
   listDiscounts: () => list<Discount>(COL.discounts),
   getDiscount: code => getById<Discount>(COL.discounts, upper(code)),
   saveDiscount: d => save(COL.discounts, upper(d.code), { ...d, code: upper(d.code) }),
+  reserveDiscount: (code, orderId) => discountStep(code, d => { const r = reserveRule(d, orderId, Date.now(), DISCOUNT_HOLD_MS); return { out: r.ok, next: r.next } }),
+  releaseDiscount: async (code, orderId) => { await discountStep(code, d => ({ out: undefined, next: releaseRule(d, orderId) })) },
+  redeemDiscount: (code, orderId) => discountStep(code, d => { const r = redeemRule(d, orderId); return { out: r.result, next: r.next } }),
   async listReferrals() {
     return newestFirst(await list<Referral>(COL.referrals), r => r.createdAt)
   },

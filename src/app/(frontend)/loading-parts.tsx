@@ -6,7 +6,7 @@ export function LoadingFrame({ children }: { children: ReactNode }) {
   return <div role="status" aria-live="polite" aria-busy="true">
     <span className="sr-only">Loading…</span>
     <div aria-hidden="true">
-      <div className="h-[72px] border-b border-line/60" />
+      <div className="h-(--header-h) border-b border-line/60" />
       {children}
     </div>
   </div>

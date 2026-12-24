@@ -139,7 +139,7 @@ export default function ReviewsPage({ products, add, sample = false }: { product
 
     {/* customer photos */}
     {strip.length > 0 && <div className="mt-8"><h2 className="mb-3 font-editorial text-2xl">Customer photos</h2>
-      <ul className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">{strip.map(({ r, i, url }) => bySlug(r.slug) && <li key={`${r.id}-${i}`} className="shrink-0 snap-start"><button onClick={() => setViewer({ id: r.id, start: i })} aria-label={`Open photo from ${r.name}`} className="relative block size-28 overflow-hidden rounded-2xl bg-panel transition-transform hover:scale-[1.03] sm:size-36"><Image src={url} alt="" fill sizes="144px" className="object-cover" /></button></li>)}</ul></div>}
+      <ul className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">{strip.map(({ r, i, url }) => bySlug(r.slug) && <li key={`${r.id}-${i}`} className="shrink-0 snap-start"><button onClick={() => setViewer({ id: r.id, start: i })} aria-label={`Open photo from ${r.name}`} className="relative block size-28 overflow-hidden rounded-2xl bg-panel transition-transform hover:scale-[1.03] sm:size-36"><Image src={url} alt={`Customer photo from ${r.name}`} fill sizes="144px" className="object-cover" /></button></li>)}</ul></div>}
 
     {/* filters */}
     <div className="mt-8 grid gap-3">
@@ -162,7 +162,7 @@ export default function ReviewsPage({ products, add, sample = false }: { product
         <div className="flex items-center justify-between gap-3"><Stars n={r.stars} />{r.date && <time className="text-sm text-muted" style={plain}>{r.date}</time>}</div>
         <h2 className="mt-3 font-display text-lg uppercase">{r.title}</h2>
         <p className="mt-2 leading-relaxed text-muted">{r.text}</p>
-        {r.photos.length > 0 && <div className="mt-4 flex gap-2">{r.photos.map((url, i) => <button key={url} onClick={() => setViewer({ id: r.id, start: i })} aria-label={`View photo ${i + 1} from ${r.name}`} className="relative size-20 overflow-hidden rounded-xl bg-panel transition-transform hover:scale-[1.04]"><Image src={url} alt="" fill sizes="80px" className="object-cover" /></button>)}</div>}
+        {r.photos.length > 0 && <div className="mt-4 flex gap-2">{r.photos.map((url, i) => <button key={url} onClick={() => setViewer({ id: r.id, start: i })} aria-label={`View photo ${i + 1} from ${r.name}`} className="relative size-20 overflow-hidden rounded-xl bg-panel transition-transform hover:scale-[1.04]"><Image src={url} alt={`Photo ${i + 1} from ${r.name}`} fill sizes="80px" className="object-cover" /></button>)}</div>}
         <p className="mt-4 flex flex-wrap items-center gap-2 text-sm" style={plain}><span className="font-semibold">{r.name}</span>{r.verified && <span className="rounded-full bg-panel px-2.5 py-0.5 text-xs">Verified buyer</span>}{r.bought && <span className="text-muted">Bought {r.bought}{r.fit ? ` · ${r.fit}` : ''}</span>}</p>
 
         <div className="pt-5"><div className="flex items-center gap-3 rounded-2xl bg-panel p-2.5 pr-3">

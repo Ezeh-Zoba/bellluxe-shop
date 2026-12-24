@@ -24,7 +24,7 @@ export default async function ProfilePage() {
     <AccountShell user={user} orderCount={orders.length}>
       <div className="grid gap-5">
         <div>
-          <h1 className="font-editorial text-3xl sm:text-4xl">Profile</h1>
+          <h1 className="font-editorial text-2xl sm:text-4xl">Profile</h1>
           <p className="mt-1 text-sm text-muted" style={plain}>Your name and sign-in settings.</p>
         </div>
         <Card id="profile" title="Your details" icon="profile">

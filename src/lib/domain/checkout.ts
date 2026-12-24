@@ -11,6 +11,7 @@ import { getDb, getPayments } from '@/lib/services'
 import type { Db } from '@/lib/services'
 import { formatNaira } from '@/lib/emails/format'
 import type { Address, Fulfilment, Order } from '@/lib/types'
+import { holdDiscountForOrder } from './discounts'
 import { orderLockKey, withLock } from './lock'
 import { addNote, markOrderPaid, transitionOrder } from './orders'
 import { quote } from './pricing'
@@ -106,6 +107,11 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     ? { line1: 'Store pickup', ...(pickupPoint ? { line2: pickupPoint } : {}), city: 'Store pickup', state: 'Store pickup', country: 'Nigeria', ...(pickupPhone ? { phone: pickupPhone } : {}) }
     : address
   const id = await db.nextOrderId()
+  // A single-use code is held for this order before anything is saved, so two checkouts can never both use it.
+  if (priced.discountCode && !(await holdDiscountForOrder(priced.discountCode, id, { email, userId }))) {
+    const error = 'That discount code is being used on another order right now. Please try again in a few minutes.'
+    return { ok: false, error, fieldErrors: { discountCode: error } }
+  }
   const at = nowIso()
   const order: Order = stripUndefined({
     id,
@@ -129,7 +135,12 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     createdAt: at,
     updatedAt: at,
   })
-  await db.saveOrder(order)
+  try {
+    await db.saveOrder(order)
+  } catch (e) {
+    if (priced.discountCode) await db.releaseDiscount(priced.discountCode, id).catch(() => {})
+    throw e
+  }
 
   try {
     const payments = await getPayments()
@@ -144,6 +155,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     try {
       const at2 = nowIso()
       order.status = 'cancelled'
+      if (priced.discountCode) await db.releaseDiscount(priced.discountCode, id).catch(() => {})
       order.history.push({ status: 'cancelled', at: at2, note: 'Payment could not be started' })
       order.updatedAt = at2
       await db.saveOrder(order)

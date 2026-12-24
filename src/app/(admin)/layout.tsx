@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { BrandMark } from '@/components/brand-logo'
+import HoverTips from '@/components/hover-tips'
 import { BRAND_ICONS } from '@/lib/brand-icons'
 import { getDb, mockedServices } from '@/lib/services'
 import { stockState } from './_lib/shared'
@@ -28,7 +29,7 @@ export default async function AdminRootLayout({ children }: { children: React.Re
   } else {
     body = <Forbidden name={access.session.name} email={access.session.email} />
   }
-  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head><body>{body}</body></html>
+  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head><body>{body}<HoverTips /></body></html>
 }
 
 /** Shown to a signed-in customer who opens /admin. No data is loaded for them. */
