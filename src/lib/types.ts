@@ -174,9 +174,13 @@ export type StoreSettings = {
   pickupEnabled: boolean
   /** Where customers collect, shown at checkout and in emails. Empty = "we will confirm the address by email". */
   pickupAddress: string
-  /** Free text such as "Mon to Sat, 10am to 6pm". Optional. */
+  /** The opening hours as one readable line, written by the admin from `pickupSchedule` ("Monday to Saturday, 10:00 AM to 6:00 PM"). Empty = not shown. */
   pickupHours: string
+  /** What the admin picked: weekdays (0 = Sunday) and 24-hour "HH:MM" times. `pickupHours` is derived from it. */
+  pickupSchedule?: PickupSchedule | null
 }
+
+export type PickupSchedule = { days: number[]; opens: string; closes: string }
 
 /**
  * A curated outfit for the Lookbook. `products` are existing product slugs (in display order), so prices, photos,

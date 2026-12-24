@@ -3,6 +3,7 @@
 // Store settings: the few numbers and addresses the checkout, discounts and emails actually use,
 // plus a read-only view of which services are still running on mock adapters.
 import { useState, type ReactNode } from 'react'
+import { DAY_NAMES, formatPickupHours, WEEK_ORDER } from '@/lib/pickup'
 import type { StoreSettings } from '@/lib/types'
 import { money, type SettingsInput } from '../../_lib/shared'
 import { SubmitButton } from '@/components/spinner'
@@ -33,7 +34,8 @@ const toForm = (s: StoreSettings): SettingsInput => ({
   shippingLagos: String(s.shippingLagos), shippingNigeria: String(s.shippingNigeria), internationalNote: s.internationalNote, freeShippingThreshold: String(s.freeShippingThreshold),
   newsletterDiscountPercent: String(s.newsletterDiscountPercent), referralReward: String(s.referralReward), supportEmail: s.supportEmail,
   instagramUrl: s.instagramUrl ?? '', homeVideoUrl: s.homeVideoUrl ?? '',
-  pickupEnabled: String(s.pickupEnabled), pickupAddress: s.pickupAddress, pickupHours: s.pickupHours,
+  pickupEnabled: String(s.pickupEnabled), pickupAddress: s.pickupAddress,
+  pickupDays: (s.pickupSchedule?.days ?? []).join(','), pickupOpens: s.pickupSchedule?.opens ?? '', pickupCloses: s.pickupSchedule?.closes ?? '',
 })
 
 export default function Settings({ settings, services }: { settings: StoreSettings; services: Record<string, 'mock' | 'live'> }) {
@@ -45,6 +47,8 @@ export default function Settings({ settings, services }: { settings: StoreSettin
   const [summary, setSummary] = useState('')
   const dirty = (Object.keys(saved) as (keyof SettingsInput)[]).some(k => f[k].trim() !== saved[k])
   const up = (patch: Partial<SettingsInput>) => setF(x => ({ ...x, ...patch }))
+  const days = f.pickupDays.split(',').filter(Boolean).map(Number)
+  const hoursPreview = formatPickupHours({ days, opens: f.pickupOpens, closes: f.pickupCloses })
   const threshold = Number(f.freeShippingThreshold.replace(/[,\s]/g, ''))
   const reward = Number(f.referralReward.replace(/[,\s]/g, ''))
   const connected = SERVICES.filter(s => services[s.key] === 'live').length
@@ -54,7 +58,7 @@ export default function Settings({ settings, services }: { settings: StoreSettin
     const r = await run(() => saveSettingsAction(f), 'Settings saved')
     if (r?.ok) { // show the values the way the server stored them (numbers without commas, email in lower case)
       const num = (v: string) => v.trim().replace(/[,\s₦]/g, '')
-      setF(x => ({ shippingLagos: num(x.shippingLagos), shippingNigeria: num(x.shippingNigeria), internationalNote: x.internationalNote.trim(), freeShippingThreshold: num(x.freeShippingThreshold), newsletterDiscountPercent: num(x.newsletterDiscountPercent), referralReward: num(x.referralReward), supportEmail: x.supportEmail.trim().toLowerCase(), instagramUrl: x.instagramUrl.trim(), homeVideoUrl: x.homeVideoUrl.trim(), pickupEnabled: x.pickupEnabled, pickupAddress: x.pickupAddress.trim(), pickupHours: x.pickupHours.trim() }))
+      setF(x => ({ shippingLagos: num(x.shippingLagos), shippingNigeria: num(x.shippingNigeria), internationalNote: x.internationalNote.trim(), freeShippingThreshold: num(x.freeShippingThreshold), newsletterDiscountPercent: num(x.newsletterDiscountPercent), referralReward: num(x.referralReward), supportEmail: x.supportEmail.trim().toLowerCase(), instagramUrl: x.instagramUrl.trim(), homeVideoUrl: x.homeVideoUrl.trim(), pickupEnabled: x.pickupEnabled, pickupAddress: x.pickupAddress.trim(), pickupDays: x.pickupDays, pickupOpens: x.pickupOpens, pickupCloses: x.pickupCloses }))
     } else if (r && !r.ok) {
       setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? 'Some fields need fixing. They are marked below.')
       if (r.fieldErrors) toast(r.error ?? 'Some fields need fixing. They are marked below.', 'error') // useAction only toasts errors that have no field errors
@@ -78,8 +82,21 @@ export default function Settings({ settings, services }: { settings: StoreSettin
         <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-semibold">Offer store pickup at checkout<Switch on={f.pickupEnabled === 'true'} onChange={v => up({ pickupEnabled: String(v) })} label="Offer store pickup at checkout" /></label>
         <Field label="Pickup address" hint="Shown at checkout and in the order emails. If you leave it empty, customers are told you will confirm the address by email." error={errors.pickupAddress}>
           <textarea rows={2} maxLength={200} className={fieldClass} value={f.pickupAddress} aria-invalid={errors.pickupAddress ? true : undefined} onChange={e => up({ pickupAddress: e.target.value })} /></Field>
-        <Field label="Opening hours" hint="For example Monday to Saturday, 10am to 6pm. Optional." error={errors.pickupHours}>
-          <input className={fieldClass} maxLength={200} value={f.pickupHours} aria-invalid={errors.pickupHours ? true : undefined} onChange={e => up({ pickupHours: e.target.value })} /></Field>
+        <fieldset className="grid gap-3">
+          <legend className="text-sm font-semibold">Opening hours <span className="font-normal text-muted" style={nm}>(optional)</span></legend>
+          <div role="group" aria-label="Open days" className="flex flex-wrap gap-2">{WEEK_ORDER.map(d => {
+            const on = days.includes(d)
+            return <button key={d} type="button" aria-pressed={on} aria-label={DAY_NAMES[d]} onClick={() => up({ pickupDays: (on ? days.filter(x => x !== d) : [...days, d]).join(',') })}
+              className={`min-h-11 min-w-12 rounded-full border px-3 text-sm transition-colors ${on ? 'border-ink bg-brand text-on-brand' : 'border-line hover:bg-panel'}`} style={nm}>{DAY_NAMES[d].slice(0, 3)}</button>
+          })}</div>
+          {errors.pickupDays && <p role="alert" className="text-sm text-danger" style={nm}>{errors.pickupDays}</p>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Opens" error={errors.pickupOpens}><input type="time" step={900} className={fieldClass} value={f.pickupOpens} aria-invalid={errors.pickupOpens ? true : undefined} onChange={e => up({ pickupOpens: e.target.value })} /></Field>
+            <Field label="Closes" error={errors.pickupCloses}><input type="time" step={900} className={fieldClass} value={f.pickupCloses} aria-invalid={errors.pickupCloses ? true : undefined} onChange={e => up({ pickupCloses: e.target.value })} /></Field>
+          </div>
+          <p className="text-sm text-muted" style={nm}>{hoursPreview ? <>Customers will see: <strong className="text-ink">{hoursPreview}</strong></> : 'No opening hours will be shown. Pick the days and both times to add them.'}
+            {(days.length > 0 || f.pickupOpens || f.pickupCloses) && <> <button type="button" className="underline underline-offset-4" onClick={() => up({ pickupDays: '', pickupOpens: '', pickupCloses: '' })}>Clear hours</button></>}</p>
+        </fieldset>
       </Section>
       <Section title="Offers">
         <div className="grid gap-4 sm:grid-cols-2">

@@ -106,11 +106,13 @@ export function Sheet({ title, subtitle, children, footer, onClose, wide }: { ti
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { const d = ref.current; d?.showModal(); const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { d?.close(); document.body.style.overflow = o } }, [])
   return <dialog ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); onClose() }} onClick={e => { if (e.target === e.currentTarget) onClose() }}
-    className={`fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full ${wide ? 'sm:max-w-[640px]' : 'sm:max-w-[480px]'} animate-[sheet-in_.25s_ease-out] bg-paper p-0 text-ink backdrop:bg-black/50 sm:rounded-l-3xl`}>
+    className={`fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full ${wide ? 'sm:max-w-[640px]' : 'sm:max-w-[480px]'} animate-[sheet-in_.25s_ease-out] overflow-hidden bg-paper p-0 text-ink backdrop:bg-black/50 sm:rounded-l-3xl`}>
+    {/* overflow-hidden: the only thing that scrolls is the body below, never the dialog (a dialog scrolls by default, which dragged the header away and left blank space under the footer). */}
     <div className="flex h-full flex-col">
       <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-5"><div className="min-w-0"><h2 className="font-editorial text-2xl">{title}</h2>{subtitle && <p className="mt-1 truncate text-sm text-muted">{subtitle}</p>}</div>
         <button type="button" aria-label="Close" onClick={onClose} className="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-panel"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m5 5 14 14M19 5 5 19" /></svg></button></div>
-      <div className="flex-1 overflow-y-auto px-6 py-6">{children}</div>
+      {/* relative: makes the body the containing block for absolutely positioned controls inside it (toggle checkboxes, sr-only inputs), so they are clipped and scrolled with it instead of stretching the dialog. min-h-0 lets it shrink below its content. */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6">{children}</div>
       {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-6 py-4">{footer}</div>}
     </div>
   </dialog>

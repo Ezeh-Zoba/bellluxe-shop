@@ -8,7 +8,8 @@ import { redirect } from 'next/navigation'
 import { getAuth, getDb, getStorage, type Db } from '@/lib/services'
 import { notifyRestock } from '@/lib/domain'
 import { setOrderStatus } from '@/lib/domain/orders'
-import type { Campaign, Look, OrderStatus, Photo, Product, StoreSettings } from '@/lib/types'
+import { formatPickupHours, TIME } from '@/lib/pickup'
+import type { Campaign, Look, OrderStatus, Photo, PickupSchedule, Product, StoreSettings } from '@/lib/types'
 import { requireAdminSession } from '../../_lib/guard'
 import { ORDER_STATUSES, slugify, type ActionResult } from '../../_lib/shared'
 import { readImage } from '../../_lib/upload'
@@ -568,12 +569,24 @@ export async function saveSettingsAction(input: unknown): Promise<ActionResult> 
   if (homeVideoUrl && !parseVideoUrl(homeVideoUrl)) c.fail('homeVideoUrl', 'Home page video: paste a YouTube, Vimeo or Instagram reel link, or a direct .mp4 / .webm file link.')
   const pickupEnabled = v.pickupEnabled === true || v.pickupEnabled === 'true'
   const pickupAddress = c.str('pickupAddress', v.pickupAddress, { label: 'Pickup address', max: 200 })
-  const pickupHours = c.str('pickupHours', v.pickupHours, { label: 'Opening hours', max: 200 })
+  // Opening hours come from day and time pickers. Leave everything empty to show no hours.
+  const pickupOpens = c.str('pickupOpens', v.pickupOpens, { label: 'Opening time', max: 5 })
+  const pickupCloses = c.str('pickupCloses', v.pickupCloses, { label: 'Closing time', max: 5 })
+  const pickupDays = [...new Set((typeof v.pickupDays === 'string' ? v.pickupDays : '').split(',').filter(Boolean).map(Number))].filter(d => Number.isInteger(d) && d >= 0 && d <= 6)
+  let pickupSchedule: PickupSchedule | null = null
+  if (pickupOpens || pickupCloses || pickupDays.length) {
+    if (pickupDays.length === 0) c.fail('pickupDays', 'Choose at least one day, or clear the times.')
+    if (!TIME.test(pickupOpens)) c.fail('pickupOpens', 'Choose an opening time.')
+    if (!TIME.test(pickupCloses)) c.fail('pickupCloses', 'Choose a closing time.')
+    if (TIME.test(pickupOpens) && TIME.test(pickupCloses) && pickupCloses <= pickupOpens) c.fail('pickupCloses', 'Closing time must be after the opening time.')
+    if (c.ok) pickupSchedule = { days: pickupDays.sort((a, b) => a - b), opens: pickupOpens, closes: pickupCloses }
+  }
+  const pickupHours = formatPickupHours(pickupSchedule)
   if (!c.ok || shippingLagos === null || shippingNigeria === null || freeShippingThreshold === null || newsletterDiscountPercent === null || referralReward === null) return fail(c.errors)
   try {
     const db = await getDb()
     const current = await db.getSettings()
-    const next: StoreSettings = { ...current, shippingLagos, shippingNigeria, internationalNote, freeShippingThreshold, newsletterDiscountPercent, referralReward, supportEmail, instagramUrl, homeVideoUrl, pickupEnabled, pickupAddress, pickupHours }
+    const next: StoreSettings = { ...current, shippingLagos, shippingNigeria, internationalNote, freeShippingThreshold, newsletterDiscountPercent, referralReward, supportEmail, instagramUrl, homeVideoUrl, pickupEnabled, pickupAddress, pickupHours, pickupSchedule }
     await db.saveSettings(next)
     refreshStorefront() // shipping and discount copy is shown across the storefront
     return { ok: true }
