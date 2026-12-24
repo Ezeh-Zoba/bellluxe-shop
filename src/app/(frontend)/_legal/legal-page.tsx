@@ -5,19 +5,17 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import { kicker, plain } from '@/components/ui'
+import { pageMetadata } from '@/lib/seo'
 import { BUSINESS, LAST_UPDATED, isPlaceholder, sampleMode } from './business'
 
 export type LegalSection = { id: string; title: string; body: ReactNode }
 
-/** Metadata shared by the legal pages: indexable, with a canonical path for sitemaps. */
+/**
+ * Metadata shared by the legal pages: a canonical path and share tags. Robots are deliberately NOT set here, so these
+ * pages follow the site-wide launch switch (noindex until .figma/make/site.json has robots.index=true).
+ */
 export function legalMetadata(path: string, title: string, description: string): Metadata {
-  return {
-    title: `${title} | Belluxe Studios`,
-    description,
-    alternates: { canonical: path },
-    robots: { index: true, follow: true },
-    openGraph: { title: `${title} | Belluxe Studios`, description, url: path, type: 'website' },
-  }
+  return pageMetadata({ title, description, path })
 }
 
 export const P = ({ children }: { children: ReactNode }) => <p>{children}</p>

@@ -1,7 +1,7 @@
 // Service interfaces. UI + domain code depend ONLY on these. Each has a mock and a live adapter.
 import type {
   Product, Campaign, Order, OrderStatus, User, Subscriber, Discount, Referral,
-  Newsletter, Email, Session, StoreSettings, StockAlert, ContactMessage,
+  Newsletter, Email, Session, StoreSettings, StockAlert, ContactMessage, Look,
 } from '../types'
 
 export interface Storage {
@@ -20,6 +20,10 @@ export interface Db {
   listCampaigns(): Promise<Campaign[]>
   saveCampaign(c: Campaign): Promise<Campaign>
   deleteCampaign(slug: string): Promise<void>
+  /** Lookbook outfits (products are referenced by slug). Sorted by `position`. */
+  listLooks(): Promise<Look[]>
+  saveLook(l: Look): Promise<Look>
+  deleteLook(slug: string): Promise<void>
   /** Atomic. Positive or negative delta. Throws Error('INSUFFICIENT_STOCK') if it would go below 0.
    *  Products with stock === null/undefined are untracked: no-op, returns null. */
   adjustStock(slug: string, delta: number): Promise<number | null>

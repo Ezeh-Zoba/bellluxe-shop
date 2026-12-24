@@ -6,6 +6,7 @@ import CookieConsent from "@/components/cookie-consent"
 import NavigationProgress from "@/components/navigation-progress"
 import { ToastProvider } from "@/components/toast"
 import NewsletterPopup from "@/components/newsletter-popup"
+import JsonLd from "@/components/json-ld"
 import { BRAND_ICONS } from "@/lib/brand-icons"
 import { BodyCustomCode, renderHeadCustomCode } from "@/lib/make-custom-code"
 import {
@@ -13,6 +14,7 @@ import {
   sanitizeHtmlAttribute,
 } from "@/lib/make-site-settings"
 import { getDb, mockedServices } from "@/lib/services"
+import { SITE_NAME, rootRobots, shareImages, siteJsonLd, siteUrl } from "@/lib/seo"
 import { DevBanner } from "./dev/dev-banner"
 import "./styles.css"
 
@@ -31,27 +33,28 @@ const googleAnalyticsId = sanitizeHtmlAttribute(
 const THEME_SCRIPT = "try{var t=localStorage.getItem('belluxe-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}"
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
-  ),
-  title,
+  metadataBase: new URL(siteUrl()),
+  // Pages give a short title; the template adds the brand. The default is used where a page sets none.
+  title: { default: title, template: `%s | ${SITE_NAME}` },
   description,
-  robots:
-    makeSiteSettings.robots?.index === false
-      ? { follow: false, index: false }
-      : undefined,
+  // noindex while .figma/make/site.json has robots.index=false (see src/lib/seo.ts). Pages must not set their own
+  // robots unless they are noindex, or they would override this.
+  robots: rootRobots,
   icons: siteIcon ? { icon: siteIcon } : BRAND_ICONS,
   openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_NG",
     title,
     description,
-    images: socialImage ? [socialImage] : undefined,
+    images: shareImages(socialImage ? [{ url: socialImage, alt: SITE_NAME }] : undefined),
   },
-  twitter: socialImage
-    ? {
-        card: "summary_large_image",
-        images: [socialImage],
-      }
-    : undefined,
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: shareImages(socialImage ? [{ url: socialImage, alt: SITE_NAME }] : undefined).map((i) => i.url),
+  },
 }
 
 /** The popup's headline number comes from the store settings (admin > Settings), defaulting to the brief's 5%. */
@@ -72,6 +75,7 @@ export default async function RootLayout({
   const language = sanitizeHtmlAttribute(makeSiteSettings.language) || "en"
   const customScripts = makeSiteSettings.customScripts
   const percent = await welcomeDiscountPercent()
+  const siteLd = await siteJsonLd()
 
   return (
     <html lang={language} suppressHydrationWarning>
@@ -82,6 +86,7 @@ export default async function RootLayout({
       </head>
       <body className="min-h-screen bg-white text-zinc-950 antialiased">
         <BodyCustomCode html={customScripts?.bodyStart} />
+        <JsonLd data={siteLd} />
         <a className="figma-bypass-link" href="#main">
           Skip to content
         </a>

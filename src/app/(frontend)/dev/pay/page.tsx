@@ -6,7 +6,7 @@ import { getDb, modes } from '@/lib/services'
 import { getMockPayment } from '@/lib/services/payments/mock'
 import { completeMockPayment } from './actions'
 
-export const metadata: Metadata = { title: 'Mock checkout | Belluxe Studios', robots: { index: false, follow: false } }
+export const metadata: Metadata = { title: 'Mock checkout', robots: { index: false, follow: false } }
 
 const kicker = 'font-display text-xs uppercase tracking-[.18em] text-muted'
 const btn = 'font-display uppercase inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 text-sm'

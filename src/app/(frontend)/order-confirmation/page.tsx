@@ -9,11 +9,11 @@ import type { Order } from '@/lib/types'
 import { getStorefrontData, noIndex } from '../_lib/data'
 import { currentSession } from '../_lib/session'
 import { ClearBag, PaymentConfirmedToast, PendingRefresh } from '../order-confirmation-client'
-import { OrderLines, OrderTotals } from '../order-parts'
+import { OrderLines, OrderTotals, PickupPanel } from '../order-parts'
 import Storefront from '../storefront'
 
 export const metadata: Metadata = {
-  title: 'Order confirmation | Belluxe Studios',
+  title: 'Order confirmation',
   robots: noIndex,
 }
 
@@ -52,9 +52,10 @@ function Confirmed({ order, owner }: { order: Order; owner: boolean }) {
         <p className="mt-4 max-w-lg text-muted">
           {pending
             ? 'We have your order and are waiting for the payment provider to confirm it. This usually takes a few seconds, and this page updates by itself.'
-            : `We have emailed a confirmation to ${owner ? order.email : maskEmail(order.email)}. We will email you again when your order ships and when it is delivered.`}
+            : `We have emailed a confirmation to ${owner ? order.email : maskEmail(order.email)}. ${order.fulfilment === 'pickup' ? 'We will email you again when your order is ready to collect from the store. Please wait for that email before you visit.' : 'We will email you again when your order ships and when it is delivered.'}`}
         </p>
         <div className="mt-5"><StatusChip status={order.status} /></div>
+        {order.fulfilment === 'pickup' && !pending && <div className="mt-4 max-w-lg"><PickupPanel order={order} /></div>}
         {pending && <PendingRefresh />}
         {modes.mail === 'mock' && !pending &&<p className="mt-5 text-sm text-muted" style={plain}>Dev mode: mail is mocked. Read the confirmation in the <Link href="/dev/outbox" className="underline underline-offset-4">dev outbox</Link>.</p>}
         <div className="mt-6 flex flex-wrap gap-3">
@@ -69,14 +70,16 @@ function Confirmed({ order, owner }: { order: Order; owner: boolean }) {
         <OrderLines lines={order.lines} compact />
         <div className="mt-2 border-t border-line pt-4"><OrderTotals order={order} /></div>
         <div className="mt-5 border-t border-line pt-4">
-          <h3 className="font-display text-xs uppercase tracking-[.18em] text-muted">Delivering to</h3>
-          <address className="mt-2 break-words text-sm not-italic leading-relaxed" style={plain}>
+          <h3 className="font-display text-xs uppercase tracking-[.18em] text-muted">{order.fulfilment === 'pickup' ? 'Store pickup' : 'Delivering to'}</h3>
+          {order.fulfilment === 'pickup'
+            ? <address className="mt-2 break-words text-sm not-italic leading-relaxed" style={plain}>Collect from<br /><span className="whitespace-pre-line font-semibold">{a.line2?.trim() || 'Belluxe Studios (the address is in your confirmation email)'}</span><br />Name on order: {order.name}</address>
+            : <address className="mt-2 break-words text-sm not-italic leading-relaxed" style={plain}>
             {order.name}<br />
             {owner ? <>{a.line1}{a.line2 ? `, ${a.line2}` : ''}<br /></> : null}
             {a.city}, {a.state}<br />
             {a.country}
-          </address>
-          {!owner && <p className="mt-2 text-xs text-muted" style={plain}>For your privacy the full address is shown only when you are signed in.</p>}
+          </address>}
+          {!owner && order.fulfilment !== 'pickup' && <p className="mt-2 text-xs text-muted" style={plain}>For your privacy the full address is shown only when you are signed in.</p>}
         </div>
       </aside>
     </div>

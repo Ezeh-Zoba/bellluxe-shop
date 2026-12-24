@@ -5,7 +5,7 @@ import { modes } from '@/lib/services'
 import { isMockResetTokenValid } from '@/lib/services/auth/mock'
 import { resetMockPassword } from './actions'
 
-export const metadata: Metadata = { title: 'Mock password reset | Belluxe Studios', robots: { index: false, follow: false } }
+export const metadata: Metadata = { title: 'Mock password reset', robots: { index: false, follow: false } }
 
 const kicker = 'font-display text-xs uppercase tracking-[.18em] text-muted'
 const btn = 'font-display uppercase inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 text-sm'

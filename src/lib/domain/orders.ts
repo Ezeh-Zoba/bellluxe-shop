@@ -2,7 +2,8 @@
 //
 //   pending -> paid | cancelled
 //   paid -> processing | cancelled | refunded
-//   processing -> shipped | cancelled | refunded
+//   processing -> shipped | ready | cancelled | refunded     (shipped = delivery orders, ready = store-pickup orders)
+//   ready -> delivered | cancelled | refunded                (delivered = collected, for a pickup order)
 //   shipped -> delivered | refunded
 //   delivered -> refunded            (cancelled and refunded are final)
 //
@@ -10,7 +11,7 @@
 import { getDb } from '@/lib/services'
 import type { Db } from '@/lib/services'
 import { trySendEmail } from '@/lib/emails/send'
-import type { EmailKind, Order, OrderLine, OrderStatus } from '@/lib/types'
+import type { EmailKind, Fulfilment, Order, OrderLine, OrderStatus, StoreSettings } from '@/lib/types'
 import { formatNaira } from '@/lib/emails/format'
 import { restoreOrderCredit, userCreditLockKey } from './credit'
 import { hasPaidBefore } from './customers'
@@ -24,15 +25,23 @@ import { cleanText } from './validation'
 export const ORDER_TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
   pending: ['paid', 'cancelled'],
   paid: ['processing', 'cancelled', 'refunded'],
-  processing: ['shipped', 'cancelled', 'refunded'],
+  processing: ['shipped', 'ready', 'cancelled', 'refunded'],
+  ready: ['delivered', 'cancelled', 'refunded'],
   shipped: ['delivered', 'refunded'],
   delivered: ['refunded'],
   cancelled: [],
   refunded: [],
 }
 
-export const allowedTransitions = (from: OrderStatus): OrderStatus[] => [...(ORDER_TRANSITIONS[from] ?? [])]
-export const canTransition = (from: OrderStatus, to: OrderStatus): boolean => (ORDER_TRANSITIONS[from] ?? []).includes(to)
+/** 'ready' only makes sense for store pickup and 'shipped' only for delivery: the other fulfilment never takes that step. */
+const fitsFulfilment = (to: OrderStatus, fulfilment: Fulfilment = 'delivery'): boolean => !((to === 'ready' && fulfilment !== 'pickup') || (to === 'shipped' && fulfilment === 'pickup'))
+
+export const allowedTransitions = (from: OrderStatus, fulfilment: Fulfilment = 'delivery'): OrderStatus[] => (ORDER_TRANSITIONS[from] ?? []).filter(to => fitsFulfilment(to, fulfilment))
+export const canTransition = (from: OrderStatus, to: OrderStatus, fulfilment: Fulfilment = 'delivery'): boolean => allowedTransitions(from, fulfilment).includes(to)
+
+/** Where and when to collect, for the emails sent to a pickup customer. Empty for delivery orders. */
+export const pickupEmailData = (order: Pick<Order, 'fulfilment'>, settings: Pick<StoreSettings, 'pickupAddress' | 'pickupHours'>): Record<string, unknown> =>
+  order.fulfilment === 'pickup' ? { pickupAddress: settings.pickupAddress, pickupHours: settings.pickupHours } : {}
 
 export type SetStatusOptions = { trackingNumber?: string; carrier?: string; note?: string }
 export type SetStatusResult = { ok: true; order: Order } | { ok: false; error: string }
@@ -77,7 +86,9 @@ export async function transitionOrder(
   internal: { silent?: boolean } = {},
 ): Promise<SetStatusResult> {
   if (order.status === status) return { ok: false, error: `Order ${order.id} is already ${status}.` }
-  if (!canTransition(order.status, status)) {
+  if (!canTransition(order.status, status, order.fulfilment)) {
+    if (status === 'ready' && order.fulfilment !== 'pickup') return { ok: false, error: 'Only store-pickup orders can be marked ready. Mark this delivery order as shipped instead.' }
+    if (status === 'shipped' && order.fulfilment === 'pickup') return { ok: false, error: 'This is a store-pickup order. Mark it ready for collection instead of shipped.' }
     return { ok: false, error: `An order that is ${order.status} cannot be changed to ${status}.` }
   }
 
@@ -115,7 +126,10 @@ export async function transitionOrder(
   const saved = await db.saveOrder(order)
 
   const mail = internal.silent ? null : statusEmail(status, saved, wasPaid)
-  if (mail) await defer(`${mail.kind}:${saved.id}`, () => trySendEmail(mail.kind, saved.email, mail.data))
+  if (mail) {
+    const extra = pickupEmailData(saved, await db.getSettings().catch(() => null) ?? { pickupAddress: '', pickupHours: '' })
+    await defer(`${mail.kind}:${saved.id}`, () => trySendEmail(mail.kind, saved.email, { ...mail.data, ...extra }))
+  }
   // Stock went back up: tell anyone waiting for these products.
   for (const slug of restockedSlugs) await defer(`restock:${slug}`, () => notifyRestock(slug))
   return { ok: true, order: saved }
@@ -123,6 +137,8 @@ export async function transitionOrder(
 
 function statusEmail(status: OrderStatus, order: Order, wasPaid: boolean): { kind: EmailKind; data: Record<string, unknown> } | null {
   switch (status) {
+    case 'ready':
+      return { kind: 'order-ready', data: { order } }
     case 'shipped':
       return { kind: 'order-shipped', data: { order } }
     case 'delivered':
@@ -276,8 +292,9 @@ export async function markOrderPaid(db: Db, order: Order, opts: { note?: string 
 
   const supportEmail = normalizeEmail(settings.supportEmail)
   await defer(`order-paid:${saved.id}`, async () => {
-    await trySendEmail('order-confirmed', saved.email, { order: saved }) // 5
-    if (isValidEmail(supportEmail)) await trySendEmail('admin-new-order', supportEmail, { order: saved }) // tell the store a paid order is waiting
+    const pickup = pickupEmailData(saved, settings)
+    await trySendEmail('order-confirmed', saved.email, { order: saved, ...pickup }) // 5
+    if (isValidEmail(supportEmail)) await trySendEmail('admin-new-order', supportEmail, { order: saved, ...pickup }) // tell the store a paid order is waiting
     else console.warn('[orders] new-order notice not sent: settings.supportEmail is not a valid email')
     if (stock.low.length === 0 && stock.failed.length === 0) return
     if (!isValidEmail(supportEmail)) {

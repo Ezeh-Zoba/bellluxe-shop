@@ -3,7 +3,7 @@
 // optional validated discount, and returns the exact lines/totals an order will be created with.
 import { getDb } from '@/lib/services'
 import { INTERNATIONAL_ERROR, shippingFor, shippingZone } from '@/lib/shipping'
-import type { OrderLine, Product } from '@/lib/types'
+import type { Fulfilment, OrderLine, Product } from '@/lib/types'
 import { creditCap } from './credit'
 import { discountAmount, validateDiscount } from './discounts'
 import { MAX_QTY, round2, stripUndefined } from './util'
@@ -19,6 +19,8 @@ export type QuoteInput = {
   useCredit?: boolean
   /** Delivery destination, used to pick the shipping zone. Without it the rest-of-Nigeria rate applies. */
   address?: { country?: string; state?: string }
+  /** 'pickup' = collect from the store: no delivery fee, no address. Anything else is a delivery. */
+  fulfilment?: Fulfilment
 }
 export type QuoteResult =
   | { ok: true; lines: OrderLine[]; subtotal: number; shipping: number; discount: number; discountCode?: string; creditUsed: number; total: number }
@@ -118,10 +120,16 @@ export async function quote(input: QuoteInput): Promise<QuoteResult> {
   const settings = await db.getSettings()
   // Zone by delivery address (no address yet = the rest-of-Nigeria rate). International is never priced here:
   // those orders are quoted by email. A threshold of 0 (or unset) means "no free-shipping offer".
-  const zone = shippingZone(input.address)
-  const zoned = shippingFor(zone, subtotal, settings)
-  if (zoned === null) return fail(INTERNATIONAL_ERROR, 'address.country')
-  const shipping = round2(zoned)
+  let shipping = 0
+  if (input.fulfilment === 'pickup') {
+    // Store pickup is free and needs no address. It can be switched off in Admin > Settings.
+    if (!settings.pickupEnabled) return fail('Store pickup is not available right now. Please choose delivery.', 'fulfilment')
+  } else {
+    const zone = shippingZone(input.address)
+    const zoned = shippingFor(zone, subtotal, settings)
+    if (zoned === null) return fail(INTERNATIONAL_ERROR, 'address.country')
+    shipping = round2(zoned)
+  }
 
   let discount = 0
   let discountCode: string | undefined

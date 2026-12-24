@@ -83,6 +83,16 @@ export function validateAddress(errors: FieldErrors, raw: unknown): Address {
   return address
 }
 
+/** Store pickup needs no address: only an optional phone number so the store can reach the customer. */
+export function validatePickupPhone(errors: FieldErrors, raw: unknown): string | undefined {
+  const phone = optionalText(errors, 'address.phone', isRecord(raw) ? raw.phone : undefined, 'Phone number', 24)
+  if (phone && !PHONE.test(phone)) {
+    errors['address.phone'] = 'Enter a valid phone number.'
+    return undefined
+  }
+  return phone
+}
+
 /**
  * Validate raw cart lines. Returns cleaned lines (same order). Errors are keyed `lines` or `lines.<i>.<field>`.
  * Duplicates are allowed here; pricing merges them.

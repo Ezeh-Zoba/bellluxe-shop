@@ -5,7 +5,7 @@ import Storefront from '../storefront'
 import TrackOrderForm from '../track-order-form'
 
 export const metadata: Metadata = {
-  title: 'Track an order | Belluxe Studios',
+  title: 'Track an order',
   description: 'Follow your Belluxe Studios order with your order number and email.',
   robots: noIndex,
 }

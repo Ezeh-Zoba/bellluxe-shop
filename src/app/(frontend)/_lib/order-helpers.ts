@@ -29,8 +29,8 @@ export const statusAt = (order: Pick<Order, 'history'>, status: Order['status'])
   [...(order.history ?? [])].reverse().find(h => h.status === status)?.at
 
 /** Expected arrival window for a shipped Nigerian order, e.g. { range: "18 to 22 Dec" }. Null when unknown. */
-export function deliveryEstimate(order: Pick<Order, 'status' | 'address' | 'history' | 'updatedAt'>): { range: string } | null {
-  if (order.status !== 'shipped') return null
+export function deliveryEstimate(order: Pick<Order, 'status' | 'address' | 'history' | 'updatedAt' | 'fulfilment'>): { range: string } | null {
+  if (order.status !== 'shipped' || order.fulfilment === 'pickup') return null
   if (!/nigeria/i.test(order.address.country)) return null
   const shipped = new Date(statusAt(order, 'shipped') ?? order.updatedAt)
   if (Number.isNaN(shipped.getTime())) return null

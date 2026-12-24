@@ -7,11 +7,11 @@
 import { products as catalogSeed, edits as campaignSeed } from '../../seed-data'
 import { shippingFor, shippingZone } from '../../shipping'
 import type {
-  Address, Campaign, ContactMessage, Discount, Newsletter, Order, OrderLine, OrderStatus, Product,
+  Address, Campaign, ContactMessage, Discount, Look, Newsletter, Order, OrderLine, OrderStatus, Product,
   Referral, StockAlert, StoreSettings, Subscriber, User,
 } from '../../types'
 
-export const SEED_VERSION = 2
+export const SEED_VERSION = 3
 
 /** Mock sign-in credentials (see docs/mock-contract.md). Passwords are hashed by auth/mock.ts. */
 export const MOCK_ACCOUNTS = [
@@ -22,6 +22,7 @@ export const MOCK_ACCOUNTS = [
 export type MockState = {
   products: Product[]
   campaigns: Campaign[]
+  looks: Look[]
   orders: Order[]
   users: User[]
   subscribers: Subscriber[]
@@ -94,6 +95,9 @@ export const defaultSettings = (): StoreSettings => ({
   supportEmail: 'belluxemedia@gmail.com',
   instagramUrl: 'https://www.instagram.com/__belluxe',
   homeVideoUrl: '',
+  pickupEnabled: true,
+  pickupAddress: '',
+  pickupHours: '',
 })
 
 /**
@@ -106,6 +110,19 @@ export function normalizeSettings(raw: Partial<StoreSettings> & { shippingFlat?:
   const next: StoreSettings = { ...base, ...rest }
   if (typeof rest.shippingNigeria !== 'number' && typeof shippingFlat === 'number') next.shippingNigeria = shippingFlat
   return next
+}
+
+// ---------------------------------------------------------------------------
+// Lookbook
+// ---------------------------------------------------------------------------
+/** Sample outfits over the sample catalogue. Admin -> Looks edits them; a real store replaces these with its own. */
+export function seedLooks(): Look[] {
+  const look = (position: number, slug: string, title: string, note: string, products: string[]): Look => ({ slug, title, note, image: null, products, published: true, position })
+  return [
+    look(0, 'studio-night', 'Studio Night', 'A heavy graphic tee with a red snapback. Loud on top, easy everywhere else.', ['belluxe-studios', 'snapback-hat']),
+    look(1, 'rugby-sunday', 'Rugby Sunday', 'Striped rugby polo, relaxed bucket hat. Weekend structure without trying.', ['blx-stripe-rugby-polo', 'lightweight-cotton-bucket-hat']),
+    look(2, 'edition-two', 'Edition Two', 'The Edition 02 tee, finished with a cap and a bucket hat for range.', ['belluxe-studios-2', 'snapback-hat', 'lightweight-cotton-bucket-hat']),
+  ]
 }
 
 // ---------------------------------------------------------------------------
@@ -208,7 +225,7 @@ function seedOrders(now: number, products: Product[], settings: StoreSettings): 
       }))
     }
 
-    const paidThrough = ['paid', 'processing', 'shipped', 'delivered'].includes(spec.status)
+    const paidThrough = ['paid', 'processing', 'ready', 'shipped', 'delivered'].includes(spec.status)
     return {
       id,
       userId: spec.buyer.userId,
@@ -329,6 +346,7 @@ export function buildSeed(now: number = Date.now()): MockState {
   return {
     products,
     campaigns: structuredClone(campaignSeed),
+    looks: seedLooks(),
     orders,
     users: seedUsers(now),
     subscribers,

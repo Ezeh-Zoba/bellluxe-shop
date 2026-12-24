@@ -29,7 +29,7 @@ function cleanLines(input: unknown): QuoteLineInput[] {
   })
 }
 
-export async function previewQuoteAction(input: { lines: QuoteLineInput[]; discountCode?: string; email?: string; useCredit?: boolean; address?: { country?: string; state?: string } }): Promise<QuotePreview> {
+export async function previewQuoteAction(input: { lines: QuoteLineInput[]; discountCode?: string; email?: string; useCredit?: boolean; address?: { country?: string; state?: string }; fulfilment?: 'delivery' | 'pickup' }): Promise<QuotePreview> {
   const lines = cleanLines(input?.lines)
   if (!lines.length) return { ok: false, error: 'Your bag is empty.' }
   const discountCode = typeof input.discountCode === 'string' ? input.discountCode.trim().slice(0, 40) : ''
@@ -46,6 +46,7 @@ export async function previewQuoteAction(input: { lines: QuoteLineInput[]; disco
     email: typedEmail || session?.email || undefined,
     userId: session?.userId ?? null,
     address,
+    fulfilment: input.fulfilment === 'pickup' ? 'pickup' : 'delivery',
     // Credit only ever applies to a signed-in account; the domain caps it at what the order costs.
     useCredit: Boolean(session && input.useCredit === true),
   })

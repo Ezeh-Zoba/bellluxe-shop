@@ -9,7 +9,7 @@ import AccountShell, { Card } from '../../account-shell'
 import Storefront from '../../storefront'
 
 export const metadata: Metadata = {
-  title: 'Addresses | Belluxe Studios',
+  title: 'Addresses',
   description: 'Your saved Belluxe Studios delivery addresses.',
   robots: noIndex,
 }

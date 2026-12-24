@@ -3,7 +3,7 @@
 // Form primitives shared by the auth, account and checkout screens: labelled inputs with inline,
 // accessible errors (aria-invalid + aria-describedby + role="alert").
 import { useEffect, useId, useState, type ChangeEvent, type ReactNode, type RefObject } from 'react'
-import { inputClass, plain } from './ui'
+import { checkClass, inputClass, plain, selectClass, textareaClass } from './ui'
 
 type InputProps = {
   name: string
@@ -90,6 +90,18 @@ export function PasswordField({ name, label, autoComplete, error, hint }: Pick<I
 
 export type SelectOption = string | { value: string; label: string }
 
+/** A bare native select with the shared control box and one chevron. `pill` is the rounded toolbar variant (same height). */
+export function SelectControl({ id, name, autoComplete, value, defaultValue, onChange, invalid, describedBy, label, pill, className = '', children }: {
+  id?: string; name?: string; autoComplete?: string; value?: string; defaultValue?: string; onChange?: (e: ChangeEvent<HTMLSelectElement>) => void
+  invalid?: boolean; describedBy?: string; label?: string; pill?: boolean; className?: string; children: ReactNode
+}) {
+  return <div className={`relative ${className}`}>
+    <select id={id} name={name} autoComplete={autoComplete} aria-label={label} {...(value !== undefined ? { value } : { defaultValue })} onChange={onChange}
+      aria-invalid={invalid ? true : undefined} aria-describedby={describedBy} className={`${selectClass} ${pill ? 'rounded-full pl-4' : ''}`}>{children}</select>
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted"><path d="M6 9l6 6 6-6" /></svg>
+  </div>
+}
+
 /** Native select with the same label, box and message slots as TextField, plus one chevron so every dropdown looks alike. */
 export function SelectField({ name, label, options, placeholder, autoComplete, optional, defaultValue, value, onChange, error, hint }: {
   name?: string; label: string; options: SelectOption[]
@@ -102,22 +114,34 @@ export function SelectField({ name, label, options, placeholder, autoComplete, o
   const id = useId()
   return <div className="grid min-w-0 content-start gap-1.5">
     <label htmlFor={id} className="text-sm font-semibold">{label}{optional && <span className="ml-1.5 text-xs text-muted" style={plain}>optional</span>}</label>
-    <div className="relative">
-      <select
-        id={id}
-        name={name}
-        autoComplete={autoComplete}
-        {...(value !== undefined ? { value, onChange } : { defaultValue })}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, error, hint)}
-        className={`${inputClass} cursor-pointer appearance-none pr-10`}>
-        {placeholder !== undefined && <option value="">{placeholder}</option>}
-        {options.map(o => { const v = typeof o === 'string' ? o : o.value; return <option key={v} value={v}>{typeof o === 'string' ? o : o.label}</option> })}
-      </select>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted"><path d="M6 9l6 6 6-6" /></svg>
-    </div>
+    <SelectControl id={id} name={name} autoComplete={autoComplete} value={value} defaultValue={value === undefined ? defaultValue : undefined} onChange={onChange} invalid={Boolean(error)} describedBy={describedBy(id, error, hint)}>
+      {placeholder !== undefined && <option value="">{placeholder}</option>}
+      {options.map(o => { const v = typeof o === 'string' ? o : o.value; return <option key={v} value={v}>{typeof o === 'string' ? o : o.label}</option> })}
+    </SelectControl>
     <Messages id={id} error={error} hint={hint} />
   </div>
+}
+
+/** Multi-line text with the same label, box and message slots as TextField. */
+export function TextAreaField({ name, label, rows = 4, maxLength, placeholder, optional, error, hint, defaultValue, value, onChange }: {
+  name: string; label: string; rows?: number; maxLength?: number; placeholder?: string; optional?: boolean; error?: string; hint?: ReactNode
+  defaultValue?: string; value?: string; onChange?: (e: ChangeEvent<HTMLTextAreaElement>) => void
+}) {
+  const id = useId()
+  return <div className="grid min-w-0 content-start gap-1.5">
+    <label htmlFor={id} className="text-sm font-semibold">{label}{optional && <span className="ml-1.5 text-xs text-muted" style={plain}>optional</span>}</label>
+    <textarea id={id} name={name} rows={rows} maxLength={maxLength} placeholder={placeholder} {...(value !== undefined ? { value, onChange } : { defaultValue })}
+      aria-invalid={error ? true : undefined} aria-describedby={describedBy(id, error, hint)} className={textareaClass} />
+    <Messages id={id} error={error} hint={hint} />
+  </div>
+}
+
+/** Checkbox row: the whole row is a 44px tap target. */
+export function CheckField({ name, label, hint, checked, onChange, defaultChecked }: { name?: string; label: ReactNode; hint?: ReactNode; checked?: boolean; defaultChecked?: boolean; onChange?: (e: ChangeEvent<HTMLInputElement>) => void }) {
+  return <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-sm" style={plain}>
+    <input type="checkbox" name={name} {...(checked !== undefined ? { checked, onChange } : { defaultChecked, onChange })} className={`mt-0.5 ${checkClass}`} />
+    <span>{label}{hint && <span className="block text-xs text-muted">{hint}</span>}</span>
+  </label>
 }
 
 export function FormNotice({ kind, children }: { kind: 'error' | 'success' | 'info'; children: ReactNode }) {

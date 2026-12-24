@@ -10,8 +10,8 @@ export const MAX_LINES = 20
 /** A product at or below this many units triggers the low-stock admin alert. */
 export const LOW_STOCK_THRESHOLD = 3
 /** Statuses that count as a completed sale (revenue, order counts, "has paid before"). */
-export const PAID_STATUSES: readonly OrderStatus[] = ['paid', 'processing', 'shipped', 'delivered']
-export const ALL_STATUSES: readonly OrderStatus[] = ['pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded']
+export const PAID_STATUSES: readonly OrderStatus[] = ['paid', 'processing', 'ready', 'shipped', 'delivered']
+export const ALL_STATUSES: readonly OrderStatus[] = ['pending', 'paid', 'processing', 'ready', 'shipped', 'delivered', 'cancelled', 'refunded']
 
 export const nowIso = (): string => new Date().toISOString()
 

@@ -10,8 +10,11 @@ export type { Photo, Item, Campaign, Variant } from './seed-data'
 
 export const getStore = async () => {
   const db = await getDb()
-  const [products, edits] = await Promise.all([db.listProducts(), db.listCampaigns()])
-  return { products, edits }
+  const [products, edits, allLooks] = await Promise.all([db.listProducts(), db.listCampaigns(), db.listLooks()])
+  // Drafts stay private. The Lookbook also drops pieces that are gone or archived and any look left with fewer than two.
+  const live = new Set(products.filter(p => p.availability !== 'archive').map(p => p.slug))
+  const looks = allLooks.filter(l => l.published && l.products.filter(s => live.has(s)).length >= 2)
+  return { products, edits, looks }
 }
 
 export const getProduct = async (slug: string) => (await getDb()).getProduct(slug)

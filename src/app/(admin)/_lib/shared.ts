@@ -11,7 +11,7 @@ export type ActionResult<T extends object = object> =
 /* ---------- constants ---------- */
 export const LOW_STOCK_THRESHOLD = 3
 export const STORE_TZ = 'Africa/Lagos'
-export const ORDER_STATUSES: OrderStatus[] = ['pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded']
+export const ORDER_STATUSES: OrderStatus[] = ['pending', 'paid', 'processing', 'ready', 'shipped', 'delivered', 'cancelled', 'refunded']
 export const STANDARD_SIZES = ['S', 'M', 'L', 'XL', 'XXL']
 export const DEFAULT_CATEGORIES = ['Shirts', 'Tees', 'Casual', 'Accessories']
 
@@ -42,7 +42,8 @@ export const dayLabel = (ymd: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.
 export const isAbandoned = (o: Pick<Order, 'status' | 'history'>) =>
   o.status === 'pending' || (o.status === 'cancelled' && !o.history.some(h => h.status === 'paid'))
 
-export const statusLabel = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+/** `fulfilment` only changes 'delivered' (a pickup order is "Collected") and 'ready' ("Ready for pickup"). */
+export const statusLabel = (s: string, fulfilment?: string) => s === 'ready' ? 'Ready for pickup' : s === 'delivered' && fulfilment === 'pickup' ? 'Collected' : s.charAt(0).toUpperCase() + s.slice(1)
 export const newestFirst = <T extends { createdAt: string }>(list: T[]) => [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
 /* ---------- image uploads ---------- */
@@ -158,7 +159,8 @@ export type ProductInput = {
   stock: string
 }
 export type CollectionInput = { slug: string; title: string; eyebrow: string; description: string; imageUrl: string; imageAlt: string; hero: boolean }
-export type SettingsInput = { shippingLagos: string; shippingNigeria: string; internationalNote: string; freeShippingThreshold: string; newsletterDiscountPercent: string; referralReward: string; supportEmail: string; instagramUrl: string; homeVideoUrl: string }
+export type SettingsInput = { shippingLagos: string; shippingNigeria: string; internationalNote: string; freeShippingThreshold: string; newsletterDiscountPercent: string; referralReward: string; supportEmail: string; instagramUrl: string; homeVideoUrl: string; pickupEnabled: string; pickupAddress: string; pickupHours: string }
+export type LookInput = { slug: string; title: string; note: string; imageUrl: string; imageAlt: string; products: string[]; published: boolean }
 export type DiscountInput = { code: string; type: 'percent' | 'fixed'; value: string; email: string; singleUse: boolean; firstOrderOnly: boolean; expiresOn: string }
 export type NewsletterInput = { id: string | null; subject: string; preview: string; blocks: NlBlock[] }
 export type OrderStatusInput = { trackingNumber?: string; carrier?: string; note?: string }

@@ -3,9 +3,10 @@
 import Link from 'next/link'
 import CopyButton from '@/components/copy-button'
 import { money } from '@/components/money'
+import { FormNotice } from '@/components/form-fields'
 import { StatusChip } from '@/components/status-chip'
 import { outline, plain, primary } from '@/components/ui'
-import type { Order, OrderLine, OrderStatus, Product } from '@/lib/types'
+import type { Fulfilment, Order, OrderLine, OrderStatus, Product } from '@/lib/types'
 import { formatDay, formatStamp } from './_lib/format'
 import { deliveryEstimate, formatShort, planReorder, statusAt } from './_lib/order-helpers'
 import { ReorderButton } from './reorder-button'
@@ -36,10 +37,10 @@ function Row({ label, value }: { label: string; value: string }) {
   return <div className="flex justify-between gap-4"><dt className="text-muted">{label}</dt><dd>{value}</dd></div>
 }
 
-export function OrderTotals({ order }: { order: Pick<Order, 'subtotal' | 'shipping' | 'discount' | 'discountCode' | 'total' | 'creditUsed'> }) {
+export function OrderTotals({ order }: { order: Pick<Order, 'subtotal' | 'shipping' | 'discount' | 'discountCode' | 'total' | 'creditUsed' | 'fulfilment'> }) {
   return <dl className="grid gap-1.5 text-sm" style={plain}>
     <Row label="Subtotal" value={money(order.subtotal)} />
-    <Row label="Shipping" value={order.shipping > 0 ? money(order.shipping) : 'Free'} />
+    <Row label={order.fulfilment === 'pickup' ? 'Store pickup' : 'Shipping'} value={order.shipping > 0 ? money(order.shipping) : 'Free'} />
     {order.discount > 0 && <Row label={`Discount${order.discountCode ? ` (${order.discountCode})` : ''}`} value={`-${money(order.discount)}`} />}
     {(order.creditUsed ?? 0) > 0 && <Row label="Referral credit" value={`-${money(order.creditUsed ?? 0)}`} />}
     <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-line pt-2"><dt className="font-display uppercase">Total</dt><dd className="font-editorial text-xl">{money(order.total)}</dd></div>
@@ -55,14 +56,24 @@ const FLOW: { status: OrderStatus; title: string; hint: string }[] = [
   { status: 'shipped', title: 'Shipped', hint: 'On its way to you.' },
   { status: 'delivered', title: 'Delivered', hint: 'Arrives at your door.' },
 ]
+// Store pickup swaps the courier steps for "ready" and "collected". Same statuses underneath, so history and emails line up.
+const PICKUP_FLOW: typeof FLOW = [
+  { status: 'pending', title: 'Order placed', hint: 'We received your order.' },
+  { status: 'paid', title: 'Payment confirmed', hint: 'Your payment went through.' },
+  { status: 'processing', title: 'Preparing your order', hint: 'We are packing your items.' },
+  { status: 'ready', title: 'Ready for pickup', hint: 'We will email you when it is ready.' },
+  { status: 'delivered', title: 'Collected', hint: 'You collected it from the store.' },
+]
+const flowFor = (f?: Fulfilment) => (f === 'pickup' ? PICKUP_FLOW : FLOW)
 
 type StepState = 'done' | 'current' | 'todo' | 'stopped'
 type Step = { key: string; title: string; hint: string; at?: string; note?: string; state: StepState }
 
 /** What the timeline needs: works for a full Order and for the guest-safe PublicOrder (history without notes). */
-export type TimelineOrder = Pick<Order, 'status' | 'createdAt' | 'updatedAt'> & { history: { status: OrderStatus; at: string; note?: string }[] }
+export type TimelineOrder = Pick<Order, 'status' | 'createdAt' | 'updatedAt'> & { fulfilment?: Fulfilment } & { history: { status: OrderStatus; at: string; note?: string }[] }
 
 export function buildSteps(order: TimelineOrder): Step[] {
+  const FLOW = flowFor(order.fulfilment)
   const at = new Map<OrderStatus, string>()
   const notes = new Map<OrderStatus, string>()
   for (const h of order.history ?? []) {
@@ -163,7 +174,7 @@ export function OrderProgress({ order }: { order: TimelineOrder }) {
 }
 
 /** One line that answers "where is my order?": "Shipped 16 Dec · expected 18 to 22 Dec". */
-export function statusSummary(order: Pick<Order, 'status' | 'address' | 'history' | 'updatedAt' | 'createdAt'>): string {
+export function statusSummary(order: Pick<Order, 'status' | 'address' | 'history' | 'updatedAt' | 'createdAt' | 'fulfilment'>): string {
   const day = formatShort(statusAt(order, order.status) ?? (order.status === 'pending' ? order.createdAt : order.updatedAt))
   const on = day ? ` ${day}` : ''
   switch (order.status) {
@@ -171,11 +182,24 @@ export function statusSummary(order: Pick<Order, 'status' | 'address' | 'history
     case 'paid': return `Paid${on} · we will start preparing it shortly`
     case 'processing': return `Being prepared${day ? ` since ${day}` : ''}`
     case 'shipped': { const eta = deliveryEstimate(order); return `Shipped${on}${eta ? ` · expected ${eta.range}` : ''}` }
-    case 'delivered': return `Delivered${on}`
+    case 'ready': return `Ready for collection${on} · we have emailed you`
+    case 'delivered': return `${order.fulfilment === 'pickup' ? 'Collected' : 'Delivered'}${on}`
     case 'cancelled': return `Cancelled${on}`
     case 'refunded': return `Refunded${on}`
     default: return ''
   }
+}
+
+/** Store pickup guidance: what to do now, and a clear "ready" banner once the store has packed the order. */
+export function PickupPanel({ order }: { order: Pick<Order, 'status' | 'address' | 'fulfilment'> }) {
+  if (order.fulfilment !== 'pickup' || order.status === 'delivered' || order.status === 'cancelled' || order.status === 'refunded') return null
+  const where = order.address.line2?.trim()
+  if (order.status === 'ready') return <div role="status" className="rounded-3xl border border-ok/40 bg-ok/10 p-4 sm:p-5" style={plain}>
+    <p className="font-editorial text-xl text-ok">Your order is ready for collection</p>
+    <p className="mt-1 text-sm">{where ? <>Collect it from <span className="whitespace-pre-line font-semibold">{where}</span>. </> : 'Check your email for the pickup address. '}Please bring your order number.</p>
+  </div>
+  if (order.status === 'pending') return null
+  return <FormNotice kind="info">Store pickup. We will email you when your order is ready. Please wait for that email before visiting the store.</FormNotice>
 }
 
 export function TrackingBlock({ order }: { order: Pick<Order, 'trackingNumber' | 'carrier' | 'status'> }) {
@@ -215,6 +239,7 @@ export function OrderCard({ order, products }: { order: Order; products?: Produc
         <span className="text-xs text-muted">Total</span>
         <span className="font-editorial text-2xl">{money(order.total)}</span>
       </div>
+      {order.status === 'ready' && order.fulfilment === 'pickup' && <p className="text-sm text-ok" style={{ ...plain, fontWeight: 600 }}>Ready for collection</p>}
       {order.trackingNumber && <p className="break-all text-xs text-muted" style={plain}>Tracking {order.trackingNumber}</p>}
       <div className="flex flex-wrap items-start gap-2 sm:justify-end">
         <Link href={href} className={`${active ? primary : outline} flex-1 px-5 sm:flex-none`}>{active ? 'Track order' : 'View order'}</Link>

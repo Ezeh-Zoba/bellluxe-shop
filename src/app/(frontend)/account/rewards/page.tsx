@@ -11,7 +11,7 @@ import RewardsPanel from '../../rewards-panel'
 import Storefront from '../../storefront'
 
 export const metadata: Metadata = {
-  title: 'Rewards | Belluxe Studios',
+  title: 'Rewards',
   description: 'Your Belluxe Studios welcome offer, reward credit and referral link.',
   robots: noIndex,
 }

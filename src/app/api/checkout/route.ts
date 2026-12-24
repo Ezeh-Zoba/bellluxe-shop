@@ -1,5 +1,5 @@
 // POST /api/checkout
-// Body: { lines: [{ slug, color?, size?, qty }], email, name, address: { line1, line2?, city, state, country, phone? }, discountCode?, useCredit?, gift?, note? }
+// Body: { lines: [{ slug, color?, size?, qty }], email, name, fulfilment?: 'delivery' | 'pickup', address: { line1, line2?, city, state, country, phone? } (pickup: only phone, optional), discountCode?, useCredit?, gift?, note? }
 // 200 { ok: true, orderId, checkoutUrl, creditUsed, total }  -> send the browser to checkoutUrl to pay
 //     creditUsed = referral credit (NGN) applied to this order (0 for guests / when not requested); total = amount to pay
 // 422 { ok: false, error, fieldErrors }   -> keys: email, name, address.<field>, lines, lines.<i>.<field>, discountCode, note
@@ -42,6 +42,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       email: d.email as string,
       name: d.name as string,
       address: d.address as PlaceOrderInput['address'],
+      fulfilment: d.fulfilment === 'pickup' ? 'pickup' : 'delivery',
       discountCode: d.discountCode as string | undefined,
       gift: d.gift === true,
       note: d.note as string | undefined, // plain text, validated and length-limited by placeOrder

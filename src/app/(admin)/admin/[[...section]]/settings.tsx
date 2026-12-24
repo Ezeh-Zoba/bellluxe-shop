@@ -7,7 +7,7 @@ import type { StoreSettings } from '@/lib/types'
 import { money, type SettingsInput } from '../../_lib/shared'
 import { SubmitButton } from '@/components/spinner'
 import { saveSettingsAction } from './actions'
-import { Field, fieldClass, Notice, nm, PageHead, useAction, useToast } from './ui'
+import { Field, fieldClass, Notice, nm, PageHead, Switch, useAction, useToast } from './ui'
 
 const SERVICES: { key: string; name: string; live: string; mock: string; env: string }[] = [
   { key: 'data', name: 'Database', live: 'Products, orders, customers and subscribers are stored safely online.', mock: 'Using built-in sample data. Nothing is stored in a real database yet.', env: 'DATA_MODE' },
@@ -33,6 +33,7 @@ const toForm = (s: StoreSettings): SettingsInput => ({
   shippingLagos: String(s.shippingLagos), shippingNigeria: String(s.shippingNigeria), internationalNote: s.internationalNote, freeShippingThreshold: String(s.freeShippingThreshold),
   newsletterDiscountPercent: String(s.newsletterDiscountPercent), referralReward: String(s.referralReward), supportEmail: s.supportEmail,
   instagramUrl: s.instagramUrl ?? '', homeVideoUrl: s.homeVideoUrl ?? '',
+  pickupEnabled: String(s.pickupEnabled), pickupAddress: s.pickupAddress, pickupHours: s.pickupHours,
 })
 
 export default function Settings({ settings, services }: { settings: StoreSettings; services: Record<string, 'mock' | 'live'> }) {
@@ -53,7 +54,7 @@ export default function Settings({ settings, services }: { settings: StoreSettin
     const r = await run(() => saveSettingsAction(f), 'Settings saved')
     if (r?.ok) { // show the values the way the server stored them (numbers without commas, email in lower case)
       const num = (v: string) => v.trim().replace(/[,\s₦]/g, '')
-      setF(x => ({ shippingLagos: num(x.shippingLagos), shippingNigeria: num(x.shippingNigeria), internationalNote: x.internationalNote.trim(), freeShippingThreshold: num(x.freeShippingThreshold), newsletterDiscountPercent: num(x.newsletterDiscountPercent), referralReward: num(x.referralReward), supportEmail: x.supportEmail.trim().toLowerCase(), instagramUrl: x.instagramUrl.trim(), homeVideoUrl: x.homeVideoUrl.trim() }))
+      setF(x => ({ shippingLagos: num(x.shippingLagos), shippingNigeria: num(x.shippingNigeria), internationalNote: x.internationalNote.trim(), freeShippingThreshold: num(x.freeShippingThreshold), newsletterDiscountPercent: num(x.newsletterDiscountPercent), referralReward: num(x.referralReward), supportEmail: x.supportEmail.trim().toLowerCase(), instagramUrl: x.instagramUrl.trim(), homeVideoUrl: x.homeVideoUrl.trim(), pickupEnabled: x.pickupEnabled, pickupAddress: x.pickupAddress.trim(), pickupHours: x.pickupHours.trim() }))
     } else if (r && !r.ok) {
       setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? 'Some fields need fixing. They are marked below.')
       if (r.fieldErrors) toast(r.error ?? 'Some fields need fixing. They are marked below.', 'error') // useAction only toasts errors that have no field errors
@@ -72,6 +73,13 @@ export default function Settings({ settings, services }: { settings: StoreSettin
         </div>
         <Field label="International delivery note" hint="Shown to customers who choose an address outside Nigeria. International orders are not sold at checkout; they are quoted by email to the support email below." error={errors.internationalNote}>
           <textarea rows={3} maxLength={400} className={fieldClass} value={f.internationalNote} aria-invalid={errors.internationalNote ? true : undefined} onChange={e => up({ internationalNote: e.target.value })} /></Field>
+      </Section>
+      <Section title="Store pickup" desc="Customers can choose to collect their order from the store instead of paying for delivery. Pickup is always free.">
+        <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-semibold">Offer store pickup at checkout<Switch on={f.pickupEnabled === 'true'} onChange={v => up({ pickupEnabled: String(v) })} label="Offer store pickup at checkout" /></label>
+        <Field label="Pickup address" hint="Shown at checkout and in the order emails. If you leave it empty, customers are told you will confirm the address by email." error={errors.pickupAddress}>
+          <textarea rows={2} maxLength={200} className={fieldClass} value={f.pickupAddress} aria-invalid={errors.pickupAddress ? true : undefined} onChange={e => up({ pickupAddress: e.target.value })} /></Field>
+        <Field label="Opening hours" hint="For example Monday to Saturday, 10am to 6pm. Optional." error={errors.pickupHours}>
+          <input className={fieldClass} maxLength={200} value={f.pickupHours} aria-invalid={errors.pickupHours ? true : undefined} onChange={e => up({ pickupHours: e.target.value })} /></Field>
       </Section>
       <Section title="Offers">
         <div className="grid gap-4 sm:grid-cols-2">

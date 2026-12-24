@@ -6,7 +6,8 @@
 // Phones and tablets keep the two-column grid, since there is no hover on touch screens.
 import Image from 'next/image'
 import Link from 'next/link'
-import { kicker, outline, pageWidth } from '@/components/ui'
+import { outline, pageWidth } from '@/components/ui'
+import { SectionHead } from './section-head'
 import { instagramHandle } from '@/lib/video-embed'
 
 const DEFAULT_INSTAGRAM = 'https://www.instagram.com/__belluxe'
@@ -22,7 +23,10 @@ export function InstagramGlyph({ size = 20, className }: { size?: number; classN
   return <svg aria-hidden="true" className={className} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.3" cy="6.7" r=".7" fill="currentColor" stroke="none" /></svg>
 }
 
-export function BrandGallery({ id, eyebrow = 'The Gallery', title = 'In the field', text = 'Stripes, open country and white horses. Stills from the Belluxe Studios shoot.', cta = true, instagramUrl }: {
+export function BrandGallery({ id, eyebrow = 'The Gallery', title = 'In the field', text = 'Stripes, open country and white horses. Stills from the Belluxe Studios shoot.', cta = true, instagramUrl, tone = 'plain', index }: {
+  /** `soft` lays the section on a faint brand-blue band (used on the home page to set it apart from its neighbours). */
+  tone?: 'plain' | 'soft'
+  index?: string
   id?: string
   eyebrow?: string
   title?: string
@@ -34,13 +38,12 @@ export function BrandGallery({ id, eyebrow = 'The Gallery', title = 'In the fiel
 }) {
   const ig = instagramUrl || DEFAULT_INSTAGRAM
   const handle = instagramHandle(ig)
-  return <section id={id} aria-labelledby={`${id ?? 'brand-gallery'}-title`} className={`${pageWidth} py-16 sm:py-24`}>
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4 sm:mb-10">
-      <div className="max-w-xl">
-        <p className={`${kicker} text-muted`}>{eyebrow}</p>
-        <h2 id={`${id ?? 'brand-gallery'}-title`} className="mt-3 font-editorial text-4xl leading-[1] sm:text-6xl">{title}</h2>
+  return <section id={id} aria-labelledby={`${id ?? 'brand-gallery'}-title`} className={tone === 'soft' ? 'border-y border-line bg-brand-soft' : ''}>
+   <div className={`${pageWidth} py-12 sm:py-20`}>
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-10">
+      <SectionHead className="max-w-xl" index={index} eyebrow={eyebrow} id={`${id ?? 'brand-gallery'}-title`} title={title}>
         <p className="mt-4 text-sm leading-relaxed text-muted sm:text-base">{text}</p>
-      </div>
+      </SectionHead>
       <div className="flex flex-wrap gap-3">
         <a href={ig} target="_blank" rel="noopener noreferrer" className={outline}><InstagramGlyph />Follow {handle}<span className="sr-only"> on Instagram (opens in a new tab)</span></a>
         {cta && <Link href="/shop" className={outline}>Shop the collection</Link>}
@@ -63,6 +66,7 @@ export function BrandGallery({ id, eyebrow = 'The Gallery', title = 'In the fiel
         </a>
       </li>)}
     </ul>
+   </div>
   </section>
 }
 

@@ -19,6 +19,8 @@
 //   back-in-stock       { name, slug, color?, size?, image? }   (links to `${site}/shop/<slug>`)
 //   contact-message     { name, email, subject?, message, messageId? }   (sent to the store, not the customer)
 //   admin-new-order     { order }                      (sent to the store when an order is paid)
+// order-ready         { order, pickupAddress?, pickupHours? }   (store pickup only: "ready to collect")
+// Pickup orders also take pickupAddress / pickupHours on order-confirmed, order-ready, order-delivered and admin-new-order.
 // Optional on every kind: siteUrl, supportEmail.
 import type { Address, EmailKind, Order } from '@/lib/types'
 import { escapeHtml as esc, formatDate, formatNaira, formatNairaHtml } from './format'
@@ -67,6 +69,9 @@ function imageUrl(src: string | undefined, ctx: Ctx): string | null {
   const abs = src.startsWith('/') ? `${ctx.site}${src}` : src
   return /^https?:\/\//i.test(abs) ? abs : null
 }
+
+const isPickup = (o: Pick<Order, 'fulfilment'>): boolean => o.fulfilment === 'pickup'
+const pickupLines = (d: EmailData): string[] => [str(d, 'pickupAddress'), str(d, 'pickupHours') && `Opening hours: ${str(d, 'pickupHours')}`].filter((v): v is string => !!v)
 
 const addressLines = (name: string, a: Address): string[] =>
   [name, a?.line1, a?.line2, [a?.city, a?.state].filter(Boolean).join(', '), a?.country, a?.phone].filter((v): v is string => !!v && !!v.trim())
@@ -122,13 +127,20 @@ function totalsHtml(order: Order): string {
     `<tr><td style="padding:${strong ? '12px' : '5px'} 0 ${strong ? '0' : '5px'};${strong ? `border-top:1px solid ${C.ink};` : ''}font-family:${SANS};font-size:${strong ? 16 : 14}px;${strong ? 'font-weight:bold;' : ''}color:${strong ? C.ink : C.muted};">${name}</td><td align="right" style="padding:${strong ? '12px' : '5px'} 0 ${strong ? '0' : '5px'};${strong ? `border-top:1px solid ${C.ink};` : ''}font-family:${SANS};font-size:${strong ? 16 : 14}px;${strong ? 'font-weight:bold;' : ''}color:${C.ink};white-space:nowrap;">${value}</td></tr>`
   const rows = [row('Subtotal', formatNairaHtml(order.subtotal))]
   if (order.discount > 0) rows.push(row(`Discount${order.discountCode ? ` (${esc(order.discountCode)})` : ''}`, `&minus;${formatNairaHtml(order.discount)}`))
-  rows.push(row('Shipping', order.shipping > 0 ? formatNairaHtml(order.shipping) : 'Free'))
+  rows.push(row(isPickup(order) ? 'Store pickup' : 'Shipping', order.shipping > 0 ? formatNairaHtml(order.shipping) : 'Free'))
   if ((order.creditUsed ?? 0) > 0) rows.push(row('Referral credit', `&minus;${formatNairaHtml(order.creditUsed ?? 0)}`))
   rows.push(row('Total', formatNairaHtml(order.total), true))
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:10px 0 24px;">${rows.join('')}</table>`
 }
 
-function addressHtml(order: Order, title = 'Shipping to'): string {
+/** Delivery orders show the address; pickup orders show where to collect (or that we will confirm it). */
+function addressHtml(order: Order, title = 'Shipping to', d: EmailData = {}): string {
+  if (isPickup(order)) {
+    const where = pickupLines(d)
+    const phone = order.address?.phone
+    const lines = [...(where.length ? where : ['We will confirm the pickup address in your ready-to-collect email.']), ...(phone ? [`Contact: ${phone}`] : [])]
+    return `${label(title === 'Shipping to' || title === 'Delivering to' ? 'Collect from' : 'Pickup order')}${para(lines.map(esc).join('<br>'), { mb: 22 })}`
+  }
   const lines = addressLines(order.name, order.address).map(esc).join('<br>')
   return `${label(title)}${para(lines, { mb: 22 })}`
 }
@@ -152,11 +164,13 @@ const T = {
   totals: (order: Order): string[] => [
     `Subtotal: ${formatNaira(order.subtotal)}`,
     ...(order.discount > 0 ? [`Discount${order.discountCode ? ` (${order.discountCode})` : ''}: -${formatNaira(order.discount)}`] : []),
-    `Shipping: ${order.shipping > 0 ? formatNaira(order.shipping) : 'Free'}`,
+    `${isPickup(order) ? 'Store pickup' : 'Shipping'}: ${order.shipping > 0 ? formatNaira(order.shipping) : 'Free'}`,
     ...((order.creditUsed ?? 0) > 0 ? [`Referral credit: -${formatNaira(order.creditUsed ?? 0)}`] : []),
     `Total: ${formatNaira(order.total)}`,
   ],
-  address: (order: Order, title = 'Shipping to'): string[] => [title.toUpperCase(), ...addressLines(order.name, order.address)],
+  address: (order: Order, title = 'Shipping to', d: EmailData = {}): string[] => isPickup(order)
+    ? [(title === 'Shipping to' || title === 'Delivering to' ? 'Collect from' : 'Pickup order').toUpperCase(), ...(pickupLines(d).length ? pickupLines(d) : ['We will confirm the pickup address in your ready-to-collect email.']), ...(order.address?.phone ? [`Contact: ${order.address.phone}`] : [])]
+    : [title.toUpperCase(), ...addressLines(order.name, order.address)],
   tracking: (order: Order): string[] => [
     ...(order.carrier ? [`Carrier: ${order.carrier}`] : []),
     ...(order.trackingNumber ? [`Tracking number: ${order.trackingNumber}`] : []),
@@ -386,18 +400,19 @@ const builders: Record<EmailKind, Builder> = {
       body:
         eyebrow(`Order ${order.id}`) +
         heading('Thank you for your order') +
-        para(esc(greet(first, 'Your payment was successful and your order is confirmed. We will email you again as soon as it ships.'))) +
+        para(esc(greet(first, isPickup(order) ? 'Your payment was successful and your order is confirmed. We will email you again as soon as it is ready to collect.' : 'Your payment was successful and your order is confirmed. We will email you again as soon as it ships.'))) +
+        (isPickup(order) ? notice('<strong>Please wait for our "ready to collect" email before you visit the store.</strong> We are preparing your order now, and it may not be at the store until then.') : '') +
         small(`Placed ${esc(formatDate(order.createdAt))}`) +
         itemsHtml(order, ctx) +
         totalsHtml(order) +
         rule +
         spacer(22) +
-        addressHtml(order) +
+        addressHtml(order, 'Shipping to', d) +
         button('View your order', track),
       text: [
         `Thank you for your order${first ? `, ${first}` : ''}.`,
         '',
-        `Order ${order.id} is confirmed. Your payment was successful and we will email you again as soon as it ships.`,
+        isPickup(order) ? `Order ${order.id} is confirmed. Your payment was successful and we will email you again as soon as it is ready to collect. Please wait for that email before you visit the store.` : `Order ${order.id} is confirmed. Your payment was successful and we will email you again as soon as it ships.`,
         `Placed ${formatDate(order.createdAt)}`,
         '',
         'ITEMS',
@@ -405,7 +420,38 @@ const builders: Record<EmailKind, Builder> = {
         '',
         ...T.totals(order),
         '',
-        ...T.address(order),
+        ...T.address(order, 'Shipping to', d),
+        '',
+        `View your order: ${track}`,
+      ],
+    }
+  },
+
+  'order-ready'(d, ctx) {
+    const order = orderFrom('order-ready', d)
+    const first = firstName(order.name)
+    const track = link(ctx, '/account/orders')
+    return {
+      subject: `Your order ${order.id} is ready to collect`,
+      preheader: 'Your Belluxe Studios order is ready for pickup at the store.',
+      title: `Order ${order.id} ready to collect`,
+      body:
+        eyebrow(`Order ${order.id}`) +
+        heading('Your order is ready to collect') +
+        para(esc(greet(first, 'Good news: your order is packed and waiting for you at the store.'))) +
+        addressHtml(order, 'Collect from', d) +
+        notice('Please bring your order number (<strong>' + esc(order.id) + '</strong>) and the name on the order.') +
+        itemsHtml(order, ctx) +
+        button('View your order', track),
+      text: [
+        greet(first, `Good news: your order ${order.id} is packed and waiting for you at the store.`),
+        '',
+        ...T.address(order, 'Collect from', d),
+        '',
+        `Please bring your order number (${order.id}) and the name on the order.`,
+        '',
+        'ITEMS',
+        ...T.items(order),
         '',
         `View your order: ${track}`,
       ],
@@ -449,20 +495,20 @@ const builders: Record<EmailKind, Builder> = {
     const first = firstName(order.name)
     const reviews = link(ctx, '/reviews')
     return {
-      subject: `Your order ${order.id} has been delivered`,
-      preheader: 'Your Belluxe Studios order has arrived.',
-      title: `Order ${order.id} delivered`,
+      subject: isPickup(order) ? `Your order ${order.id} has been collected` : `Your order ${order.id} has been delivered`,
+      preheader: isPickup(order) ? 'Thank you for collecting your Belluxe Studios order.' : 'Your Belluxe Studios order has arrived.',
+      title: isPickup(order) ? `Order ${order.id} collected` : `Order ${order.id} delivered`,
       body:
         eyebrow(`Order ${order.id}`) +
-        heading('Your order has arrived') +
-        para(esc(greet(first, 'Your order has been delivered. We hope you love it.'))) +
+        heading(isPickup(order) ? 'Thank you for collecting your order' : 'Your order has arrived') +
+        para(esc(greet(first, isPickup(order) ? 'Your order has been collected. We hope you love it.' : 'Your order has been delivered. We hope you love it.'))) +
         itemsHtml(order, ctx) +
         spacer(18) +
         para('Wearing it? We would love to hear what you think. Your review helps others in the community.') +
         button('Share your thoughts', reviews) +
         small('Something not right? Reply to this email and we will make it right.'),
       text: [
-        greet(first, `Your order ${order.id} has been delivered. We hope you love it.`),
+        greet(first, isPickup(order) ? `Your order ${order.id} has been collected. We hope you love it.` : `Your order ${order.id} has been delivered. We hope you love it.`),
         '',
         'ITEMS',
         ...T.items(order),
@@ -636,7 +682,7 @@ const builders: Record<EmailKind, Builder> = {
     const subject = `New order ${order.id}: ${formatNaira(order.total)} (${units} ${units === 1 ? 'item' : 'items'})`
     return {
       subject,
-      preheader: `${oneLine(order.name)} paid ${formatNaira(order.total)}. Pack and ship it from the admin.`,
+      preheader: isPickup(order) ? `${oneLine(order.name)} paid ${formatNaira(order.total)}. Pack it for STORE PICKUP and mark it ready in the admin.` : `${oneLine(order.name)} paid ${formatNaira(order.total)}. Pack and ship it from the admin.`,
       title: subject,
       body:
         eyebrow(`Order ${order.id}`) +
@@ -649,7 +695,8 @@ const builders: Record<EmailKind, Builder> = {
         totalsHtml(order) +
         rule +
         spacer(22) +
-        addressHtml(order, 'Deliver to') +
+        (isPickup(order) ? notice('<strong>STORE PICKUP.</strong> No delivery. Mark the order Ready when it is packed: the customer is emailed to come and collect it.') : '') +
+        addressHtml(order, 'Deliver to', d) +
         button('Open the order', orders),
       text: [
         `NEW PAID ORDER ${order.id}`,
@@ -665,7 +712,8 @@ const builders: Record<EmailKind, Builder> = {
         '',
         ...T.totals(order),
         '',
-        ...T.address(order, 'Deliver to'),
+        ...(isPickup(order) ? ['STORE PICKUP: no delivery. Mark the order Ready when it is packed.', ''] : []),
+        ...T.address(order, 'Deliver to', d),
         '',
         `Open the order: ${orders}`,
       ],

@@ -8,6 +8,7 @@ import { useRef, useState } from 'react'
 import { money } from '@/components/money'
 import { isSoldOut } from '@/components/stock'
 import type { Item } from '@/lib/store-data'
+import type { Look } from '@/lib/types'
 
 type AddFn = (p: Item, variant: number, size: string, qty: number, from?: DOMRect) => void
 
@@ -16,11 +17,6 @@ const plain = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpa
 const cash = money // whole naira
 const SIZES = ['S', 'M', 'L', 'XL', 'XXL']
 
-const LOOKS = [
-  { name: 'Studio Night', note: 'A heavy graphic tee with a red snapback. Loud on top, easy everywhere else.', slugs: ['belluxe-studios', 'snapback-hat'] },
-  { name: 'Rugby Sunday', note: 'Striped rugby polo, relaxed bucket hat. Weekend structure without trying.', slugs: ['blx-stripe-rugby-polo', 'lightweight-cotton-bucket-hat'] },
-  { name: 'Edition Two', note: 'The Edition 02 tee, finished with a cap and a bucket hat for range.', slugs: ['belluxe-studios-2', 'snapback-hat', 'lightweight-cotton-bucket-hat'] },
-]
 
 const sizesOf = (p: Item) => p.variants[0]?.sizes ?? []
 const sellable = (p: Item) => !isSoldOut(p)
@@ -30,8 +26,9 @@ function Check({ on }: { on: boolean }) {
   return <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs transition-colors ${on ? 'border-brand bg-brand text-on-brand' : 'border-line'}`}>{on && <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>}</span>
 }
 
-function LookCard({ index, look, products, add }: { index: number; look: (typeof LOOKS)[number]; products: Item[]; add: AddFn }) {
-  const pieces = look.slugs.flatMap(s => products.find(p => p.slug === s) ?? [])
+function LookCard({ index, look, products, add }: { index: number; look: Look; products: Item[]; add: AddFn }) {
+  // Pieces come from the live catalogue, in the order the admin chose. Archived or deleted products are skipped.
+  const pieces = look.products.flatMap(s => products.find(p => p.slug === s && p.availability !== 'archive') ?? [])
   const [on, setOn] = useState<Record<string, boolean>>({})
   const [pick, setPick] = useState<Record<string, string>>({})
   const [hover, setHover] = useState<string | null>(null)
@@ -51,14 +48,15 @@ function LookCard({ index, look, products, add }: { index: number; look: (typeof
     chosen.forEach(p => add(p, 0, pick[p.slug] ?? '', 1, boxes.current[p.slug]?.getBoundingClientRect()))
     setAdded(chosen.length); setTimeout(() => setAdded(0), 3000)
   }
-  const three = pieces.length >= 3
+  const three = pieces.length >= 3 && !look.image
   const list = (xs: Item[]) => xs.length < 2 ? xs.map(x => x.name).join('') : `${xs.slice(0, -1).map(x => x.name).join(', ')} and ${xs[xs.length - 1].name}`
 
-  return <article id={`look-${index + 1}`} className="scroll-mt-28 overflow-hidden rounded-[2rem] border border-line bg-paper">
+  return <article id={`look-${look.slug}`} className="scroll-mt-28 overflow-hidden rounded-[2rem] border border-line bg-paper">
     <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       {/* editorial collage: top-aligned, 4:5 tiles */}
       <div className="p-3 sm:p-5 lg:self-start lg:p-6">
         <div className={`grid w-full gap-2 rounded-3xl bg-[#e6e3db] p-2 grid-cols-2 `}>
+          {look.image && <figure className="m-0 col-span-2 aspect-[4/5] overflow-hidden rounded-2xl bg-[#eeece6] sm:aspect-[5/4]"><Image src={look.image.url} alt={look.image.alt || look.title} width={1000} height={1250} sizes="(max-width:1024px) 90vw, 50vw" className="size-full object-cover" /></figure>}
           {pieces.map((p, i) => {
             const ok = sellable(p)
             return <figure key={p.slug} ref={el => { boxes.current[p.slug] = el }} onMouseEnter={() => setHover(p.slug)} onMouseLeave={() => setHover(null)}
@@ -74,8 +72,8 @@ function LookCard({ index, look, products, add }: { index: number; look: (typeof
       {/* shop panel */}
       <div className="flex min-w-0 flex-col p-5 sm:p-7 lg:py-8 lg:pl-2 lg:pr-8">
         <p className={kicker}>Look {String(index + 1).padStart(2, '0')} · {pieces.length} pieces</p>
-        <h2 className="mt-1 font-editorial text-3xl sm:text-4xl">{look.name}</h2>
-        <p className="mt-2 text-muted">{look.note}</p>
+        <h2 className="mt-1 font-editorial text-3xl sm:text-4xl">{look.title}</h2>
+        {look.note && <p className="mt-2 text-muted">{look.note}</p>}
 
         <ul className="mt-5 divide-y divide-line border-y border-line">{pieces.map((p, i) => {
           const ok = sellable(p); const sizes = sizesOf(p); const active = included(p)
@@ -112,13 +110,14 @@ function LookCard({ index, look, products, add }: { index: number; look: (typeof
 }
 
 /** `sample` shows the "placeholder content" note; the owner of the page should pass it only in mock mode. */
-export function Lookbook({ products, add, sample = false }: { products: Item[]; add: AddFn; sample?: boolean }) {
+export function Lookbook({ looks, products, add, sample = false }: { looks: Look[]; products: Item[]; add: AddFn; sample?: boolean }) {
   return <section className="mx-auto w-full max-w-[1300px] px-4 py-10 sm:px-9 sm:py-16">
     <p className={kicker}>Belluxe Studios / Editorial</p>
     <h1 className="mt-3 font-editorial text-4xl leading-[1.02] sm:text-6xl">The Lookbook</h1>
     <p className="mt-4 max-w-xl text-muted">Outfits put together for you. Pick your sizes and add a whole look to the bag in one tap, or untick what you already own.</p>
-    <nav aria-label="Jump to a look" className="mt-6 flex gap-2 overflow-x-auto [scrollbar-width:none]">{LOOKS.map((l, i) => <a key={l.name} href={`#look-${i + 1}`} className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-line px-4 text-sm hover:bg-panel" style={plain}>{String(i + 1).padStart(2, '0')} · {l.name}</a>)}</nav>
-    <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 sm:gap-10">{LOOKS.map((l, i) => <LookCard key={l.name} index={i} look={l} products={products} add={add} />)}</div>
+    <nav aria-label="Jump to a look" className="mt-6 flex gap-2 overflow-x-auto [scrollbar-width:none]">{looks.map((l, i) => <a key={l.slug} href={`#look-${l.slug}`} className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-line px-4 text-sm hover:bg-panel" style={plain}>{String(i + 1).padStart(2, '0')} · {l.title}</a>)}</nav>
+    <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 sm:gap-10">{looks.map((l, i) => <LookCard key={l.slug} index={i} look={l} products={products} add={add} />)}</div>
+    {looks.length === 0 && <p className="mt-8 rounded-2xl border border-line bg-panel p-6 text-muted">New looks are on the way. In the meantime, <Link href="/shop" className="underline underline-offset-4">browse the shop</Link>.</p>}
     {sample && <p role="note" className="mt-10 rounded-xl border border-line bg-panel px-4 py-3 text-sm text-muted">Sample content. Look pairings and notes will be replaced with the Belluxe team’s own styling.</p>}
   </section>
 }

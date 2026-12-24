@@ -13,7 +13,7 @@ import { money } from '@/components/money'
 import { Spinner, SubmitButton } from '@/components/spinner'
 import { isLowStock, maxQty } from '@/components/stock'
 import { useToast } from '@/components/toast'
-import { inputClass, kicker, outline, pageWidth, plain, primary, productTitle } from '@/components/ui'
+import { checkClass, inputClass, kicker, outline, pageWidth, plain, primary, productTitle } from '@/components/ui'
 import { postJson } from '@/lib/post-json'
 import type { Address, StoreSettings } from '@/lib/types'
 import { previewQuoteAction, type QuotePreview } from './_actions/checkout'
@@ -21,6 +21,7 @@ import { PaymentBanner } from './payment-banner'
 
 type Form = { email: string; name: string; line1: string; line2: string; city: string; state: string; country: string; phone: string }
 type Prefill = { email?: string; name?: string; address?: Partial<Address> }
+type Mode = 'delivery' | 'pickup'
 type Totals = { subtotal: number; shipping: number; discount: number; creditUsed: number; total: number }
 
 const FIELDS: (keyof Form)[] = ['email', 'name', 'line1', 'line2', 'city', 'state', 'country', 'phone']
@@ -40,6 +41,7 @@ const STEPS = [
 ] as const
 // Required details counted by the progress meter (country is always valid once Nigeria is chosen).
 const REQUIRED: (keyof Form)[] = ['email', 'name', 'state', 'line1', 'city', 'phone']
+const REQUIRED_PICKUP: (keyof Form)[] = ['email', 'name']
 const stepOf = (key: string) => Math.max(0, STEPS.findIndex(s => (s.fields as readonly string[]).includes(key)))
 const Tick = () => <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>
 
@@ -53,10 +55,15 @@ function normalizeErrors(raw: unknown): Record<string, string> {
   return out
 }
 
-function validate(f: Form): Record<string, string> {
+function validate(f: Form, pickup = false): Record<string, string> {
   const e: Record<string, string> = {}
   if (!EMAIL.test(f.email.trim())) e.email = 'Enter a valid email address.'
-  if (f.name.trim().length < 2) e.name = 'Enter the recipient’s full name.'
+  if (f.name.trim().length < 2) e.name = pickup ? 'Enter the name the order will be collected under.' : 'Enter the recipient’s full name.'
+  if (pickup) {
+    // Collecting in person needs no address. A phone number is optional, but must be real if given.
+    if (f.phone.trim() && (f.phone.match(/\d/g)?.length ?? 0) < 7) e.phone = 'Enter a valid phone number, or leave it empty.'
+    return e
+  }
   if (f.line1.trim().length < 3) e.line1 = 'Enter the street address.'
   if (f.city.trim().length < 2) e.city = 'Enter the city or town.'
   if (!canonicalState(f.state)) e.state = 'Choose your state.'
@@ -87,8 +94,11 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
     email: prefill.email ?? '', name: prefill.name ?? '', line1: a?.line1 ?? '', line2: a?.line2 ?? '',
     city: a?.city ?? '', state: canonicalState(a?.state), country: isNigeria(a?.country) ? 'Nigeria' : INTERNATIONAL_COUNTRY_OPTION, phone: a?.phone ?? '',
   })
+  // Store pickup: no address, no shipping fee. Only offered when the owner has switched it on in Admin > Settings.
+  const [mode, setMode] = useState<Mode>('delivery')
+  const pickup = mode === 'pickup' && settings.pickupEnabled
   // Outside Nigeria nothing is priced here: international delivery is quoted by email.
-  const intl = !isNigeria(form.country)
+  const intl = !pickup && !isNigeria(form.country)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -126,7 +136,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
     let alive = true
     const id = ++seq.current
     setQuoting(true)
-    previewQuoteAction({ lines: payloadRef.current, discountCode: appliedCode, email: emailRef.current || undefined, useCredit: signedIn && useCredit, address: { country: form.country, state: form.state } })
+    previewQuoteAction({ lines: payloadRef.current, discountCode: appliedCode, email: emailRef.current || undefined, useCredit: signedIn && useCredit, address: pickup ? {} : { country: form.country, state: form.state }, fulfilment: pickup ? 'pickup' : 'delivery' })
       .then(res => {
         if (!alive || id !== seq.current) return
         setQuoting(false)
@@ -141,7 +151,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
         toastRef.current.error(QUOTE_ERROR)
       })
     return () => { alive = false }
-  }, [ready, linesKey, appliedCode, useCredit, signedIn, intl, form.country, form.state])
+  }, [ready, linesKey, appliedCode, useCredit, signedIn, intl, pickup, form.country, form.state])
 
   // After a failed payment redirect the browser may restore this page from its back/forward cache.
   useEffect(() => {
@@ -160,10 +170,11 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
   }, [step])
 
   // Live completeness (drives the progress meter and the step ticks; error text only shows after "Continue").
-  const live = validate(form)
-  const filled = REQUIRED.filter(k => !live[k]).length
+  const live = validate(form, pickup)
+  const required = pickup ? REQUIRED_PICKUP : REQUIRED
+  const filled = required.filter(k => !live[k]).length
   const contactOk = !live.email && !live.name
-  const deliveryOk = !live.state && !live.line1 && !live.city && !live.phone && !intl
+  const deliveryOk = pickup ? !live.phone : !live.state && !live.line1 && !live.city && !live.phone && !intl
   const stepOk = [contactOk, deliveryOk, contactOk && deliveryOk]
   const canOpen = (i: number) => i <= step || stepOk.slice(0, i).every(Boolean)
 
@@ -178,7 +189,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
   const bind = (key: keyof Form) => ({ name: key, value: form[key], onChange: set(key), error: errors[key] })
 
   const freeAt = settings.freeShippingThreshold
-  const estimatedShipping = lines.length === 0 ? 0 : shippingFor(shippingZone(form), subtotal, settings) ?? 0
+  const estimatedShipping = lines.length === 0 || pickup ? 0 : shippingFor(shippingZone(form), subtotal, settings) ?? 0
   const totals: Totals = quote ?? { subtotal, shipping: estimatedShipping, discount: 0, creditUsed: 0, total: subtotal + estimatedShipping }
 
   async function applyCode(raw: string) {
@@ -193,7 +204,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
     setCodeMsg(null)
     let res: QuotePreview
     try {
-      res = await previewQuoteAction({ lines: payloadRef.current, discountCode: value, email: form.email.trim() || undefined, useCredit: signedIn && useCredit, address: { country: form.country, state: form.state } })
+      res = await previewQuoteAction({ lines: payloadRef.current, discountCode: value, email: form.email.trim() || undefined, useCredit: signedIn && useCredit, address: pickup ? {} : { country: form.country, state: form.state }, fulfilment: pickup ? 'pickup' : 'delivery' })
     } catch {
       setApplying(false)
       setCodeMsg({ kind: 'error', text: 'We could not check that code. Please try again.' })
@@ -225,8 +236,12 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
   }
 
   /** Validate only the current step; on success move forward, otherwise show that step's errors. */
+  function chooseMode(m: Mode) {
+    if (m === mode) return
+    setMode(m); setErrors({}); setFormError('')
+  }
   function goNext() {
-    const all = validate(form)
+    const all = validate(form, pickup)
     const mine = Object.fromEntries(Object.entries(all).filter(([k]) => (STEPS[step].fields as readonly string[]).includes(k)))
     if (Object.keys(mine).length) { setErrors(mine); setFormError('Please complete the highlighted fields to continue.'); return }
     if (step === 1 && intl) return
@@ -242,7 +257,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
     e.preventDefault()
     if (submitting || !lines.length || intl) return
     if (step < 2) { goNext(); return } // Enter on an earlier step continues instead of paying
-    const local = validate(form)
+    const local = validate(form, pickup)
     if (Object.keys(local).length) {
       setErrors(local); setFormError('Some details are missing. Please complete the highlighted fields.')
       setStep(Math.min(...Object.keys(local).map(stepOf)))
@@ -256,7 +271,8 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
       lines: payloadRef.current,
       email: form.email.trim(),
       name: form.name.trim(),
-      address: { line1: form.line1.trim(), ...(form.line2.trim() ? { line2: form.line2.trim() } : {}), city: form.city.trim(), state: form.state.trim(), country: form.country.trim(), phone: form.phone.trim() },
+      ...(pickup ? { fulfilment: 'pickup' } : {}),
+      address: pickup ? (form.phone.trim() ? { phone: form.phone.trim() } : {}) : { line1: form.line1.trim(), ...(form.line2.trim() ? { line2: form.line2.trim() } : {}), city: form.city.trim(), state: form.state.trim(), country: form.country.trim(), phone: form.phone.trim() },
       discountCode: appliedCode ?? (code.trim() || undefined),
       ...(signedIn && useCredit ? { useCredit: true } : {}),
       ...(gift ? { gift: true } : {}),
@@ -301,7 +317,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
     `My email: ${form.email.trim() || '(please add)'}`,
   ].join('\n'))}`
   const toFree = freeAt > 0 ? Math.max(0, freeAt - totals.subtotal) : 0
-  const pct = Math.round((filled / REQUIRED.length) * 100)
+  const pct = Math.round((filled / required.length) * 100)
   const itemCount = lines.reduce((n, l) => n + l.qty, 0)
   const lastStep = step === 2
   const addressLine = [form.line1, form.line2, form.city, form.state].map(s => s.trim()).filter(Boolean).join(', ')
@@ -321,15 +337,15 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
           return <li key={s.id} className={`flex items-center gap-2 ${i < STEPS.length - 1 ? 'flex-1' : ''}`}>
             <button type="button" onClick={() => goTo(i)} disabled={!canOpen(i) && !current} aria-current={current ? 'step' : undefined} className="flex min-h-11 items-center gap-2 rounded-full pr-1 text-left disabled:cursor-not-allowed disabled:opacity-60">
               <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold transition-colors ${done ? 'border-brand bg-brand text-on-brand' : current ? 'border-ink text-ink' : 'border-line text-muted'}`}>{done ? <Tick /> : i + 1}</span>
-              <span className={`text-sm ${current ? 'font-semibold' : 'text-muted'} ${current ? '' : 'max-sm:sr-only'}`} style={plain}>{s.label}{done && <span className="sr-only"> (complete)</span>}</span>
+              <span className={`text-sm ${current ? 'font-semibold' : 'text-muted'} ${current ? '' : 'max-sm:sr-only'}`} style={plain}>{i === 1 && pickup ? 'Pickup' : s.label}{done && <span className="sr-only"> (complete)</span>}</span>
             </button>
             {i < STEPS.length - 1 && <span aria-hidden="true" className={`h-px flex-1 transition-colors ${i < step ? 'bg-ink' : 'bg-line'}`} />}
           </li>
         })}
       </ol>
       <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted" style={plain}>
-        <span aria-live="polite">Step {step + 1} of {STEPS.length} · {STEPS[step].label}</span>
-        <span>{filled} of {REQUIRED.length} details complete</span>
+        <span aria-live="polite">Step {step + 1} of {STEPS.length} · {step === 1 && pickup ? 'Pickup' : STEPS[step].label}</span>
+        <span>{filled} of {required.length} details complete</span>
       </div>
       <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Checkout details completed" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><div className="h-full rounded-full bg-brand-ink transition-[width] duration-500 ease-out" style={{ width: `${pct}%` }} /></div>
     </div>
@@ -357,10 +373,26 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
         </fieldset>}
 
         {step === 1 && <fieldset className="grid gap-4">
-          <legend className="sr-only">Delivery address</legend>
-          <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-40 font-editorial text-2xl outline-none">2. Delivery address</h2>
-          {saved.length > 1 && <SelectField label="Use a saved address" placeholder="Choose…" defaultValue="" options={saved.map((x, i) => ({ value: String(i), label: `${x.line1}, ${x.city}` }))} onChange={e => { if (e.target.value !== '') pickSaved(Number(e.target.value)) }} />}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <legend className="sr-only">{pickup ? 'Store pickup' : 'Delivery address'}</legend>
+          <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-40 font-editorial text-2xl outline-none">2. {settings.pickupEnabled ? 'Delivery method' : 'Delivery address'}</h2>
+          {settings.pickupEnabled && <div role="radiogroup" aria-label="Delivery method" className="grid gap-3 sm:grid-cols-2">
+            {([['delivery', 'Home delivery', 'We deliver to your address.'], ['pickup', 'Store pickup', 'Collect from our store. Free.']] as const).map(([v, t, d]) => <label key={v} className={`flex min-h-16 cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors ${mode === v ? 'border-ink bg-panel' : 'border-line hover:bg-panel'}`} style={plain}>
+              <input type="radio" name="fulfilment" value={v} checked={mode === v} onChange={() => chooseMode(v)} className="mt-1 size-5 shrink-0 accent-ink" />
+              <span className="min-w-0"><span className="block font-semibold">{t}</span><span className="block text-sm text-muted">{d}</span></span>
+            </label>)}
+          </div>}
+          {pickup && <>
+            <div className="rounded-2xl border border-line bg-panel p-5" style={plain}>
+              <p className="text-xs uppercase tracking-wide text-muted">Collect from</p>
+              <p className="mt-1 whitespace-pre-line break-words font-semibold">{settings.pickupAddress || 'Belluxe Studios'}</p>
+              {!settings.pickupAddress && <p className="mt-1 text-sm text-muted">We will email you the pickup address with your order confirmation.</p>}
+              {settings.pickupHours && <p className="mt-2 text-sm text-muted">Opening hours: {settings.pickupHours}</p>}
+              <p className="mt-3 text-sm leading-relaxed">Complete your order and payment now. <strong>Please wait for our “ready for collection” email before you visit the store</strong>, so your order is packed and waiting for you.</p>
+            </div>
+            <TextField {...bind('phone')} label="Phone" optional type="tel" inputMode="tel" autoComplete="tel" hint="So we can reach you when your order is ready." />
+          </>}
+          {!pickup && saved.length > 1 && <SelectField label="Use a saved address" placeholder="Choose…" defaultValue="" options={saved.map((x, i) => ({ value: String(i), label: `${x.line1}, ${x.city}` }))} onChange={e => { if (e.target.value !== '') pickSaved(Number(e.target.value)) }} />}
+          {!pickup && <div className="grid gap-4 sm:grid-cols-2">
             <SelectField name="country" label="Country" options={['Nigeria', INTERNATIONAL_COUNTRY_OPTION]} value={countryValue} onChange={set('country')} error={errors.country && !intl ? errors.country : undefined} />
             {!intl && <SelectField name="state" label="State" placeholder="Choose your state…" autoComplete="address-level1" options={NIGERIAN_STATES} value={form.state} onChange={set('state')} error={errors.state} />}
             {intl && <div className="rounded-2xl border border-line bg-panel p-5 sm:col-span-2" role="status" style={plain}>
@@ -378,7 +410,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
               <TextField {...bind('city')} label="City or town" autoComplete="address-level2" />
               <TextField {...bind('phone')} label="Phone" type="tel" inputMode="tel" autoComplete="tel" hint="For the delivery rider." />
             </>}
-          </div>
+          </div>}
         </fieldset>}
 
         {step === 2 && <fieldset className="grid gap-5">
@@ -387,7 +419,7 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
 
           <div className="grid gap-3 text-sm" style={plain}>
             <div className="flex items-start justify-between gap-3 rounded-2xl border border-line p-4"><div className="min-w-0"><p className="text-xs uppercase tracking-wide text-muted">Contact</p><p className="mt-1 break-words">{form.name.trim()}<br />{form.email.trim()}</p></div><button type="button" onClick={() => goTo(0)} className="shrink-0 underline underline-offset-4">Edit</button></div>
-            <div className="flex items-start justify-between gap-3 rounded-2xl border border-line p-4"><div className="min-w-0"><p className="text-xs uppercase tracking-wide text-muted">Deliver to</p><p className="mt-1 break-words">{addressLine}<br />{form.phone.trim()}</p></div><button type="button" onClick={() => goTo(1)} className="shrink-0 underline underline-offset-4">Edit</button></div>
+            <div className="flex items-start justify-between gap-3 rounded-2xl border border-line p-4"><div className="min-w-0"><p className="text-xs uppercase tracking-wide text-muted">{pickup ? 'Collect from' : 'Deliver to'}</p>{pickup ? <><p className="mt-1 whitespace-pre-line break-words">{settings.pickupAddress || 'Belluxe Studios (we will email the address)'}</p>{settings.pickupHours && <p className="text-muted">{settings.pickupHours}</p>}{form.phone.trim() && <p className="text-muted">{form.phone.trim()}</p>}</> : <p className="mt-1 break-words">{addressLine}<br />{form.phone.trim()}</p>}</div><button type="button" onClick={() => goTo(1)} className="shrink-0 underline underline-offset-4">Edit</button></div>
             {(gift || note.trim()) && <div className="flex items-start justify-between gap-3 rounded-2xl border border-line p-4"><div className="min-w-0"><p className="text-xs uppercase tracking-wide text-muted">{gift ? 'Gift order' : 'Order note'}</p>{note.trim() && <p className="mt-1 break-words" style={plain}>{note.trim()}</p>}{gift && !note.trim() && <p className="mt-1 text-muted" style={plain}>Marked as a gift.</p>}{errors.note && <p role="alert" className="mt-1 text-sm text-danger" style={plain}>{errors.note}</p>}</div><Link href="/cart" className="shrink-0 underline underline-offset-4">Edit</Link></div>}
           </div>
 
@@ -405,11 +437,12 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
               </div>}
             <p id="discount-msg" role={codeMsg?.kind === 'error' ? 'alert' : 'status'} className={`text-sm ${codeMsg?.kind === 'error' ? 'text-danger' : 'text-ok'} ${codeMsg ? '' : 'sr-only'}`} style={plain}>{codeMsg?.text}</p>
             {signedIn && credit > 0 && <label htmlFor="use-credit" className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl bg-panel px-4 py-3 text-sm" style={plain}>
-              <input id="use-credit" type="checkbox" checked={useCredit} onChange={e => setUseCredit(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-ink" />
+              <input id="use-credit" type="checkbox" checked={useCredit} onChange={e => setUseCredit(e.target.checked)} className={`mt-0.5 ${checkClass}`} />
               <span>Use my {money(credit)} credit<span className="block text-xs text-muted">Referral credit comes off your total. Anything left stays in your account.</span></span>
             </label>}
           </div>
 
+          {pickup && <FormNotice kind="info">This is a store pickup order. After you pay, wait for the “ready for collection” email before visiting the store.</FormNotice>}
           <p className="text-sm leading-relaxed text-muted">You will pay securely with Paystack. Pressing the button takes you to the payment page, and you come back here when it is done.</p>
           <p className="text-xs leading-relaxed text-muted">By placing your order you agree to our <Link href="/terms" className="underline underline-offset-4">Terms of service</Link> and <Link href="/privacy" className="underline underline-offset-4">Privacy policy</Link>.</p>
         </fieldset>}
@@ -440,17 +473,17 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
 
         <dl className={`mt-4 grid gap-1.5 border-t border-line pt-4 text-sm transition-opacity motion-reduce:transition-none ${quoting ? 'opacity-60' : ''}`} style={plain}>
           <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(totals.subtotal)}</dd></div>
-          <div className="flex justify-between"><dt>Shipping</dt><dd>{intl ? 'Quoted by email' : totals.shipping > 0 ? money(totals.shipping) : 'Free'}</dd></div>
+          <div className="flex justify-between"><dt>Shipping</dt><dd>{pickup ? 'Free (store pickup)' : intl ? 'Quoted by email' : totals.shipping > 0 ? money(totals.shipping) : 'Free'}</dd></div>
           {totals.discount > 0 && <div className="flex justify-between text-ok"><dt>Discount</dt><dd>-{money(totals.discount)}</dd></div>}
           {totals.creditUsed > 0 && <div className="flex justify-between text-ok"><dt>Referral credit</dt><dd>-{money(totals.creditUsed)}</dd></div>}
           <div className="mt-1 flex items-baseline justify-between border-t border-line pt-2"><dt className="flex items-center gap-2 font-display uppercase">Total<span aria-hidden="true" className="inline-grid size-4 place-items-center">{quoting && <Spinner />}</span></dt><dd className="font-editorial text-2xl">{intl ? 'On quote' : money(totals.total)}</dd></div>
         </dl>
 
-        {freeAt > 0 && !intl && <div className="mt-4 rounded-xl bg-panel p-4">
+        {freeAt > 0 && !intl && !pickup && <div className="mt-4 rounded-xl bg-panel p-4">
           <p className="text-sm" style={plain}>{toFree > 0 ? `Add ${money(toFree)} more for free shipping.` : 'Free shipping unlocked.'}</p>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Progress to free shipping" aria-valuemin={0} aria-valuemax={freeAt} aria-valuenow={Math.min(totals.subtotal, freeAt)}><div className="h-full rounded-full bg-brand-ink transition-[width] duration-500 ease-out" style={{ width: `${Math.min(100, (totals.subtotal / freeAt) * 100)}%` }} /></div>
         </div>}
-        <p className="mt-3 text-xs text-muted">Shipping {money(settings.shippingLagos)} within Lagos, {money(settings.shippingNigeria)} to other Nigerian states{freeAt > 0 ? `, free on orders over ${money(freeAt)}` : ''}. International delivery is quoted by email. Prices in Nigerian naira.</p>
+        {pickup ? <p className="mt-3 text-xs text-muted">Store pickup has no shipping fee. Prices in Nigerian naira.</p> : <p className="mt-3 text-xs text-muted">Shipping {money(settings.shippingLagos)} within Lagos, {money(settings.shippingNigeria)} to other Nigerian states{freeAt > 0 ? `, free on orders over ${money(freeAt)}` : ''}. International delivery is quoted by email. Prices in Nigerian naira.</p>}
       </aside>
     </div>
   </section>

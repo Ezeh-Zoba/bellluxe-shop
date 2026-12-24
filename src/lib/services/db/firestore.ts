@@ -12,6 +12,7 @@
 // ----------------------------------------------------------------------------
 //   products     [slug]                       Product
 //   campaigns    [slug]                       Campaign
+//   looks        [slug]                       Look            (Lookbook outfits; products referenced by slug)
 //   orders       [order id, e.g. BL-10001]    Order
 //   users        [Firebase Auth uid]          User   (email stored lowercase)
 //   subscribers  [encodeURIComponent(lowercase email)]   Subscriber
@@ -34,6 +35,7 @@
 //     match /databases/{database}/documents {
 //       match /products/{slug}  { allow read: if true; }
 //       match /campaigns/{slug} { allow read: if true; }
+//       match /looks/{slug}     { allow read: if true; }   (optional: the storefront reads through the server)
 //       match /users/{uid}      { allow read: if request.auth != null && request.auth.uid == uid; }
 //       match /orders/{id}      { allow read: if request.auth != null && resource.data.userId == request.auth.uid; }
 //     }
@@ -49,12 +51,12 @@
 //   If the storefront relies on a specific order, sort by `date` or add a `position` field.
 // - Undefined: Firestore rejects `undefined` field values, so every write goes through clean().
 import type { Db } from '../contracts'
-import type { Campaign, ContactMessage, Discount, Newsletter, Order, Product, Referral, StockAlert, StoreSettings, Subscriber, User } from '../../types'
+import type { Campaign, ContactMessage, Discount, Look, Newsletter, Order, Product, Referral, StockAlert, StoreSettings, Subscriber, User } from '../../types'
 import { firestore, type FsQuery } from './firebase-admin'
 import { defaultSettings, normalizeSettings } from './seed'
 
 const COL = {
-  products: 'products', campaigns: 'campaigns', orders: 'orders', users: 'users', subscribers: 'subscribers',
+  products: 'products', campaigns: 'campaigns', looks: 'looks', orders: 'orders', users: 'users', subscribers: 'subscribers',
   discounts: 'discounts', referrals: 'referrals', newsletters: 'newsletters', stockAlerts: 'stockAlerts', messages: 'messages', settings: 'settings', counters: 'counters',
 } as const
 
@@ -98,6 +100,11 @@ const firestoreDb: Db = {
   listCampaigns: () => list<Campaign>(COL.campaigns),
   saveCampaign: c => save(COL.campaigns, c.slug, c),
   deleteCampaign: slug => remove(COL.campaigns, slug),
+  async listLooks() {
+    return (await list<Look>(COL.looks)).sort((a, b) => a.position - b.position)
+  },
+  saveLook: l => save(COL.looks, l.slug, l),
+  deleteLook: slug => remove(COL.looks, slug),
 
   /** Atomic read-modify-write inside a transaction. Firestore retries it if another writer got in first. */
   async adjustStock(slug, delta) {

@@ -12,7 +12,7 @@ import { outline, plain, primary } from '@/components/ui'
 import { postJson } from '@/lib/post-json'
 import type { PublicOrder } from '@/lib/domain' // type only: erased at build, nothing server-side reaches the browser
 import { formatStamp } from './_lib/format'
-import { OrderLines, OrderTimeline, OrderTotals, TrackingBlock } from './order-parts'
+import { OrderLines, OrderTimeline, OrderTotals, PickupPanel, TrackingBlock } from './order-parts'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
@@ -70,13 +70,14 @@ export default function TrackOrderForm({ initialOrder = '' }: { initialOrder?: s
         <h3 className="mb-4 font-editorial text-xl sm:text-2xl">Progress</h3>
         <div className="rounded-2xl bg-panel p-4"><OrderTimeline order={order} /></div>
       </div>
+      <PickupPanel order={order} />
       <TrackingBlock order={order} />
       <div className="rounded-3xl border border-line bg-paper p-4 sm:p-6">
         <h3 className="mb-2 font-editorial text-xl sm:text-2xl">Items</h3>
         <OrderLines lines={order.lines} />
         <div className="mt-4 border-t border-line pt-4"><OrderTotals order={order} /></div>
       </div>
-      <p className="text-sm text-muted" style={plain}>Delivering to {order.name}, {[a?.city, a?.state, a?.country].filter(Boolean).join(', ')}. Last updated {formatStamp(order.updatedAt)}.</p>
+      <p className="text-sm text-muted" style={plain}>{order.fulfilment === 'pickup' ? `Store pickup for ${order.name}.` : `Delivering to ${order.name}, ${[a?.city, a?.state, a?.country].filter(Boolean).join(', ')}.`} Last updated {formatStamp(order.updatedAt)}.</p>
       <div className="flex flex-wrap gap-3">
         <button type="button" onClick={() => { setOrder(null); setEmail('') }} className={`${outline} min-h-11 px-5`}>Track another order</button>
         <Link href="/contact" className={`${outline} min-h-11 px-5`}>Contact us</Link>

@@ -1,8 +1,8 @@
-// One-off: copy the sample catalog, collections and default settings into your REAL Firestore.
+// One-off: copy the sample catalog, collections and lookbook outfits into your REAL Firestore.
 // It never copies the mock's sample orders, customers, subscribers, discount codes or messages.
 //
-//   pnpm dlx tsx --env-file=.env.local scripts/seed-firestore.ts            (adds only what is missing)
-//   pnpm dlx tsx --env-file=.env.local scripts/seed-firestore.ts --force    (overwrites products/collections/settings)
+//   pnpm dlx tsx --env-file=.env.local scripts/seed-firestore.ts            (adds only what is missing; settings untouched)
+//   pnpm dlx tsx --env-file=.env.local scripts/seed-firestore.ts --force    (overwrites products/collections/looks AND settings)
 //
 // Prices in the sample catalog are placeholders (the USD numbers in seed-data.ts times MOCK_PRICE_SCALE, 1000 by
 // default). Set the real naira prices and stock counts in Admin -> Products after seeding.
@@ -36,7 +36,22 @@ for (const c of seed.campaigns) {
 }
 console.log(`collections: ${added} written, ${skipped} already there`)
 
-// getSettings() falls back to the defaults when nothing is stored, so only write them when asked or when missing.
-await firestoreDb.saveSettings(seed.settings)
-console.log('settings: saved (edit them in Admin -> Settings)')
+const haveLooks = new Set((await firestoreDb.listLooks()).map(l => l.slug))
+added = 0; skipped = 0
+for (const l of seed.looks) {
+  if (haveLooks.has(l.slug) && !force) { skipped++; continue }
+  await firestoreDb.saveLook(l)
+  added++
+}
+console.log(`lookbook outfits: ${added} written, ${skipped} already there (edit them in Admin -> Looks)`)
+
+// getSettings() falls back to the defaults (and fills in any field missing from an older document, such as the
+// pickup settings), so the store works with nothing stored. Settings are therefore written ONLY with --force:
+// a normal run must never reset shipping, pickup or discount values the owner has already saved in the admin.
+if (force) {
+  await firestoreDb.saveSettings(seed.settings)
+  console.log('settings: overwritten with the defaults (--force)')
+} else {
+  console.log('settings: left untouched (edit them in Admin -> Settings)')
+}
 console.log('Done. Next: set real prices and stock in Admin -> Products.')

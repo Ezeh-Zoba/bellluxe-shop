@@ -7,7 +7,7 @@ import AuthFrame from '../auth-frame'
 import Storefront from '../storefront'
 
 export const metadata: Metadata = {
-  title: 'Reset password | Belluxe Studios',
+  title: 'Reset password',
   description: 'Request a link to reset your Belluxe Studios password.',
   robots: noIndex,
 }

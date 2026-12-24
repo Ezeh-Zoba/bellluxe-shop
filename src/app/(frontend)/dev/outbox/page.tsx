@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { connection } from 'next/server'
 import { getMail, modes } from '@/lib/services'
 
-export const metadata: Metadata = { title: 'Dev outbox | Belluxe Studios', robots: { index: false, follow: false } }
+export const metadata: Metadata = { title: 'Dev outbox', robots: { index: false, follow: false } }
 
 const kicker = 'font-display text-xs uppercase tracking-[.18em] text-muted'
 const plain = 'font-sans normal-case tracking-normal'

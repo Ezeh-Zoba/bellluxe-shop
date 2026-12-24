@@ -4,11 +4,13 @@
 // The link comes from Admin → Settings → Home page video (settings.homeVideoUrl). With no link the section is
 // hidden from shoppers; a signed-in admin sees a short placeholder that explains where to add it.
 import Link from 'next/link'
-import { kicker, outline, pageWidth } from '@/components/ui'
+import { outline, pageWidth } from '@/components/ui'
+import { SectionHead } from './section-head'
 import { useSession } from '@/components/use-session'
 import { parseVideoUrl } from '@/lib/video-embed'
 
-export function BrandVideo({ url, id = 'film', eyebrow = 'The Film', title = 'Watch the story', text = 'A short look behind the stripes, from the Belluxe Studios shoot.' }: {
+export function BrandVideo({ url, id = 'film', eyebrow = 'The Film', title = 'Watch the story', text = 'A short look behind the stripes, from the Belluxe Studios shoot.', index }: {
+  index?: string
   url?: string
   id?: string
   eyebrow?: string
@@ -20,12 +22,10 @@ export function BrandVideo({ url, id = 'film', eyebrow = 'The Film', title = 'Wa
   const isAdmin = session?.signedIn === true && session.role === 'admin'
   if (!video && !isAdmin) return null
 
-  return <section id={id} aria-labelledby={`${id}-title`} className={`${pageWidth} pb-16 sm:pb-24`}>
-    <div className="mb-8 max-w-xl sm:mb-10">
-      <p className={`${kicker} text-muted`}>{eyebrow}</p>
-      <h2 id={`${id}-title`} className="mt-3 font-editorial text-4xl leading-[1] sm:text-6xl">{title}</h2>
+  return <section id={id} aria-labelledby={`${id}-title`} className={`${pageWidth} py-12 sm:py-20`}>
+    <SectionHead className="mb-6 max-w-xl sm:mb-10" index={index} eyebrow={eyebrow} id={`${id}-title`} title={title}>
       <p className="mt-4 text-sm leading-relaxed text-muted sm:text-base">{text}</p>
-    </div>
+    </SectionHead>
 
     {!video && <div className="rounded-3xl border border-dashed border-line bg-panel p-8 text-center sm:p-12">
       <p className="font-display text-sm uppercase tracking-[.14em]">Video not set yet</p>

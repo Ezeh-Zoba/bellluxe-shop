@@ -7,7 +7,7 @@ import CheckoutFlow from '../checkout-flow'
 import Storefront from '../storefront'
 
 export const metadata: Metadata = {
-  title: 'Checkout | Belluxe Studios',
+  title: 'Checkout',
   description: 'Complete your Belluxe Studios order.',
   robots: noIndex,
 }

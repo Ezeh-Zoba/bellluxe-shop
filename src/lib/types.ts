@@ -12,7 +12,14 @@ export type Address = {
   phone?: string
 }
 
-export type OrderStatus = 'pending' | 'paid' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded'
+/**
+ * 'ready' is the store-pickup step: the order is packed and waiting at the store (pickup orders only; delivery orders use 'shipped').
+ * For a pickup order 'delivered' means "collected".
+ */
+export type OrderStatus = 'pending' | 'paid' | 'processing' | 'ready' | 'shipped' | 'delivered' | 'cancelled' | 'refunded'
+
+/** How the customer gets the order. Orders saved before pickup existed have no value and are deliveries. */
+export type Fulfilment = 'delivery' | 'pickup'
 
 export type OrderLine = {
   slug: string
@@ -36,6 +43,8 @@ export type Order = {
   discountCode?: string
   total: number
   status: OrderStatus
+  /** Absent on older orders: treat as 'delivery'. A pickup order stores a placeholder address (see domain/checkout.ts). */
+  fulfilment?: Fulfilment
   address: Address
   paymentReference?: string
   trackingNumber?: string
@@ -113,7 +122,7 @@ export type Newsletter = {
 
 export type EmailKind =
   | 'welcome' | 'verify' | 'password-reset' | 'newsletter-welcome' | 'newsletter'
-  | 'order-confirmed' | 'order-shipped' | 'order-delivered' | 'order-cancelled' | 'low-stock'
+  | 'order-confirmed' | 'order-ready' | 'order-shipped' | 'order-delivered' | 'order-cancelled' | 'low-stock'
   | 'back-in-stock' | 'contact-message' | 'admin-new-order'
 
 export type StockAlert = {
@@ -161,4 +170,26 @@ export type StoreSettings = {
   instagramUrl?: string
   /** Home-page video: YouTube, Vimeo, Instagram reel/post, or a direct video file. Empty hides the section. */
   homeVideoUrl?: string
+  /** Store pickup at checkout (free). Off hides the option. */
+  pickupEnabled: boolean
+  /** Where customers collect, shown at checkout and in emails. Empty = "we will confirm the address by email". */
+  pickupAddress: string
+  /** Free text such as "Mon to Sat, 10am to 6pm". Optional. */
+  pickupHours: string
+}
+
+/**
+ * A curated outfit for the Lookbook. `products` are existing product slugs (in display order), so prices, photos,
+ * sizes and stock always come from the catalogue and are never copied here.
+ */
+export type Look = {
+  slug: string
+  title: string
+  note?: string
+  /** Optional editorial photo shown above the pieces. Without one the pieces' own photos make the collage. */
+  image: Photo | null
+  products: string[]
+  published: boolean
+  /** Lower comes first. */
+  position: number
 }

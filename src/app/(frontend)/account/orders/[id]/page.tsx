@@ -11,13 +11,13 @@ import { deliveryEstimate, planReorder } from '../../../_lib/order-helpers'
 import { loadAccountOrders } from '../../../_lib/orders'
 import { requireCustomer } from '../../../_lib/session'
 import AccountShell, { Card } from '../../../account-shell'
-import { OrderLines, OrderTimeline, OrderTotals, statusSummary, TrackingBlock } from '../../../order-parts'
+import { OrderLines, OrderTimeline, OrderTotals, PickupPanel, statusSummary, TrackingBlock } from '../../../order-parts'
 import { ReorderButton } from '../../../reorder-button'
 import Storefront from '../../../storefront'
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
-  return { title: `Order ${id} | Belluxe Studios`, robots: noIndex }
+  return { title: `Order ${id}`, robots: noIndex }
 }
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -51,6 +51,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         {order.status === 'pending' && <FormNotice kind="info">We have not received payment for this order yet. If you have just paid, this page updates within a minute or two.</FormNotice>}
 
         {/* Where is it? Tracking first, then the step-by-step history. */}
+        <PickupPanel order={order} />
         <TrackingBlock order={order} />
         <Card title="Progress" icon="orders"><div className="rounded-2xl bg-panel p-4"><OrderTimeline order={order} eta={eta} /></div></Card>
 
@@ -61,7 +62,15 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </Card>
 
         <div className="grid gap-5 md:grid-cols-2">
-          <Card title="Delivery address" icon="addresses">
+          {order.fulfilment === 'pickup'
+            ? <Card title="Store pickup" icon="addresses">
+              <address className="break-words text-sm not-italic leading-relaxed" style={plain}>
+                Collect from<br /><span className="whitespace-pre-line font-semibold">{a.line2?.trim() || 'Belluxe Studios (check your confirmation email for the address)'}</span><br />
+                Name on order: {order.name}
+                {a.phone && <><br /><span className="text-muted">{a.phone}</span></>}
+              </address>
+            </Card>
+            : <Card title="Delivery address" icon="addresses">
             <address className="break-words text-sm not-italic leading-relaxed" style={plain}>
               {order.name}<br />
               {a.line1}{a.line2 ? `, ${a.line2}` : ''}<br />
@@ -69,7 +78,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               {a.country}
               {a.phone && <><br /><span className="text-muted">{a.phone}</span></>}
             </address>
-          </Card>
+          </Card>}
           <Card title="Order details">
             <dl className="grid gap-2 text-sm" style={plain}>
               <div className="flex justify-between gap-4"><dt className="shrink-0 text-muted">Confirmation sent to</dt><dd className="min-w-0 break-all text-right">{order.email}</dd></div>

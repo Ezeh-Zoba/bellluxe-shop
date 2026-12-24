@@ -5,6 +5,7 @@
 import { useRouter } from 'next/navigation'
 import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { controlClass } from '@/components/ui'
 import { type ActionResult } from '../../_lib/shared'
 
 export { money } from '../../_lib/shared'
@@ -80,7 +81,7 @@ export function useCopy() {
 const OK = 'var(--ok)', WARN = 'var(--warn)', INFO = 'var(--info)', BAD = 'var(--danger)', MUTE = 'var(--muted)', INK = 'var(--ink)'
 const PURPLE = 'color-mix(in srgb, var(--info) 55%, #7b3fe4)'
 export const TONES: Record<string, string> = {
-  Pending: WARN, Processing: INFO, Paid: OK, Shipped: PURPLE, Delivered: OK, Cancelled: MUTE, Refunded: BAD,
+  Pending: WARN, Processing: INFO, Paid: OK, Shipped: PURPLE, 'Ready for pickup': OK, Collected: OK, Delivered: OK, Pickup: INFO, Cancelled: MUTE, Refunded: BAD,
   'In stock': OK, 'Low stock': WARN, 'Sold out': BAD, Untracked: MUTE, Archive: MUTE, Available: OK,
   Draft: MUTE, Sent: OK, Subscribed: OK, Unsubscribed: MUTE, New: INFO, Featured: INK,
   Active: OK, Redeemed: MUTE, Expired: BAD, Admin: INK, Customer: MUTE, Google: INFO, Email: MUTE,
@@ -130,8 +131,9 @@ export const btn = 'inline-flex min-h-11 items-center justify-center gap-2 round
 export const btnPrimary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm text-on-brand transition-opacity hover:opacity-85 disabled:opacity-50'
 export const btnDanger = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#d1242a] px-5 text-sm text-white transition-opacity hover:opacity-85 disabled:opacity-50'
 export const btnSmall = 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-line px-3.5 text-xs transition-colors hover:bg-panel disabled:opacity-50'
-export const fieldClass = 'min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink placeholder:text-muted/70 aria-invalid:border-[#d1242a] aria-invalid:ring-1 aria-invalid:ring-[#d1242a]'
-export const searchClass = 'min-h-10 w-full rounded-full border border-line bg-paper px-4 text-sm sm:w-64'
+/** Same control as the storefront (see components/ui.ts): one height, radius, border and type everywhere. */
+export const fieldClass = controlClass
+export const searchClass = `${controlClass} rounded-full px-4 sm:w-64`
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
   // content-start: when a taller neighbour stretches this label, the extra height goes below the field, not into the input.
   return <label className="grid content-start gap-1.5 text-sm font-semibold">{label}{children}
@@ -256,7 +258,7 @@ export function Select<T extends string>({ value, onChange, options, label, pref
   return <>
     <button ref={btn} type="button" disabled={disabled} aria-label={`${label}: ${current?.n ?? placeholder}`} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? uid : undefined} aria-invalid={invalid || undefined}
       onClick={() => (open ? close() : show())} onKeyDown={e => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) { e.preventDefault(); show() } }} style={nm}
-      className={`flex w-full items-center justify-between gap-2 border bg-paper text-left text-sm text-ink transition-colors hover:bg-panel disabled:opacity-50 aria-invalid:border-[#d1242a] aria-invalid:ring-1 aria-invalid:ring-[#d1242a] ${open ? 'border-ink' : 'border-line'} ${compact ? 'min-h-10 rounded-full px-4' : 'min-h-11 rounded-xl px-3'}`}>
+      className={`flex w-full min-h-11 items-center justify-between gap-2 border bg-paper text-left text-[16px] leading-6 text-ink transition-colors hover:bg-panel disabled:opacity-50 aria-invalid:border-[#d1242a] aria-invalid:ring-1 aria-invalid:ring-[#d1242a] ${open ? 'border-ink' : 'border-line'} ${compact ? 'rounded-full px-4' : 'rounded-xl px-3.5'}`}>
       <span className="min-w-0 truncate">{prefix && <span className="text-muted max-sm:hidden">{prefix}: </span>}<span className={current ? '' : 'text-muted'}>{current?.n ?? placeholder}</span></span>
       <Chevron open={open} />
     </button>
@@ -291,7 +293,7 @@ export function SearchBox({ value, onChange, label }: { value: string; onChange:
   return <div className="relative w-full">
     <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
     <input type="search" aria-label={label} placeholder={`${label}…`} value={value} onChange={e => onChange(e.target.value)} style={nm}
-      className="min-h-10 w-full rounded-full border border-line bg-paper pr-10 pl-10 text-sm placeholder:text-muted/70 focus:border-ink [&::-webkit-search-cancel-button]:hidden" />
+      className={`${controlClass} rounded-full pr-10 pl-10 [&::-webkit-search-cancel-button]:hidden`} />
     {value && <button type="button" aria-label="Clear search" onClick={() => onChange('')} className="absolute top-1/2 right-1.5 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-panel hover:text-ink"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg></button>}
   </div>
 }
@@ -320,7 +322,7 @@ export function FilterSummary({ shown, total, active, onClear }: { shown: number
 
 /* ---------- Layout pieces ---------- */
 export function PageHead({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
-  return <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><h1 className="font-editorial text-4xl leading-none sm:text-5xl">{title}</h1>{sub && <p className="mt-2 text-muted">{sub}</p>}</div><div className="flex flex-wrap gap-2">{children}</div></div>
+  return <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><h1 className="font-editorial text-3xl leading-none sm:text-5xl">{title}</h1>{sub && <p className="mt-2 text-muted">{sub}</p>}</div><div className="flex flex-wrap gap-2">{children}</div></div>
 }
 export function Thumb({ src, alt = '' }: { src?: string; alt?: string }) {
   return <span className="cutout relative block size-12 shrink-0 overflow-hidden rounded-xl bg-[#eeece6]">{src && <img src={src} alt={alt} className="size-full object-contain" />}</span>

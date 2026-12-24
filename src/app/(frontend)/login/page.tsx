@@ -10,7 +10,7 @@ import AuthFrame from '../auth-frame'
 import Storefront from '../storefront'
 
 export const metadata: Metadata = {
-  title: 'Sign in | Belluxe Studios',
+  title: 'Sign in',
   description: 'Sign in to your Belluxe Studios account to track orders and manage your rewards.',
   robots: noIndex,
 }

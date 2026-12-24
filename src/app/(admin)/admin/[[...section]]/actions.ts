@@ -8,7 +8,7 @@ import { redirect } from 'next/navigation'
 import { getAuth, getDb, getStorage, type Db } from '@/lib/services'
 import { notifyRestock } from '@/lib/domain'
 import { setOrderStatus } from '@/lib/domain/orders'
-import type { Campaign, OrderStatus, Photo, Product, StoreSettings } from '@/lib/types'
+import type { Campaign, Look, OrderStatus, Photo, Product, StoreSettings } from '@/lib/types'
 import { requireAdminSession } from '../../_lib/guard'
 import { ORDER_STATUSES, slugify, type ActionResult } from '../../_lib/shared'
 import { readImage } from '../../_lib/upload'
@@ -395,6 +395,101 @@ export async function deleteCollectionAction(slug: unknown): Promise<ActionResul
   }
 }
 
+/* ============================== lookbook ============================== */
+/** A look is a named list of existing product slugs. Everything else (photos, prices, sizes, stock) is read from the catalogue. */
+async function parseLook(raw: unknown, db: Db, existingSlug: string | null): Promise<{ ok: true; slug: string; value: Omit<Look, 'slug' | 'position'> } | { ok: false; errors: Fields }> {
+  const c = new Check()
+  const v = isRecord(raw) ? raw : {}
+  const title = c.str('title', v.title, { label: 'Title', max: 80, required: true })
+  let slug = existingSlug ?? ''
+  if (!existingSlug) {
+    slug = slugify(typeof v.slug === 'string' && v.slug.trim() ? v.slug : title)
+    if (!slug && title) c.fail('slug', 'Use letters or numbers so a link can be created.')
+  }
+  const note = c.str('note', v.note, { label: 'Description', max: 300 })
+  const imageUrl = c.url('imageUrl', v.imageUrl, { label: 'Image link' })
+  const imageAlt = c.str('imageAlt', v.imageAlt, { label: 'Alt text', max: 200 })
+  const products: string[] = []
+  if (!Array.isArray(v.products)) c.fail('products', 'Choose at least two products.')
+  else {
+    for (const x of v.products.slice(0, 12)) if (typeof x === 'string' && !products.includes(x)) products.push(x)
+    if (products.length < 2) c.fail('products', 'Choose at least two products to make a look.')
+    else if (products.length > 8) c.fail('products', 'A look can have at most 8 products.')
+    else {
+      const known = new Set((await db.listProducts()).map(p => p.slug))
+      const missing = products.filter(p => !known.has(p))
+      if (missing.length) c.fail('products', 'One of the chosen products no longer exists. Refresh the page.')
+    }
+  }
+  if (!c.ok) return { ok: false, errors: c.errors }
+  return { ok: true, slug, value: clean({ title, note: note || undefined, image: imageUrl ? { url: imageUrl, alt: imageAlt || title } : null, products, published: c.bool(v.published) }) }
+}
+
+export async function createLookAction(input: unknown): Promise<ActionResult<{ slug: string }>> {
+  await requireAdminSession()
+  try {
+    const db = await getDb()
+    const parsed = await parseLook(input, db, null)
+    if (!parsed.ok) return fail(parsed.errors)
+    const existing = await db.listLooks()
+    if (existing.some(l => l.slug === parsed.slug)) return fail({ slug: `The link “${parsed.slug}” is already used by another look.` })
+    const position = existing.reduce((n, l) => Math.max(n, l.position), -1) + 1
+    await db.saveLook({ slug: parsed.slug, position, ...parsed.value })
+    refreshStorefront()
+    return { ok: true, slug: parsed.slug }
+  } catch {
+    return failMsg('Could not save the look. Please try again.')
+  }
+}
+
+export async function updateLookAction(slug: unknown, input: unknown): Promise<ActionResult<{ slug: string }>> {
+  await requireAdminSession()
+  try {
+    const db = await getDb()
+    const existing = typeof slug === 'string' ? (await db.listLooks()).find(l => l.slug === slug) : undefined
+    if (!existing) return failMsg('That look no longer exists. Refresh the page.')
+    const parsed = await parseLook(input, db, existing.slug)
+    if (!parsed.ok) return fail(parsed.errors)
+    await db.saveLook({ slug: existing.slug, position: existing.position, ...parsed.value })
+    refreshStorefront()
+    return { ok: true, slug: existing.slug }
+  } catch {
+    return failMsg('Could not save the look. Please try again.')
+  }
+}
+
+export async function deleteLookAction(slug: unknown): Promise<ActionResult> {
+  await requireAdminSession()
+  if (typeof slug !== 'string' || !slug) return failMsg('Choose a look to delete.')
+  try {
+    await (await getDb()).deleteLook(slug)
+    refreshStorefront()
+    return { ok: true }
+  } catch {
+    return failMsg('Could not delete the look. Please try again.')
+  }
+}
+
+/** Swap a look with its neighbour (-1 = earlier on the Lookbook page, 1 = later). */
+export async function moveLookAction(slug: unknown, direction: unknown): Promise<ActionResult> {
+  await requireAdminSession()
+  if (typeof slug !== 'string' || (direction !== -1 && direction !== 1)) return failMsg('Choose a look to move.')
+  try {
+    const db = await getDb()
+    const list = await db.listLooks() // already sorted by position
+    const i = list.findIndex(l => l.slug === slug)
+    const j = i + direction
+    if (i < 0 || j < 0 || j >= list.length) return { ok: true }
+    const next = [...list]
+    ;[next[i], next[j]] = [next[j], next[i]]
+    for (const [position, l] of next.entries()) if (l.position !== position) await db.saveLook({ ...l, position })
+    refreshStorefront()
+    return { ok: true }
+  } catch {
+    return failMsg('Could not move the look. Please try again.')
+  }
+}
+
 /* ============================== orders ============================== */
 /**
  * Moves an order to a new status through the domain layer, which owns the allowed transitions, the history entry,
@@ -471,11 +566,14 @@ export async function saveSettingsAction(input: unknown): Promise<ActionResult> 
   if (instagramUrl) instagramUrl = cleanInstagramUrl(instagramUrl)
   const homeVideoUrl = c.url('homeVideoUrl', v.homeVideoUrl, { label: 'Home page video' })
   if (homeVideoUrl && !parseVideoUrl(homeVideoUrl)) c.fail('homeVideoUrl', 'Home page video: paste a YouTube, Vimeo or Instagram reel link, or a direct .mp4 / .webm file link.')
+  const pickupEnabled = v.pickupEnabled === true || v.pickupEnabled === 'true'
+  const pickupAddress = c.str('pickupAddress', v.pickupAddress, { label: 'Pickup address', max: 200 })
+  const pickupHours = c.str('pickupHours', v.pickupHours, { label: 'Opening hours', max: 200 })
   if (!c.ok || shippingLagos === null || shippingNigeria === null || freeShippingThreshold === null || newsletterDiscountPercent === null || referralReward === null) return fail(c.errors)
   try {
     const db = await getDb()
     const current = await db.getSettings()
-    const next: StoreSettings = { ...current, shippingLagos, shippingNigeria, internationalNote, freeShippingThreshold, newsletterDiscountPercent, referralReward, supportEmail, instagramUrl, homeVideoUrl }
+    const next: StoreSettings = { ...current, shippingLagos, shippingNigeria, internationalNote, freeShippingThreshold, newsletterDiscountPercent, referralReward, supportEmail, instagramUrl, homeVideoUrl, pickupEnabled, pickupAddress, pickupHours }
     await db.saveSettings(next)
     refreshStorefront() // shipping and discount copy is shown across the storefront
     return { ok: true }

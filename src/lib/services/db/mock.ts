@@ -16,7 +16,7 @@ import path from 'node:path'
 import type { Db } from '../contracts'
 import type { Discount, StoreSettings } from '../../types'
 import { dataPath, persistEnabled } from './persist'
-import { SEED_VERSION, buildSeed, normalizeSettings, seedMessages, seedPriceScale, seedStockAlerts, type MockState } from './seed'
+import { SEED_VERSION, buildSeed, normalizeSettings, seedLooks, seedMessages, seedPriceScale, seedStockAlerts, type MockState } from './seed'
 
 type Store = {
   /** Seed version + price scale. A persisted file with a different key is ignored. */
@@ -52,6 +52,9 @@ function migrate(state: MockState): MockState {
   const now = Date.now()
   if (!Array.isArray(state.stockAlerts)) state.stockAlerts = seedStockAlerts(now)
   if (!Array.isArray(state.messages)) state.messages = seedMessages(now)
+  if (!Array.isArray(state.looks)) state.looks = seedLooks()
+  // Settings added with store pickup.
+  if (typeof (state.settings as Partial<StoreSettings>).pickupEnabled !== 'boolean') state.settings = normalizeSettings(state.settings)
   // Shipping zones: an older file has one `shippingFlat` (-> shippingNigeria; Lagos gets its default).
   const st = state.settings as Partial<StoreSettings> & { shippingFlat?: number }
   if ('shippingFlat' in st || typeof st.shippingLagos !== 'number' || typeof st.shippingNigeria !== 'number' || typeof st.internationalNote !== 'string') {
@@ -167,6 +170,9 @@ const mockDb: Db = {
   listCampaigns: () => read(s => s.campaigns),
   saveCampaign: c => write(s => (upsert(s.campaigns, clone(c), x => x.slug === c.slug), c)),
   deleteCampaign: slug => write(s => { s.campaigns = s.campaigns.filter(c => c.slug !== slug) }),
+  listLooks: () => read(s => [...s.looks].sort((a, b) => a.position - b.position)),
+  saveLook: l => write(s => (upsert(s.looks, clone(l), x => x.slug === l.slug), l)),
+  deleteLook: slug => write(s => { s.looks = s.looks.filter(l => l.slug !== slug) }),
 
   adjustStock: (slug, delta) => write(s => {
     const p = s.products.find(x => x.slug === slug)

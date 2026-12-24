@@ -8,6 +8,7 @@ import { getAdminAccess } from '../../_lib/guard'
 import { decodeBlocks, fallbackBlocks } from '../../_lib/newsletter-html'
 import { isAbandoned, newestFirst, ORDER_STATUSES, type CustomerRow, type DiscountRow, type MessageRow, type NewsletterRow, type ProductLite, type RecentOrder, type StockAlertRow, type SubscriberRow } from '../../_lib/shared'
 import Collections from './collections'
+import Looks from './looks'
 import Customers from './customers'
 import Inventory from './inventory'
 import Messages from './messages'
@@ -37,7 +38,7 @@ function customerRows(users: User[], orders: Order[], referrals: Referral[]): Cu
   const byCode = new Map(users.map(u => [u.referralCode, u]))
   return users.filter(u => u.role === 'customer').map(u => {
     const mine = orders.filter(o => o.userId === u.id || (o.userId === null && o.email.toLowerCase() === u.email.toLowerCase()))
-    const paid = mine.filter(o => ['paid', 'processing', 'shipped', 'delivered'].includes(o.status))
+    const paid = mine.filter(o => ['paid', 'processing', 'ready', 'shipped', 'delivered'].includes(o.status))
     const made = referrals.filter(r => r.referrerId === u.id)
     const sorted = newestFirst(mine)
     return {
@@ -106,6 +107,10 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
     case 'collections': {
       const [campaigns, products] = await Promise.all([db.listCampaigns(), db.listProducts()])
       return <Collections key={key} campaigns={campaigns} products={products.map(lite)} />
+    }
+    case 'looks': {
+      const [looks, products] = await Promise.all([db.listLooks(), db.listProducts()])
+      return <Looks key={key} looks={looks} products={products.map(lite)} />
     }
     case 'newsletter': {
       const [subs, discounts, newsletters, products] = await Promise.all([db.listSubscribers(), db.listDiscounts(), db.listNewsletters(), db.listProducts()])

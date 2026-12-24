@@ -7,7 +7,8 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
-import { SelectField } from '@/components/form-fields'
+import { SelectControl, SelectField } from '@/components/form-fields'
+import { controlClass, textareaClass } from '@/components/ui'
 import { money } from '@/components/money'
 import { isSoldOut } from '@/components/stock'
 import { useToast } from '@/components/toast'
@@ -148,7 +149,7 @@ export default function ReviewsPage({ products, add, sample = false }: { product
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {anyPhotos && <button role="switch" aria-checked={withPhotos} onClick={() => setWithPhotos(!withPhotos)} className={chip(withPhotos)} style={plain}>With photos</button>}
-        <label className="ml-auto flex items-center gap-2 text-sm text-muted" style={plain}>Sort<select value={sort} onChange={e => setSort(e.target.value as typeof sort)} className="min-h-10 rounded-full border border-line bg-paper px-3 text-ink"><option value="new">Newest</option><option value="helpful">Most helpful</option><option value="high">Highest rated</option><option value="low">Lowest rated</option></select></label>
+        <label className="ml-auto flex items-center gap-2 text-sm text-muted" style={plain}>Sort<SelectControl pill value={sort} onChange={e => setSort(e.target.value as typeof sort)} className="w-44"><option value="new">Newest</option><option value="helpful">Most helpful</option><option value="high">Highest rated</option><option value="low">Lowest rated</option></SelectControl></label>
       </div>
       <p className="text-sm text-muted" style={plain} aria-live="polite">{shown.length} review{shown.length === 1 ? '' : 's'}{filtered && <> · <button className="underline underline-offset-4" onClick={() => { setProduct('All'); setStars(0); setWithPhotos(false) }}>Clear filters</button></>}</p>
     </div>
@@ -185,7 +186,7 @@ function WriteReview({ products }: { products: Item[] }) {
   const [rating, setRating] = useState(0)
   const [sent, setSent] = useState(false)
   const [photos, setPhotos] = useState<string[]>([])
-  const field = 'min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink focus:border-ink focus:outline-none'
+  const field = controlClass
   const toast = useToast()
   // Reviews are not sent anywhere yet (preview only), so there is nothing to approve: a plain thank-you.
   const submit = (e: FormEvent) => { e.preventDefault(); if (rating) { setSent(true); toast.success('Thanks for your review.') } }
@@ -196,7 +197,7 @@ function WriteReview({ products }: { products: Item[] }) {
       <div><p className="mb-2 text-sm font-semibold">Your rating</p><div className="flex gap-1" role="radiogroup" aria-label="Your rating">{[1, 2, 3, 4, 5].map(i => <button key={i} type="button" role="radio" aria-checked={rating === i} aria-label={`${i} star${i > 1 ? 's' : ''}`} onClick={() => setRating(i)} className="inline-flex size-11 items-center justify-center rounded-full hover:bg-panel"><svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill={i <= rating ? '#d1242a' : 'none'} stroke="#d1242a" strokeWidth="1.5" strokeLinejoin="round"><path d={star} /></svg></button>)}</div></div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2"><label className="grid min-w-0 content-start gap-1.5 text-sm font-semibold">Name<input required className={field} autoComplete="name" /></label><SelectField label="Product" options={products.map(p => ({ value: p.slug, label: `${p.name}${p.reference ? ` · ${p.reference}` : ''}` }))} /></div>
       <label className="grid content-start gap-1.5 text-sm font-semibold">Title<input required className={field} /></label>
-      <label className="grid content-start gap-1.5 text-sm font-semibold">Your review<textarea required rows={4} className={field} /></label>
+      <label className="grid content-start gap-1.5 text-sm font-semibold">Your review<textarea required rows={4} className={textareaClass} /></label>
       <div><p className="mb-2 text-sm font-semibold">Photos <span className="font-normal text-muted" style={plain}>(optional, up to 4)</span></p>
         <div className="flex flex-wrap gap-2">{photos.map((u, i) => <span key={u} className="relative size-20 overflow-hidden rounded-xl bg-panel"><img src={u} alt={`Upload ${i + 1}`} className="size-full object-cover" /><button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos(p => p.filter((_, n) => n !== i))} className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-brand text-xs text-on-brand">×</button></span>)}
           {photos.length < 4 && <label className="grid size-20 cursor-pointer place-items-center rounded-xl border border-dashed border-line text-2xl text-muted hover:bg-panel"><span aria-hidden="true">+</span><span className="sr-only">Add photos</span><input type="file" accept="image/*" multiple className="sr-only" onChange={e => { pick(e.target.files); e.target.value = '' }} /></label>}</div></div>

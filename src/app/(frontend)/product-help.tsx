@@ -66,7 +66,7 @@ export function NotifyMe({ slug, name, color, size, compact = false }: { slug: s
     {phase === 'sent' ? <p role="status" className="mt-2 text-sm text-muted">Done. We&rsquo;ll email <b className="break-all text-ink">{email.trim()}</b> as soon as {name} is back in stock.</p>
       : <form onSubmit={submit} noValidate className={`mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 ${compact ? '' : 'sm:grid-cols-[minmax(0,1fr)_auto]'}`}>
         <label className="sr-only" htmlFor={fieldId}>Email address</label>
-        <input id={fieldId} type="email" inputMode="email" autoComplete="email" value={email} onChange={e => { setEmail(e.target.value); if (error) setError('') }} placeholder="you@example.com" aria-invalid={Boolean(error)} aria-describedby={error ? `${fieldId}-e` : undefined} className="min-h-11 min-w-0 rounded-full border border-line bg-transparent px-4 text-sm" />
+        <input id={fieldId} type="email" inputMode="email" autoComplete="email" value={email} onChange={e => { setEmail(e.target.value); if (error) setError('') }} placeholder="you@example.com" aria-invalid={Boolean(error)} aria-describedby={error ? `${fieldId}-e` : undefined} className="min-h-11 min-w-0 rounded-full border border-line bg-paper px-4 text-[16px] leading-6 text-ink placeholder:text-muted/70 focus:border-ink focus:outline-none" />
         <SubmitButton pending={phase === 'sending'} pendingLabel="Saving…" className="font-display min-h-11 rounded-full bg-brand px-5 text-xs uppercase tracking-wider text-on-brand disabled:opacity-50">Notify me</SubmitButton>
         {error && <p id={`${fieldId}-e`} role="alert" className={`text-sm text-[#b91c1c] ${compact ? '' : 'sm:col-span-2'}`}>{error}</p>}
       </form>}

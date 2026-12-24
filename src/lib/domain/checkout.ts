@@ -10,7 +10,7 @@
 import { getDb, getPayments } from '@/lib/services'
 import type { Db } from '@/lib/services'
 import { formatNaira } from '@/lib/emails/format'
-import type { Address, Order } from '@/lib/types'
+import type { Address, Fulfilment, Order } from '@/lib/types'
 import { orderLockKey, withLock } from './lock'
 import { addNote, markOrderPaid, transitionOrder } from './orders'
 import { quote } from './pricing'
@@ -22,6 +22,7 @@ import {
   validateAddress,
   validateEmailField,
   validateName,
+  validatePickupPhone,
   type FieldErrors,
   type QuoteLineInput,
 } from './validation'
@@ -35,6 +36,8 @@ export type PlaceOrderInput = {
   userId?: string | null
   /** Spend referral credit (signed-in users only; the amount is computed server-side). */
   useCredit?: boolean
+  /** 'pickup' = collect from the store (free, no address needed). Anything else is a home delivery. */
+  fulfilment?: Fulfilment
   /** The customer marked the order as a gift. */
   gift?: boolean
   /** Optional note from the customer (plain text, up to 300 characters). */
@@ -70,7 +73,10 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const errors: FieldErrors = {}
   const email = validateEmailField(errors, raw.email)
   const name = validateName(errors, raw.name)
-  const address = validateAddress(errors, raw.address)
+  const fulfilment: Fulfilment = raw.fulfilment === 'pickup' ? 'pickup' : 'delivery'
+  // Pickup has no delivery address: only an optional phone. The stored address is a placeholder built below.
+  const pickupPhone = fulfilment === 'pickup' ? validatePickupPhone(errors, raw.address) : undefined
+  const address = fulfilment === 'pickup' ? ({ line1: '', city: '', state: '', country: '' } as Address) : validateAddress(errors, raw.address)
   const lines = parseLineInputs(raw.lines, errors)
   const discountCode = parseDiscountCode(errors, raw.discountCode)
   const customerNote = parseOrderNote(errors, raw.note)
@@ -87,12 +93,18 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const userId = claimedUser && (await db.getUser(claimedUser)) ? claimedUser : null
 
   // The shipping zone comes from the validated address; international orders are rejected here (quoted by email).
-  const priced = await quote({ lines, discountCode, email, userId, useCredit: raw.useCredit === true, address: { country: address.country, state: address.state } })
+  const priced = await quote({ lines, discountCode, email, userId, useCredit: raw.useCredit === true, fulfilment, address: { country: address.country, state: address.state } })
   if (!priced.ok) {
     return { ok: false, error: priced.error, ...(priced.field ? { fieldErrors: { [priced.field]: priced.error } } : {}) }
   }
   if (!(priced.total > 0)) return { ok: false, error: 'This order has no amount to pay online. Please contact support to complete it.' }
 
+  // A pickup order stores the store's pickup point where a delivery address would be, so every screen that prints
+  // an address stays valid. Screens check `fulfilment` first and show "Collect from the store" instead.
+  const pickupPoint = fulfilment === 'pickup' ? (await db.getSettings()).pickupAddress : ''
+  const finalAddress: Address = fulfilment === 'pickup'
+    ? { line1: 'Store pickup', ...(pickupPoint ? { line2: pickupPoint } : {}), city: 'Store pickup', state: 'Store pickup', country: 'Nigeria', ...(pickupPhone ? { phone: pickupPhone } : {}) }
+    : address
   const id = await db.nextOrderId()
   const at = nowIso()
   const order: Order = stripUndefined({
@@ -110,9 +122,10 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     ...(raw.gift === true ? { gift: true } : {}),
     ...(customerNote ? { customerNote } : {}),
     status: 'pending' as const,
-    address,
+    fulfilment,
+    address: finalAddress,
     stockDeducted: false,
-    history: [{ status: 'pending' as const, at, note: 'Order placed' }],
+    history: [{ status: 'pending' as const, at, note: fulfilment === 'pickup' ? 'Order placed (store pickup)' : 'Order placed' }],
     createdAt: at,
     updatedAt: at,
   })

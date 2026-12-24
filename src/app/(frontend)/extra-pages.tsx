@@ -6,6 +6,7 @@
 import Link from 'next/link'
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { SelectField } from '@/components/form-fields'
+import { controlClass, textareaClass } from '@/components/ui'
 import { money } from '@/components/money'
 import { readNewsletter, subscribeToNewsletter, writeNewsletter } from '@/components/newsletter-client'
 import { SubmitButton } from '@/components/spinner'
@@ -16,12 +17,12 @@ import type { StoreSettings } from '@/lib/types'
 const kicker = 'font-display text-xs font-medium uppercase tracking-[.18em]'
 const button = 'font-display uppercase inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-medium transition-all duration-200 active:scale-[.98]'
 const primary = `${button} bg-brand text-on-brand hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50`
-const input = 'min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink aria-[invalid=true]:border-danger'
+const input = controlClass
 const plain = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' } as const
 const pill = 'font-display uppercase inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm transition-all active:scale-[.98]'
 const pillPrimary = `${pill} bg-brand text-on-brand hover:opacity-85 disabled:opacity-50`
 const pillOutline = `${pill} border border-line hover:bg-panel`
-const inputBase = 'min-h-11 w-full rounded-xl border bg-paper px-3 text-sm text-ink focus:border-ink focus:outline-none'
+const inputBase = controlClass
 
 const ICONS: Record<string, string> = {
   mail: 'M3 6h18v12H3ZM3 7l9 7 9-7', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2', check: 'M5 12l5 5 9-10', chev: 'M9 6l6 6-6 6',
@@ -163,7 +164,7 @@ export function ContactForm({ settings }: { settings: StoreSettings }) {
     if (!Object.keys(fe).length) toast.error('Could not send your message. Try again or email us.')
     setSending(false)
   }
-  const cls = (k: keyof typeof errs) => `${inputBase} ${errs[k] ? 'border-danger' : 'border-line'}`
+  const cls = (_k: keyof typeof errs) => inputBase
   // No phone or WhatsApp number exists in the store settings, so none is shown (add one there, then a row here).
   const info: { icon: string; t: string; d: ReactNode }[] = [
     { icon: 'mail', t: 'Email', d: <a href={`mailto:${supportEmail}`} className="underline underline-offset-4">{supportEmail}</a> },
@@ -222,7 +223,7 @@ export function Faq({ settings }: { settings: StoreSettings }) {
     <PageHead kick="Client services" title="Frequently asked questions" intro="Quick answers about orders, delivery, returns and sizing." />
     <div className="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className={`${col1} gap-4`}>
-        <div className="relative"><span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"><Ico n="search" size={18} /></span><input type="search" aria-label="Search questions" placeholder="Search questions" value={q} onChange={e => setQ(e.target.value)} className={`${inputBase} min-h-12 rounded-full border-line pl-11`} /></div>
+        <div className="relative"><span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"><Ico n="search" size={18} /></span><input type="search" aria-label="Search questions" placeholder="Search questions" value={q} onChange={e => setQ(e.target.value)} className={`${inputBase} rounded-full pl-11`} /></div>
         <div className="relative">
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" style={plain}>{['All', ...faqCats].map(c => <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={chip(cat === c)}>{c}</button>)}</div>
           <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -right-4 w-12 bg-gradient-to-l from-paper to-transparent sm:hidden" />

@@ -11,7 +11,7 @@ import { isActiveStatus, OrderCard } from '../../order-parts'
 import Storefront from '../../storefront'
 
 export const metadata: Metadata = {
-  title: 'My orders | Belluxe Studios',
+  title: 'My orders',
   description: 'Track and review your Belluxe Studios orders.',
   robots: noIndex,
 }
