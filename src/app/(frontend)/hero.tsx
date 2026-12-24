@@ -60,9 +60,9 @@ export default function Hero({ products }: { products: Item[]; dark?: boolean })
         <Image src={s.src} alt="" fill priority={k === 0} sizes="100vw" className="object-cover" style={{ objectPosition: s.pos }} draggable={false} />
       </div>
     </div>)}
-    <div aria-hidden="true" className="absolute inset-0 -z-[5] bg-linear-to-r from-[#181510]/55 via-[#181510]/18 to-transparent max-sm:via-[#181510]/38" />
+    <div aria-hidden="true" className="absolute inset-0 -z-[5] bg-linear-to-r from-[#181510]/36 via-[#181510]/10 to-transparent max-sm:from-[#181510]/50 max-sm:via-[#181510]/30" />
     {/* Bottom scrim: keeps the dots, counter and arrows readable over bright photos in both themes */}
-    <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-[5] h-28 bg-linear-to-t sm:h-44 from-[#181510]/45 via-[#181510]/15 to-transparent" />
+    <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-[5] h-28 bg-linear-to-t sm:h-44 from-[#181510]/35 via-[#181510]/10 to-transparent" />
 
     {/* Fixed copy */}
     <div className="mx-auto w-full max-w-[1600px] px-5 pt-12 pb-20 sm:px-9 sm:pt-20 sm:pb-28 lg:px-14">
