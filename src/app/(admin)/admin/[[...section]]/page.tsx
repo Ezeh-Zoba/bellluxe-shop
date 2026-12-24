@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { connection } from 'next/server'
 import { getDb, modes } from '@/lib/services'
+import { normalizeMarkets } from '@/lib/pricing/markets'
 import { getDashboardStats, maybeSweep } from '@/lib/domain'
 import type { Order, Product, Referral, User } from '@/lib/types'
 import { getAdminAccess } from '../../_lib/guard'
@@ -9,6 +10,7 @@ import { decodeBlocks, fallbackBlocks } from '../../_lib/newsletter-html'
 import { isAbandoned, newestFirst, ORDER_STATUSES, type CustomerRow, type DiscountRow, type MessageRow, type NewsletterRow, type ProductLite, type RecentOrder, type StockAlertRow, type SubscriberRow } from '../../_lib/shared'
 import Collections from './collections'
 import Looks from './looks'
+import Markets from './markets'
 import Customers from './customers'
 import Inventory from './inventory'
 import Messages from './messages'
@@ -81,9 +83,9 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
         unread={messages.filter(m => !m.read).length} unpaid={orders.filter(o => o.status === 'pending').length} editions={editions} nowIso={new Date().toISOString()} />
     }
     case 'products': {
-      const [products, campaigns] = await Promise.all([db.listProducts(), db.listCampaigns()])
+      const [products, campaigns, settings] = await Promise.all([db.listProducts(), db.listCampaigns(), db.getSettings()])
       const sorted = [...products].sort((a, b) => Number(b.availability === 'available') - Number(a.availability === 'available') || b.date.localeCompare(a.date) || a.name.localeCompare(b.name))
-      return <Products key={key} products={sorted} collections={campaigns.map(c => ({ slug: c.slug, title: c.title }))} initialEdit={first(sp.edit)} initialQuery={first(sp.q)} />
+      return <Products key={key} products={sorted} collections={campaigns.map(c => ({ slug: c.slug, title: c.title }))} markets={normalizeMarkets(settings.markets)} initialEdit={first(sp.edit)} initialQuery={first(sp.q)} />
     }
     case 'orders': {
       await sweep()
@@ -107,6 +109,10 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
     case 'collections': {
       const [campaigns, products] = await Promise.all([db.listCampaigns(), db.listProducts()])
       return <Collections key={key} campaigns={campaigns} products={products.map(lite)} />
+    }
+    case 'markets': {
+      const [products, settings] = await Promise.all([db.listProducts(), db.getSettings()])
+      return <Markets key={key} markets={normalizeMarkets(settings.markets)} products={products} />
     }
     case 'looks': {
       const [looks, products] = await Promise.all([db.listLooks(), db.listProducts()])

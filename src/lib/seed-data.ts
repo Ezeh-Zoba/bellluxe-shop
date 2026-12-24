@@ -3,14 +3,19 @@
 // (descriptions, sizes, fit, fabric, stock counts) so it can be filled in later.
 // When Firebase is added, replace the readers in store-data.ts with Firestore queries.
 
+import type { MarketPrices } from './pricing/markets'
+
 export type Photo = { url: string; alt: string }
 export type Variant = { color?: string; source?: string; photos: Photo[]; sizes: string[] }
 export type Item = {
   slug: string
   name: string
   reference?: string
+  /** The Nigerian price in whole naira (it predates markets, so it stays the NG price). */
   price: number
   previousPrice?: number | null
+  /** Prices in other markets (US, CA, GB), each entered by an admin. No entry = not sold in that market. */
+  markets?: MarketPrices
   availability: 'available' | 'archive'
   categories: string[]
   photos: Photo[]

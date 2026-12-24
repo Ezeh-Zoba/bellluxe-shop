@@ -15,6 +15,7 @@ import { ORDER_STATUSES, slugify, type ActionResult } from '../../_lib/shared'
 import { readImage } from '../../_lib/upload'
 import { Check, clean, fail, failMsg, isRecord, type Fields } from '../../_lib/validate'
 import { cleanInstagramUrl, isInstagramUrl, parseVideoUrl } from '@/lib/video-embed'
+import { parseMarketPrices, parseMarketsInput } from '@/lib/pricing/parse'
 
 type Variant = Product['variants'][number]
 
@@ -128,6 +129,14 @@ async function parseProduct(raw: unknown, db: Db, existingSlug: string | null): 
   // A product always has at least one variant: the storefront reads its photos and sizes from there.
   if (variants.length === 0) variants.push({ photos, sizes: [] })
 
+  // Prices in the other markets. Absent from the input = leave what is saved untouched (see assemble).
+  let markets: Product['markets']
+  if (v.markets !== undefined) {
+    const parsedMarkets = parseMarketPrices(v.markets)
+    for (const [key, message] of Object.entries(parsedMarkets.errors)) c.fail(key, message)
+    markets = parsedMarkets.value
+  }
+
   const stock = existingSlug ? null : c.whole('stock', v.stock, { label: 'Stock', min: 0, max: 1_000_000 })
   if (!c.ok || price === null) return { ok: false, errors: c.errors }
   return {
@@ -135,16 +144,19 @@ async function parseProduct(raw: unknown, db: Db, existingSlug: string | null): 
     value: clean({
       slug, name, reference: reference || undefined, price, previousPrice: previous, availability, categories, photos,
       collection: collection || undefined, description: description || undefined, fit: fit || undefined, fabric: fabric || undefined,
-      featured: c.bool(v.featured), fresh: c.bool(v.fresh), variants, stock,
+      featured: c.bool(v.featured), fresh: c.bool(v.fresh), variants, stock, markets,
     }),
   }
 }
 
-function assemble(p: ParsedProduct, base: { date: string; source?: string; stock?: number | null }): Product {
+function assemble(p: ParsedProduct, base: { date: string; source?: string; stock?: number | null; markets?: Product['markets'] }): Product {
+  // The form always sends its market prices; an input without them keeps the saved ones. An empty set clears them.
+  const markets = p.markets === undefined ? base.markets : p.markets
   return clean({
     slug: p.slug, name: p.name, reference: p.reference, price: p.price, previousPrice: p.previousPrice, availability: p.availability,
     categories: p.categories, photos: p.photos, collection: p.collection, source: base.source, description: p.description,
     fit: p.fit, fabric: p.fabric, stock: base.stock, featured: p.featured, fresh: p.fresh, date: base.date, variants: p.variants,
+    markets: markets && Object.keys(markets).length ? markets : undefined,
   })
 }
 
@@ -176,7 +188,7 @@ export async function updateProductAction(slug: unknown, input: unknown): Promis
     if (!parsed.ok) return fail(parsed.errors)
     // Stock, date and source come from the stored product, never from the form: an order may have
     // changed the stock while the form was open, and the Inventory page is where stock is edited.
-    await db.saveProduct(assemble(parsed.value, { date: existing.date, source: existing.source, stock: existing.stock }))
+    await db.saveProduct(assemble(parsed.value, { date: existing.date, source: existing.source, stock: existing.stock, markets: existing.markets }))
     refreshStorefront()
     return { ok: true, slug: existing.slug }
   } catch (err) {
@@ -609,5 +621,62 @@ export async function saveSettingsAction(input: unknown): Promise<ActionResult> 
   } catch (err) {
     console.error('[admin action]', err)
     return failMsg('Could not save the settings. Please try again.')
+  }
+}
+
+/* ============================== markets ============================== */
+/** Which markets are on (Admin > Markets). Nigeria is always on. The currency of each market is fixed in code. */
+export async function saveMarketSettingsAction(input: unknown): Promise<ActionResult> {
+  await requireAdminSession()
+  const parsed = parseMarketsInput(input)
+  if (Object.keys(parsed.errors).length) return fail(parsed.errors)
+  try {
+    const db = await getDb()
+    await db.saveSettings({ ...(await db.getSettings()), markets: parsed.value })
+    refreshStorefront() // the selector and prices are part of every storefront page
+    return { ok: true }
+  } catch (err) {
+    console.error('[admin action]', err)
+    return failMsg('Could not save the market settings. Please try again.')
+  }
+}
+
+/**
+ * Prices in the other markets for many products at once (the Markets price grid). Only `markets` is written, on a freshly
+ * read product, so a stock change or an edit made elsewhere in the meantime is never overwritten.
+ * Input: { rows: [{ slug, markets: { US: { price, previousPrice, available }, CA: ..., GB: ... } }] }
+ */
+export async function saveMarketPricesAction(input: unknown): Promise<ActionResult<{ saved: number }>> {
+  await requireAdminSession()
+  const rows = isRecord(input) && Array.isArray(input.rows) ? input.rows : null
+  if (!rows || rows.length === 0) return failMsg('There is nothing to save.')
+  if (rows.length > 300) return failMsg('That is too many products at once. Save in smaller groups.')
+  const c = new Check()
+  const parsed: { slug: string; markets: NonNullable<Product['markets']> }[] = []
+  for (const raw of rows) {
+    const row = isRecord(raw) ? raw : {}
+    const slug = c.str('rows', row.slug, { label: 'Product', max: 100, required: true })
+    if (!slug) continue
+    const r = parseMarketPrices(row.markets, slug)
+    for (const [key, message] of Object.entries(r.errors)) c.fail(key, message)
+    parsed.push({ slug, markets: r.value })
+  }
+  if (!c.ok) return fail(c.errors)
+  try {
+    const db = await getDb()
+    let saved = 0
+    for (const { slug, markets } of parsed) {
+      const fresh = await db.getProduct(slug) // re-read so a concurrent stock change is not overwritten
+      if (!fresh) continue
+      const next = Object.keys(markets).length ? markets : undefined
+      if (JSON.stringify(fresh.markets ?? null) === JSON.stringify(next ?? null)) continue
+      await db.saveProduct(clean({ ...fresh, markets: next }))
+      saved++
+    }
+    if (saved) refreshStorefront()
+    return { ok: true, saved }
+  } catch (err) {
+    console.error('[admin action]', err)
+    return failMsg('Could not save the prices. Please try again.')
   }
 }

@@ -1,7 +1,6 @@
-// Prices are whole naira (NGN) everywhere: the Db, quotes, orders and Paystack amounts.
-// Hand-rolled grouping (not Intl) so server and browser always render the same string.
+// Naira amounts, whole naira (NGN): used for the Db, quotes, orders and Paystack amounts, and by every
+// screen that is always Nigerian (orders, rewards, shipping rates). Storefront prices that follow the
+// shopper's market use `useMarket().fmt` instead. Both go through the pricing module so output is identical.
+import { formatMoney } from '@/lib/pricing/money'
 
-export const money = (n: number): string => {
-  const v = Math.round(Number.isFinite(n) ? n : 0)
-  return `${v < 0 ? '-' : ''}₦${Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`
-}
+export const money = (n: number): string => formatMoney(n, 'NGN')

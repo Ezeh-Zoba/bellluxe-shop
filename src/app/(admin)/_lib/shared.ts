@@ -155,6 +155,8 @@ export type ProductInput = {
   description: string; fit: string; fabric: string; featured: boolean; fresh: boolean
   photos: PhotoInput[]
   variants: { color: string; sizes: string[]; photos: PhotoInput[]; source?: string }[]
+  /** Prices in the other markets, as typed. A market with no price is not sold there. Left out = keep what is saved. */
+  markets?: Record<string, { price: string; previousPrice: string; available: boolean }>
   /** Only used when creating. Empty = do not track stock. */
   stock: string
 }

@@ -14,7 +14,7 @@ import { AdminBusyBar, Avatar, btn, nm, ToastProvider, useToast } from './ui'
 
 const icons: Record<string, string> = {
   '': 'M3 12 12 3l9 9M5 10v10h14V10', products: 'M4 7l8-4 8 4v10l-8 4-8-4ZM4 7l8 4 8-4M12 11v10', orders: 'M6 2h12l2 5v13H4V7ZM4 7h16M9 11h6', inventory: 'M3 7h18M5 7v13h14V7M9 11h6',
-  customers: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 8 0 0 1 16 0', collections: 'M4 5h7v7H4Zm9 0h7v7h-7ZM4 14h7v7H4Zm9 0h7v7h-7Z', newsletter: 'M3 6h18v12H3ZM3 7l9 7 9-7', messages: 'M4 5h16v11H9l-5 4Z', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM4 12h2m12 0h2M12 4v2m0 12v2',
+  customers: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 8 0 0 1 16 0', collections: 'M4 5h7v7H4Zm9 0h7v7h-7ZM4 14h7v7H4Zm9 0h7v7h-7Z', markets: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.500 5.600 12 3Z', newsletter: 'M3 6h18v12H3ZM3 7l9 7 9-7', messages: 'M4 5h16v11H9l-5 4Z', settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM4 12h2m12 0h2M12 4v2m0 12v2',
 }
 const Ico = ({ d }: { d: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 

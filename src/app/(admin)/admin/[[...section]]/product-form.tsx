@@ -4,6 +4,8 @@
 // ("name", "price", "photos.0.url", "variants.1.color"), which are shown next to the inputs.
 import { useEffect, useRef, useState } from 'react'
 import type { Product } from '@/lib/types'
+import { CURRENCY_OF, currencySymbol, type MarketsConfig } from '@/lib/pricing'
+import { PRICED_MARKETS, type PricedMarket } from '@/lib/pricing/parse'
 import { DEFAULT_CATEGORIES, STANDARD_SIZES, stockState, uniqueSlug, type PhotoInput, type ProductInput } from '../../_lib/shared'
 import { createProductAction, updateProductAction } from './actions'
 import { SubmitButton } from '@/components/spinner'
@@ -17,7 +19,14 @@ type Form = {
   availability: 'available' | 'archive'; categories: string[]; collection: string
   description: string; fit: string; fabric: string; featured: boolean; fresh: boolean
   photos: PhotoRow[]; variants: VariantRow[]; stock: string
+  markets: Record<PricedMarket, { price: string; previousPrice: string; available: boolean }>
 }
+
+/** What the market-price inputs start with: the saved price per market, empty where the product is not sold. */
+const marketRows = (src: Product | null): Form['markets'] => Object.fromEntries(PRICED_MARKETS.map(code => {
+  const m = src?.markets?.[code]
+  return [code, { price: m ? String(m.price) : '', previousPrice: m?.previousPrice ? String(m.previousPrice) : '', available: m?.available !== false }]
+})) as Form['markets']
 
 let uid = 0
 const nextKey = () => ++uid
@@ -43,13 +52,13 @@ function initial(product: Product | null, template: Product | null): Form {
     photos: photos.length ? toRows(photos) : [{ key: nextKey(), url: '', alt: '' }],
     // A colour whose photos are the same as the product's inherits them (the server fills them in), so it starts empty here.
     variants: src ? src.variants.map(v => ({ key: nextKey(), color: v.color ?? '', sizes: [...v.sizes], photos: sameAsCover(v) ? [] : toRows(v.photos), source: product ? v.source : undefined })) : [{ key: nextKey(), color: '', sizes: [], photos: [] }],
-    stock: '',
+    stock: '', markets: marketRows(src),
   }
 }
 
-export default function ProductForm({ product, template, collections, existingSlugs, knownCategories, onClose }: {
+export default function ProductForm({ product, template, collections, existingSlugs, knownCategories, markets, onClose }: {
   product: Product | null; template: Product | null; collections: { slug: string; title: string }[]
-  existingSlugs: string[]; knownCategories: string[]; onClose: () => void
+  existingSlugs: string[]; knownCategories: string[]; markets: MarketsConfig; onClose: () => void
 }) {
   const { run, pending } = useAction()
   const toast = useToast()
@@ -77,7 +86,7 @@ export default function ProductForm({ product, template, collections, existingSl
       categories: f.categories, collection: f.collection, description: f.description, fit: f.fit, fabric: f.fabric, featured: f.featured, fresh: f.fresh,
       photos: f.photos.map(({ url, alt }) => ({ url, alt })),
       variants: f.variants.map(v => ({ color: v.color, sizes: v.sizes, photos: v.photos.map(({ url, alt }) => ({ url, alt })), source: v.source })),
-      stock: f.stock,
+      stock: f.stock, markets: f.markets,
     }
     setErrors({}); setSummary('')
     const r = await run(() => (editing ? updateProductAction(product.slug, payload) : createProductAction(payload)), editing ? 'Product updated' : 'Product created')
@@ -108,6 +117,21 @@ export default function ProductForm({ product, template, collections, existingSl
           <Field label="Price (₦)" hint="Whole naira, no decimals." error={err('price')}><input inputMode="numeric" className={fieldClass} value={f.price} aria-invalid={bad('price')} onChange={e => set({ price: e.target.value })} /></Field>
           <Field label="Previous price (₦)" hint="Optional. Shown crossed out when it is higher than the price." error={err('previousPrice')}><input inputMode="numeric" className={fieldClass} value={f.previousPrice} aria-invalid={bad('previousPrice')} onChange={e => set({ previousPrice: e.target.value })} /></Field>
         </div>
+      </Section>
+
+      <Section title="Prices in other countries" hint="The price shoppers in each country pay, in that country’s currency. Leave the price empty if you do not sell the piece there. Prices are never converted from naira, so a piece without a price simply does not appear in that country.">
+        {PRICED_MARKETS.map(code => {
+          const cfg = markets.markets[code], row = f.markets[code], sym = currencySymbol(CURRENCY_OF[code])
+          const setRow = (patch: Partial<typeof row>) => set({ markets: { ...f.markets, [code]: { ...row, ...patch } } })
+          return <div key={code} className="grid gap-3 rounded-2xl border border-line p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">{cfg.name} <span className="font-normal text-muted">({cfg.currency})</span></h4>{!cfg.enabled && <span className="text-xs text-muted" style={nm}>Country is switched off, so shoppers do not see it yet</span>}</div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={`Price (${sym})`} error={err(`markets.${code}.price`)}><input inputMode="decimal" className={fieldClass} placeholder="Not sold here" value={row.price} aria-invalid={bad(`markets.${code}.price`)} onChange={e => setRow({ price: e.target.value })} /></Field>
+              <Field label={`Previous price (${sym})`} hint="Optional. Shown crossed out." error={err(`markets.${code}.previousPrice`)}><input inputMode="decimal" className={fieldClass} value={row.previousPrice} aria-invalid={bad(`markets.${code}.previousPrice`)} onChange={e => setRow({ previousPrice: e.target.value })} /></Field>
+            </div>
+            <label className="flex min-h-11 items-center justify-between gap-3 text-sm">Not sold in {cfg.name} even though a price is saved<Switch on={!row.available} onChange={v => setRow({ available: !v })} label={`Not sold in ${cfg.name}`} /></label>
+          </div>
+        })}
       </Section>
 
       <Section title="Organise">

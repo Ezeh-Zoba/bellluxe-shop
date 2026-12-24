@@ -4,18 +4,19 @@
 import { useMemo, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import type { Product } from '@/lib/types'
+import { enabledMarkets, formatMoney, priceFor, type MarketsConfig } from '@/lib/pricing'
 import { DEFAULT_CATEGORIES, money, productStatus, stockState } from '../../_lib/shared'
 import { deleteProductAction, patchProductAction } from './actions'
 import ProductForm from './product-form'
 import { Badge, btnPrimary, Chips, Confirm, DataTable, Empty, FilterSummary, nm, PageHead, SearchBox, Select, Thumb, Toolbar, useAction } from './ui'
 
-type Filter = 'all' | 'available' | 'archive' | 'featured'
+type Filter = 'all' | 'available' | 'archive' | 'featured' | 'missing'
 type Sort = 'newest' | 'name' | 'price-high' | 'price-low' | 'stock-low'
 const SORTS = [{ v: 'newest', n: 'Newest first' }, { v: 'name', n: 'Name A to Z' }, { v: 'price-high', n: 'Price: high to low' }, { v: 'price-low', n: 'Price: low to high' }, { v: 'stock-low', n: 'Lowest stock first' }] as { v: Sort; n: string }[]
 type FormState = { product: Product | null; template: Product | null }
 
-export default function Products({ products, collections, initialEdit, initialQuery }: {
-  products: Product[]; collections: { slug: string; title: string }[]; initialEdit?: string; initialQuery?: string
+export default function Products({ products, collections, markets, initialEdit, initialQuery }: {
+  products: Product[]; collections: { slug: string; title: string }[]; markets: MarketsConfig; initialEdit?: string; initialQuery?: string
 }) {
   const { run, pending } = useAction()
   const [q, setQ] = useState(initialQuery ?? '')
@@ -30,14 +31,17 @@ export default function Products({ products, collections, initialEdit, initialQu
 
   const existingSlugs = useMemo(() => products.map(p => p.slug), [products])
   const knownCategories = useMemo(() => [...new Set(products.flatMap(p => p.categories))].filter(c => !DEFAULT_CATEGORIES.includes(c)), [products])
-  const counts = { all: products.length, available: products.filter(p => p.availability === 'available').length, archive: products.filter(p => p.availability === 'archive').length, featured: products.filter(p => p.featured).length }
+  // Countries beyond Nigeria that are switched on: each piece for sale needs a price in each of them to show there.
+  const abroad = enabledMarkets(markets).filter(m => m !== 'NG')
+  const missingIn = (p: Product) => (p.availability === 'available' ? abroad.filter(m => !priceFor(p, m)) : [])
+  const counts = { missing: abroad.length ? products.filter(p => missingIn(p).length > 0).length : 0, all: products.length, available: products.filter(p => p.availability === 'available').length, archive: products.filter(p => p.availability === 'archive').length, featured: products.filter(p => p.featured).length }
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    return products.filter(p => (filter === 'all' || (filter === 'featured' ? p.featured : p.availability === filter))
+    return products.filter(p => (filter === 'all' || (filter === 'featured' ? p.featured : filter === 'missing' ? missingIn(p).length > 0 : p.availability === filter))
       && (!needle || `${p.name} ${p.reference ?? ''} ${p.slug} ${p.categories.join(' ')}`.toLowerCase().includes(needle)))
       .sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'price-high' ? b.price - a.price : sort === 'price-low' ? a.price - b.price
         : sort === 'stock-low' ? (a.stock ?? Infinity) - (b.stock ?? Infinity) : b.date.localeCompare(a.date))
-  }, [products, filter, q, sort])
+  }, [products, filter, q, sort]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each quick change remembers the old value, so its toast can offer Undo through the same patch action.
   const patch = (p: Product, change: { featured?: boolean; fresh?: boolean; availability?: 'available' | 'archive' }, ok: string) => {
@@ -50,7 +54,7 @@ export default function Products({ products, collections, initialEdit, initialQu
       <button type="button" className={btnPrimary} onClick={() => setForm({ product: null, template: null })}>+ Add product</button>
     </PageHead>
     <Toolbar
-      tabs={<Chips label="Filter products" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: counts.all }, { v: 'available', n: 'On sale', count: counts.available }, { v: 'archive', n: 'Archive', count: counts.archive }, { v: 'featured', n: 'Featured', count: counts.featured }]} />}
+      tabs={<Chips label="Filter products" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: counts.all }, { v: 'available', n: 'On sale', count: counts.available }, { v: 'archive', n: 'Archive', count: counts.archive }, { v: 'featured', n: 'Featured', count: counts.featured }, ...(abroad.length ? [{ v: 'missing' as Filter, n: 'Missing a price abroad', count: counts.missing }] : [])]} />}
       search={<SearchBox value={q} onChange={setQ} label="Search products" />}>
       <Select compact label="Sort products" prefix="Sort" value={sort} onChange={setSort} options={SORTS} />
     </Toolbar>
@@ -90,7 +94,7 @@ export default function Products({ products, collections, initialEdit, initialQu
           </div>,
           cells: [
             <div key="n" className="flex items-center gap-3"><Thumb src={p.photos[0]?.url} /><div className="min-w-0 flex-1"><button type="button" onClick={() => setForm({ product: p, template: null })} className="block max-w-full truncate text-left font-semibold underline-offset-4 hover:underline" style={nm}>{p.name}</button><p className="truncate text-muted" style={nm}>{p.reference ?? p.categories.join(', ')}</p></div></div>,
-            <span key="p" className="whitespace-nowrap">{money(p.price)}{p.previousPrice ? <span className="ml-2 text-muted line-through">{money(p.previousPrice)}</span> : null}</span>,
+            <span key="p" className="block whitespace-nowrap">{money(p.price)}{p.previousPrice ? <span className="ml-2 text-muted line-through">{money(p.previousPrice)}</span> : null}{abroad.length > 0 && <span className="mt-0.5 block text-xs text-muted" style={nm}>{abroad.map(m => { const x = priceFor(p, m); return `${m} ${x ? formatMoney(x.amount, x.currency) : 'not set'}` }).join(' · ')}</span>}</span>,
             <span key="s">{stockCell}</span>,
             <span key="b" className="flex items-center gap-1.5">{badges}</span>,
             menu,
@@ -98,7 +102,7 @@ export default function Products({ products, collections, initialEdit, initialQu
         }
       })} />
 
-    {form && <ProductForm product={form.product} template={form.template} collections={collections} existingSlugs={existingSlugs} knownCategories={knownCategories} onClose={() => setForm(null)} />}
+    {form && <ProductForm product={form.product} template={form.template} collections={collections} existingSlugs={existingSlugs} knownCategories={knownCategories} markets={markets} onClose={() => setForm(null)} />}
     {del && <Confirm danger busy={pending} title="Delete this product?" confirmLabel="Delete product" onCancel={() => setDel(null)}
       body={<>“{del.name}” is removed from the store for good. Past orders keep their own copy of the item, so order history is not affected. To hide it but keep it, move it to the archive instead.</>}
       onConfirm={async () => { const r = await run(() => deleteProductAction(del.slug), 'Product deleted'); if (r?.ok) setDel(null) }} />}

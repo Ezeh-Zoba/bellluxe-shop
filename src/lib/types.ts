@@ -1,5 +1,6 @@
 // Shared domain types. Everything (UI, domain logic, adapters) imports from here.
 import type { Item, Campaign, Photo } from './seed-data'
+import type { MarketCode, MarketsInput } from './pricing/markets'
 
 export type { Item as Product, Campaign, Photo }
 
@@ -78,6 +79,8 @@ export type User = {
   welcomeSentAt?: string
   /** Profile picture from Google (https only), refreshed on each Google sign-in. Password accounts have none. */
   photoUrl?: string
+  /** The market the customer last picked while signed in, so it follows them across devices. */
+  market?: MarketCode
 }
 
 export type Subscriber = {
@@ -183,6 +186,8 @@ export type StoreSettings = {
   pickupHours: string
   /** What the admin picked: weekdays (0 = Sunday) and 24-hour "HH:MM" times. `pickupHours` is derived from it. */
   pickupSchedule?: PickupSchedule | null
+  /** Which markets are on and how each one sells (Admin > Market settings). Read it through `normalizeMarkets`. */
+  markets?: MarketsInput
 }
 
 export type PickupSchedule = { days: number[]; opens: string; closes: string }
