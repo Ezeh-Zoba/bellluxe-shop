@@ -5,7 +5,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRef, useState } from 'react'
-import { money } from '@/components/money'
+import { useMarket } from '@/components/market-context'
 import { isSoldOut } from '@/components/stock'
 import type { Item } from '@/lib/store-data'
 import type { Look } from '@/lib/types'
@@ -14,7 +14,6 @@ type AddFn = (p: Item, variant: number, size: string, qty: number, from?: DOMRec
 
 const kicker = 'font-display text-xs font-medium uppercase tracking-[.18em] text-muted'
 const plain = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' } as const
-const cash = money // whole naira
 const SIZES = ['S', 'M', 'L', 'XL', 'XXL']
 
 
@@ -27,6 +26,7 @@ function Check({ on }: { on: boolean }) {
 }
 
 function LookCard({ index, look, products, add }: { index: number; look: Look; products: Item[]; add: AddFn }) {
+  const { fmt: cash } = useMarket()
   // Pieces come from the live catalogue, in the order the admin chose. Archived or deleted products are skipped.
   const pieces = look.products.flatMap(s => products.find(p => p.slug === s && p.availability !== 'archive') ?? [])
   const [on, setOn] = useState<Record<string, boolean>>({})
@@ -86,7 +86,7 @@ function LookCard({ index, look, products, add }: { index: number; look: Look; p
               <span aria-hidden="true" className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-panel text-xs text-muted" style={plain}>{i + 1}</span>
               <div className="min-w-0 flex-1" style={plain}>
                 <Link href={`/shop/${p.slug}`} className={`block font-semibold leading-snug hover:underline ${active ? '' : 'text-muted'} ${ok && !active ? 'line-through decoration-1' : ''}`}>{p.name}{p.reference ? <span className="font-normal text-muted no-underline"> · {p.reference}</span> : null}</Link>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted"><span>{cash(p.price)}{ok && sizes.length === 0 ? ' · One size' : ''}</span>{status}</p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted"><span data-price>{cash(p.price)}{ok && sizes.length === 0 ? ' · One size' : ''}</span>{status}</p>
               </div>
             </div>
             {ok && active && sizes.length > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5 sm:pl-[4.75rem]" role="group" aria-label={`Size for ${titleOf(p)}`}>{sizes.map(s => <button key={s} aria-pressed={pick[p.slug] === s} onClick={() => setPick(o => ({ ...o, [p.slug]: s }))} className={`min-h-10 min-w-11 rounded-full border px-3 text-sm transition-colors ${pick[p.slug] === s ? 'border-brand bg-brand text-on-brand' : 'border-line hover:bg-panel'}`} style={plain}>{s}</button>)}</div>}
@@ -97,7 +97,7 @@ function LookCard({ index, look, products, add }: { index: number; look: Look; p
 
         <div className="mt-auto pt-6">
           {soldOut.length > 0 && <p role="note" className="mb-3 rounded-xl border border-line bg-panel px-3 py-2.5 text-sm" style={plain}><span className="font-semibold">{list(soldOut)}</span> {soldOut.length > 1 ? 'are' : 'is'} sold out, so {soldOut.length > 1 ? 'they are' : 'it is'} left out of this price and your bag.</p>}
-          <div className="flex items-baseline justify-between gap-3" style={plain}><span className="text-sm text-muted">{chosen.length} {chosen.length === 1 ? 'piece' : 'pieces'} selected</span><span className="font-editorial text-3xl">{cash(total)}</span></div>
+          <div className="flex items-baseline justify-between gap-3" style={plain}><span className="text-sm text-muted">{chosen.length} {chosen.length === 1 ? 'piece' : 'pieces'} selected</span><span data-price className="font-editorial text-3xl">{cash(total)}</span></div>
           {missing.length > 0 && <p className="mt-1 text-sm" style={plain} aria-live="polite">Still needs a size: <span className="font-semibold">{list(missing)}</span></p>}
           <button disabled={chosen.length === 0 || missing.length > 0 || added > 0} onClick={addLook} className="font-display mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-brand px-6 text-sm uppercase text-on-brand transition-all hover:opacity-85 active:scale-[.99] disabled:cursor-not-allowed disabled:border disabled:border-ink/40 disabled:bg-panel disabled:text-ink disabled:hover:opacity-100">
             {added > 0 ? `✓ ${added} added to bag` : chosen.length === 0 ? 'Select a piece' : missing.length > 0 ? `Choose ${missing.length === 1 ? 'a size' : `${missing.length} sizes`} to continue` : `Add ${soldOut.length > 0 || chosen.length < pieces.length ? `${chosen.length} ${chosen.length === 1 ? 'piece' : 'pieces'}` : 'the look'} to bag · ${cash(total)}`}

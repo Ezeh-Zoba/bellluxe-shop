@@ -4,10 +4,11 @@
 // cannot read the session on the server. This asks a tiny no-store endpoint instead
 // (src/app/(frontend)/account/session/route.ts, backed by getAuth().getSession()).
 import { useEffect, useState } from 'react'
+import type { MarketCode } from '@/lib/pricing/markets'
 
 export type SessionInfo =
   | { signedIn: false }
-  | { signedIn: true; name: string; email: string; picture?: string; role: 'customer' | 'admin'; firstOrderDiscountAvailable: boolean }
+  | { signedIn: true; name: string; email: string; picture?: string; role: 'customer' | 'admin'; firstOrderDiscountAvailable: boolean; market?: MarketCode }
 
 const FRESH_MS = 4000
 let last: { at: number; value: SessionInfo } | null = null

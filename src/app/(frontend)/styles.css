@@ -176,3 +176,15 @@ input, textarea, select, option { font-family: var(--font-sans); font-weight: 50
   .nav-progress[data-state='running'] { transform: scaleX(1); transition: none; }
   .nav-progress[data-state='done'] { transform: scaleX(1); transition: opacity .01ms; }
 }
+
+/* Market prices. The static pages are built for the default market; a shopper whose saved market differs
+   (html[data-market], set by an inline script before paint) would briefly see the wrong currency, so price
+   text waits for the market provider (html[data-market-ready]). If scripts never run, the animation reveals
+   the prices after 2.5s rather than leaving them hidden. */
+html[data-market]:not([data-market='NG']):not([data-market-ready]) [data-price] {
+  visibility: hidden;
+  animation: price-reveal 0s linear 2.5s forwards;
+}
+@keyframes price-reveal {
+  to { visibility: visible; }
+}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { money } from '@/components/money'
+import { useMarket } from '@/components/market-context'
 import { isSoldOut } from '@/components/stock'
 import { productTitle } from '@/components/ui'
 import type { Item } from '@/lib/store-data'
@@ -9,7 +9,6 @@ import type { Item } from '@/lib/store-data'
 const KEY = 'belluxe-recent-searches'
 const kicker = 'font-display text-xs font-medium uppercase tracking-[.18em]'
 const sans = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' } as const
-const cash = money // whole naira
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 const words = (s: string) => norm(s).split(/[^a-z0-9]+/).filter(Boolean)
 
@@ -84,6 +83,7 @@ export default function SearchPanel({ products, onOpen, onSeeAll, onGo, thumb }:
   onGo: (href: string) => void
   thumb: (p: Item) => ReactNode
 }) {
+  const { fmt: cash } = useMarket()
   const id = useId()
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
@@ -143,7 +143,7 @@ export default function SearchPanel({ products, onOpen, onSeeAll, onGo, thumb }:
               <span className="block truncate text-xs text-muted">{[productTitle(p) === p.name ? p.reference : null, p.categories[0], p.collection].filter(Boolean).join(' · ') || 'Belluxe Studios'}</span>
             </span>
             <span className="flex flex-col items-end gap-1 text-sm">
-              <span className={sold ? 'text-muted' : ''}>{cash(p.price)}</span>
+              <span data-price className={sold ? 'text-muted' : ''}>{cash(p.price)}</span>
               {sold && <span className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted">Sold out</span>}
             </span>
           </li>

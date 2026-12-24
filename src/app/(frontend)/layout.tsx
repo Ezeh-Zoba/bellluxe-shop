@@ -3,6 +3,9 @@ import type { Metadata } from "next"
 import AuthOverlay from "@/components/auth-overlay"
 import CookieConsent from "@/components/cookie-consent"
 import HoverTips from "@/components/hover-tips"
+import { MarketProvider } from "@/components/market-context"
+import { MarketPicker } from "@/components/market-picker"
+import { DEFAULT_MARKETS, normalizeMarkets, type MarketsConfig } from "@/lib/pricing/markets"
 import NavigationProgress from "@/components/navigation-progress"
 import { ToastProvider } from "@/components/toast"
 import NewsletterPopup from "@/components/newsletter-popup"
@@ -16,7 +19,7 @@ import "./styles.css"
 
 const { title, description, language } = siteConfig
 
-const THEME_SCRIPT = "try{var t=localStorage.getItem('belluxe-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}"
+const THEME_SCRIPT = "try{var t=localStorage.getItem('belluxe-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}try{var m=document.cookie.match(/(?:^|; )bl_market=([A-Z]{2})/)||document.cookie.match(/(?:^|; )bl_geo=([A-Z]{2})/);if(m)document.documentElement.dataset.market=m[1]}catch(e){}"
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
@@ -43,13 +46,17 @@ export const metadata: Metadata = {
   },
 }
 
-/** The popup's headline number comes from the store settings (admin > Settings), defaulting to the brief's 5%. */
-async function welcomeDiscountPercent(): Promise<number> {
+/**
+ * Store settings for the shell: the newsletter popup's headline number (admin > Settings, defaulting to the brief's 5%)
+ * and which markets are on (admin > Market settings, Nigeria only until an admin turns another on).
+ */
+async function shellSettings(): Promise<{ percent: number; markets: MarketsConfig }> {
   try {
-    const percent = (await (await getDb()).getSettings()).newsletterDiscountPercent
-    return Number.isFinite(percent) && percent > 0 && percent < 100 ? percent : 5
+    const settings = await (await getDb()).getSettings()
+    const percent = settings.newsletterDiscountPercent
+    return { percent: Number.isFinite(percent) && percent > 0 && percent < 100 ? percent : 5, markets: normalizeMarkets(settings.markets) }
   } catch {
-    return 5
+    return { percent: 5, markets: DEFAULT_MARKETS }
   }
 }
 
@@ -58,7 +65,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const percent = await welcomeDiscountPercent()
+  const { percent, markets } = await shellSettings()
   const siteLd = await siteJsonLd()
 
   return (
@@ -72,16 +79,19 @@ export default async function RootLayout({
           Skip to content
         </a>
         <ToastProvider placement="storefront">
-          <NavigationProgress />
-          <div id="root" tabIndex={-1}>
-            {children}
-          </div>
-          {/* Mock-mode badge: only while any service is mocked (and never on a real production deployment). */}
-          {mockedServices().length > 0 && <DevBanner />}
-          <NewsletterPopup percent={percent} />
-          <CookieConsent />
-          <AuthOverlay />
-          <HoverTips />
+          <MarketProvider config={markets}>
+            <NavigationProgress />
+            <div id="root" tabIndex={-1}>
+              {children}
+            </div>
+            {/* Mock-mode badge: only while any service is mocked (and never on a real production deployment). */}
+            {mockedServices().length > 0 && <DevBanner />}
+            <NewsletterPopup percent={percent} />
+            <CookieConsent />
+            <AuthOverlay />
+            <HoverTips />
+            <MarketPicker />
+          </MarketProvider>
         </ToastProvider>
       </body>
     </html>

@@ -4,6 +4,7 @@
 // figures; Notify me is real (POST /api/stock-alerts).
 import Link from 'next/link'
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useMarket } from '@/components/market-context'
 import { money } from '@/components/money'
 import { SubmitButton } from '@/components/spinner'
 import { useToast } from '@/components/toast'
@@ -82,9 +83,12 @@ function Ico({ d }: { d: string }) {
  * the return window matches the Shipping & returns page (14 days, unworn, tags attached).
  */
 export function TrustRow({ settings }: { settings: StoreSettings }) {
+  const { market, name } = useMarket()
   const free = settings.freeShippingThreshold > 0
-  const items: [string, string, ReactNode][] = [
-    ['M3 7h11v9H3z M14 10h4l3 3v3h-7 M7 19a1.5 1.5 0 1 0 0-.01 M17 19a1.5 1.5 0 1 0 0-.01', 'Delivery across Nigeria', <>Lagos {money(settings.shippingLagos)} · other states {money(settings.shippingNigeria)}{free && <> · free over {money(settings.freeShippingThreshold)}</>}</>],
+  const truck = 'M3 7h11v9H3z M14 10h4l3 3v3h-7 M7 19a1.5 1.5 0 1 0 0-.01 M17 19a1.5 1.5 0 1 0 0-.01'
+  // Outside Nigeria the delivery fee is quoted per order. Returns and payment terms for those markets are not set yet, so no promise is made here.
+  const items: [string, string, ReactNode][] = market !== 'NG' ? [[truck, `Delivery to ${name}`, 'We quote the delivery fee for your order.']] : [
+    [truck, 'Delivery across Nigeria', <>Lagos {money(settings.shippingLagos)} · other states {money(settings.shippingNigeria)}{free && <> · free over {money(settings.freeShippingThreshold)}</>}</>],
     ['M4 12a8 8 0 1 1 3 6.2 M4 18v-5h5', 'Easy returns', <>14 days from delivery, unworn with tags attached. <Link href="/shipping-returns" className="underline underline-offset-4 hover:text-ink">Details</Link></>],
     ['M6 11V8a6 6 0 0 1 12 0v3 M5 11h14v10H5z', 'Secure checkout with Paystack', 'Pay by card, bank transfer or USSD.'],
   ]

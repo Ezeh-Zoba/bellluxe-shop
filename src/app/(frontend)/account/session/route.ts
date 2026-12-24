@@ -2,6 +2,7 @@
 // Reads the session through the Auth service, so it works the same for mock and Firebase.
 // Returns only display basics, never tokens, and is never cached.
 import { NextResponse } from 'next/server'
+import { marketForCountry } from '@/lib/pricing/markets'
 import { getAuth, getDb } from '@/lib/services'
 
 export const dynamic = 'force-dynamic'
@@ -20,6 +21,9 @@ export async function GET() {
       picture: user?.photoUrl,
       role: session.role,
       firstOrderDiscountAvailable: Boolean(user?.firstOrderDiscountAvailable),
+      // The market this customer saved, else the one their first saved address is in. Only a suggestion for the
+      // storefront: it applies when the browser has no market of its own, and only if that market is enabled.
+      market: user?.market ?? marketForCountry(user?.addresses?.[0]?.country) ?? undefined,
     }, { headers })
   } catch (err) {
     console.error('[account/session]', err)

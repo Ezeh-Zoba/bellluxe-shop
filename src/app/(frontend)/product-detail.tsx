@@ -8,14 +8,17 @@ import type { StoreSettings } from '@/lib/types'
 import type { Item } from '@/lib/store-data'
 import { NotifyMe, RatingLine, SizeHelp, StockHint, TrustRow } from './product-help'
 import { button, kicker, outline, pageWidth, plain, primary, productTitle } from '@/components/ui'
-import { cash, Icon, Picture, Lightbox, images, type AddFn, type Selection } from './storefront-parts'
+import { useMarket } from '@/components/market-context'
+import { Icon, Picture, Lightbox, images, type AddFn, type Selection } from './storefront-parts'
+import { sumLines } from '@/lib/pricing/price'
 
 export function CompleteLook({ pieces, add }: { pieces: Item[]; add: AddFn }) {
+  const { fmt: cash } = useMarket()
   const [pick, setPick] = useState<Record<string, string>>({})
   const boxes = useRef<Record<string, HTMLDivElement | null>>({})
   const needs = (p: Item) => (p.variants[0]?.sizes.length ?? 0) > 0
   const ready = pieces.every(p => !needs(p) || pick[p.slug])
-  const total = pieces.reduce((n, p) => n + p.price, 0)
+  const total = sumLines(pieces.map(p => ({ unit: p.price, qty: 1 })))
   const addOne = (p: Item) => add(p, 0, pick[p.slug] ?? '', 1, boxes.current[p.slug]?.getBoundingClientRect())
   if (pieces.length < 2) return null
   return <section aria-label="Complete the look" className="mt-14 border-t border-line pt-8">
@@ -23,17 +26,18 @@ export function CompleteLook({ pieces, add }: { pieces: Item[]; add: AddFn }) {
     <h2 className="mt-2 font-editorial text-4xl">Complete the look</h2>
     <div className="mt-6 grid gap-6 sm:grid-cols-3">{pieces.map(p => <div key={p.slug} className="max-sm:grid max-sm:grid-cols-[96px_minmax(0,1fr)] max-sm:items-start max-sm:gap-4">
       <div ref={el => { boxes.current[p.slug] = el }} className="cutout relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#eeece6]"><Picture photo={images(p)[0]} /></div>
-      <div className="min-w-0"><p className="mt-3 text-sm font-bold max-sm:mt-0">{productTitle(p)}</p><p className="text-sm text-muted">{cash(p.price)}</p>
+      <div className="min-w-0"><p className="mt-3 text-sm font-bold max-sm:mt-0">{productTitle(p)}</p><p data-price className="text-sm text-muted">{cash(p.price)}</p>
       {needs(p) ? <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label={`Size for ${productTitle(p)}`}>{p.variants[0].sizes.map(s => <button key={s} aria-pressed={pick[p.slug] === s} onClick={() => setPick(o => ({ ...o, [p.slug]: s }))} className={`min-h-9 min-w-9 rounded-full border px-1.5 text-xs ${pick[p.slug] === s ? 'border-ink bg-panel font-bold' : 'border-line'}`}>{s}</button>)}</div> : <p className="mt-2 text-xs text-muted">One size</p>}
       <button className={`${outline} mt-3 w-full disabled:opacity-50`} disabled={needs(p) && !pick[p.slug]} onClick={() => addOne(p)}>Add</button></div>
     </div>)}</div>
-    <button className={`${primary} mt-6 w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto`} disabled={!ready} onClick={() => pieces.forEach(addOne)}>Complete the look · {cash(total)}</button>
+    <button className={`${primary} mt-6 w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto`} disabled={!ready} onClick={() => pieces.forEach(addOne)}>Complete the look · <span data-price>{cash(total)}</span></button>
     {!ready && <p className="mt-2 text-sm text-muted">Choose a size for each piece to complete the look.</p>}
   </section>
 }
 
 export function ProductDetail({ selection, add, wishlist, saved, related, open, settings, full }: { selection: Selection; add: AddFn; wishlist: (p: Item) => void; saved: boolean; related: Item[]; open: (p: Item) => void; settings: StoreSettings; full?: boolean }) {
   const { item: p } = selection
+  const { market, name: marketName, fmt: cash } = useMarket()
   const [v, variant] = useState(selection.variant)
   const [size, setSize] = useState('')
   const [qty, quantity] = useState(1)
@@ -78,7 +82,7 @@ export function ProductDetail({ selection, add, wishlist, saved, related, open, 
         {full ? <h1 className="mt-2 font-editorial text-4xl leading-[1.05] lg:text-5xl">{title}</h1> : <h3 className="mt-2 font-editorial text-4xl leading-tight">{title}</h3>}
         {p.reference && title === p.name && <p className="mt-2 text-sm text-muted">{p.reference}</p>}
         <div><RatingLine slug={p.slug} /></div>
-        <p className="mt-4 text-lg">{sale && <del className="mr-2 text-muted">{cash(p.previousPrice as number)}</del>}{cash(p.price)}</p>
+        <p data-price className="mt-4 text-lg">{sale && <del className="mr-2 text-muted">{cash(p.previousPrice as number)}</del>}{cash(p.price)}</p>
         {!available && <>
           <div role="status" className="mt-4 rounded-2xl border border-line bg-panel px-4 py-3"><p className="font-display text-sm uppercase tracking-wider text-ink">{archived ? 'Archived · no longer available' : 'Sold out for now'}</p><p className="mt-1 text-sm text-muted" style={plain}>{archived ? 'This piece has left the showroom and cannot be added to your bag.' : 'It cannot be added to your bag right now. Leave your email below and we will tell you when it is back.'}</p></div>
           {archived ? <Link href="/shop" className={`${primary} mt-4 w-full`}>Shop what is available <Icon name="right"/></Link> : <NotifyMe slug={p.slug} name={title} color={p.variants[v]?.color || undefined} />}
@@ -91,7 +95,7 @@ export function ProductDetail({ selection, add, wishlist, saved, related, open, 
         <button className={`${outline} mt-4 w-full`} aria-pressed={saved} onClick={() => wishlist(p)}><Icon name="heart" fill={saved}/>{saved ? 'Saved to wishlist' : 'Save to wishlist'}</button>
         {full ? <div className="mt-8 border-t border-line">
           {(p.fit || p.fabric) && <details className="group border-b border-line"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-display text-sm uppercase tracking-wider [&::-webkit-details-marker]:hidden">Fit &amp; fabric<span aria-hidden="true" className="text-lg leading-none transition-transform group-open:rotate-45">+</span></summary><p className="pb-4 text-sm leading-relaxed text-muted" style={plain}>{[p.fit, p.fabric].filter(Boolean).join(' · ')}</p></details>}
-          <details className="group border-b border-line"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-display text-sm uppercase tracking-wider [&::-webkit-details-marker]:hidden">Delivery &amp; returns<span aria-hidden="true" className="text-lg leading-none transition-transform group-open:rotate-45">+</span></summary><div className="grid gap-1 pb-4 text-sm leading-relaxed text-muted" style={plain}><p>{settings.freeShippingThreshold > 0 ? `Free delivery on orders over ${cash(settings.freeShippingThreshold)}.` : 'Delivery is calculated at checkout.'}{settings.pickupEnabled ? ' Store pickup is available.' : ''}</p><p><Link href="/shipping-returns" className="inline-flex min-h-11 items-center underline underline-offset-4">Shipping &amp; returns</Link></p></div></details>
+          <details className="group border-b border-line"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-display text-sm uppercase tracking-wider [&::-webkit-details-marker]:hidden">Delivery &amp; returns<span aria-hidden="true" className="text-lg leading-none transition-transform group-open:rotate-45">+</span></summary><div className="grid gap-1 pb-4 text-sm leading-relaxed text-muted" style={plain}><p>{market !== 'NG' ? `Delivery to ${marketName} is quoted for each order.` : settings.freeShippingThreshold > 0 ? `Free delivery on orders over ${cash(settings.freeShippingThreshold)}.` : 'Delivery is calculated at checkout.'}{market === 'NG' && settings.pickupEnabled ? ' Store pickup is available.' : ''}</p><p><Link href="/shipping-returns" className="inline-flex min-h-11 items-center underline underline-offset-4">Shipping &amp; returns</Link></p></div></details>
           <details className="group border-b border-line"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-display text-sm uppercase tracking-wider [&::-webkit-details-marker]:hidden">Sizing<span aria-hidden="true" className="text-lg leading-none transition-transform group-open:rotate-45">+</span></summary><p className="pb-4 text-sm leading-relaxed text-muted" style={plain}>Not sure which size? <Link href="/size-guide" className="inline-flex min-h-11 items-center underline underline-offset-4">Open the size guide</Link></p></details>
         </div> : <>
         {(p.fit || p.fabric) && <details className="mt-4 border-b border-line"><summary className="py-3">Fit & fabric</summary><p className="pb-4 text-sm text-muted">{[p.fit, p.fabric].filter(Boolean).join(' · ')}</p></details>}
@@ -100,7 +104,7 @@ export function ProductDetail({ selection, add, wishlist, saved, related, open, 
       </div>
     </div>
     {full && <CompleteLook pieces={[...(available ? [p] : []), ...related.slice(0, available ? 2 : 3)]} add={add} />}
-    {!full && related.length > 0 && <div className="mt-9 border-t border-line pt-5"><p className={kicker}>You may also like</p><div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">{related.map(r => <button className="text-left text-sm" key={r.slug} onClick={() => open(r)}><div className="cutout relative mb-2 aspect-[4/5] overflow-hidden rounded-xl bg-[#eeece6]"><Picture photo={images(r)[0]} /></div><span className="block font-semibold leading-snug">{productTitle(r)}</span>{cash(r.price)}</button>)}</div></div>}
+    {!full && related.length > 0 && <div className="mt-9 border-t border-line pt-5"><p className={kicker}>You may also like</p><div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">{related.map(r => <button className="text-left text-sm" key={r.slug} onClick={() => open(r)}><div className="cutout relative mb-2 aspect-[4/5] overflow-hidden rounded-xl bg-[#eeece6]"><Picture photo={images(r)[0]} /></div><span className="block font-semibold leading-snug">{productTitle(r)}</span><span data-price>{cash(r.price)}</span></button>)}</div></div>}
   </>
 }
 

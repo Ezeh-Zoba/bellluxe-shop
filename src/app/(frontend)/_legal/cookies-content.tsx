@@ -42,6 +42,8 @@ export function cookieSections(settings: StoreSettings): LegalSection[] {
             ['bl_session', 'Keeps you signed in to your account.', 'Session or until you sign out'],
             ['belluxe-bag, belluxe-saved, belluxe-saved-for-later, belluxe-recent (local storage)', 'Saves your shopping bag, wishlist and recently viewed items in this browser.', 'Until you clear them'],
             ['belluxe-theme (local storage)', 'Remembers light or dark mode.', 'Until you clear it'],
+            ['bl_market', 'Remembers the country and currency you chose for prices.', '1 year'],
+            ['bl_geo', 'Suggests a country for prices from the country your connection appears to be in. Only the country code is kept, never your IP address.', '1 day'],
             ['belluxe-newsletter, belluxe-popup-shown (local and session storage)', 'Remembers whether you have seen or dismissed the newsletter offer so we do not keep asking.', 'Up to 30 days, or the browser session'],
             ['belluxe-ref (local storage)', 'Remembers a referral link you opened, so a friend referral can be credited at sign-up.', 'Until used or cleared'],
           ]}

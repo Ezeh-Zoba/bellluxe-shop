@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { hideOverlay, showOverlay } from '@/components/auth-overlay'
 import { useBag } from '@/components/bag-context'
+import { useMarket } from '@/components/market-context'
 import { FormNotice, SelectField, TextField } from '@/components/form-fields'
 import { INTERNATIONAL_COUNTRY_OPTION, NIGERIAN_STATES, canonicalState, isNigeria, shippingFor, shippingZone } from '@/lib/shipping'
 import { money } from '@/components/money'
@@ -86,6 +87,7 @@ function safeCheckoutUrl(raw: unknown): string | null {
 
 export default function CheckoutFlow({ settings, prefill, saved, signedIn, suggestedCode, credit = 0 }: { settings: StoreSettings; prefill: Prefill; saved: Address[]; signedIn: boolean; suggestedCode?: string; credit?: number }) {
   const { ready, lines, subtotal, gift, note } = useBag()
+  const { market, name: marketName, currency, setMarket } = useMarket()
   const toast = useToast()
   const toastRef = useRef(toast)
   toastRef.current = toast
@@ -293,6 +295,16 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
   }
 
   if (!ready) return <section className={`${pageWidth} py-16`} aria-busy="true"><div className="skeleton h-10 w-56" /><div className="skeleton mt-8 h-72 w-full" /></section>
+  // Online checkout is built for Nigerian delivery and naira payment. Until the international order flow opens, a shopper browsing
+  // in another market is told so here instead of being charged the wrong amount. (The server prices every order in naira regardless.)
+  if (market !== 'NG') return <section className={`${pageWidth} py-12 sm:py-20`}>
+    <div className="mx-auto max-w-xl text-center">
+      <p className={`${kicker} text-muted`}>Checkout</p>
+      <h1 className="mt-3 font-editorial text-4xl">Orders to {marketName} open soon</h1>
+      <p className="mt-4 text-muted" style={plain}>We are setting up delivery and payment in {currency}. Your bag is saved. To order now, write to <a className="underline underline-offset-4" href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a> and we will arrange it with you, or switch to the Nigerian store, which delivers within Nigeria and is priced in naira.</p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3"><Link href="/cart" className={outline}>Back to bag</Link><button type="button" className={primary} onClick={() => setMarket('NG')}>Shop in Nigeria (₦)</button></div>
+    </div>
+  </section>
   if (!lines.length) return <section className={`${pageWidth} py-12 sm:py-20`}>
     <div className="mx-auto max-w-xl text-center">
       <p className={`${kicker} text-muted`}>Checkout</p>

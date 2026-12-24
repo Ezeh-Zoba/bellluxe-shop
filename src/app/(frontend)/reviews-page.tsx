@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { SelectControl, SelectField } from '@/components/form-fields'
 import { controlClass, textareaClass } from '@/components/ui'
-import { money } from '@/components/money'
+import { useMarket } from '@/components/market-context'
 import { isSoldOut } from '@/components/stock'
 import { useToast } from '@/components/toast'
 import type { Item } from '@/lib/store-data'
@@ -24,7 +24,6 @@ const reviews: Review[] = [
 ]
 
 const plain = { fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' } as const
-const cash = money // whole naira
 const kicker = 'font-display text-xs font-medium uppercase tracking-[.18em] text-muted'
 const sizesOf = (p: Item) => p.variants[0]?.sizes ?? []
 const sellable = (p: Item) => !isSoldOut(p)
@@ -48,6 +47,7 @@ const titleOf = (p: Item) => (p.reference ? `${p.name} · ${p.reference}` : p.na
 
 /* ---------- viewer: big photo + review + shop panel ---------- */
 function Viewer({ review, product, start, add, onClose }: { review: Review; product: Item; start: number; add: AddFn; onClose: () => void }) {
+  const { fmt: cash } = useMarket()
   const ref = useRef<HTMLDialogElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const urls = [...review.photos.map(url => ({ url, alt: `Photo from ${review.name}` })), ...product.photos]
@@ -92,7 +92,7 @@ function Viewer({ review, product, start, add, onClose }: { review: Review; prod
 
         <div className="mt-6 rounded-2xl border border-line p-4">
           <div className="flex items-center gap-3"><span className="cutout relative size-16 shrink-0 overflow-hidden rounded-xl bg-[#eeece6]">{product.photos[0] && <Image src={product.photos[0].url} alt="" fill sizes="64px" className="object-contain p-1" />}</span>
-            <div className="min-w-0 flex-1"><p className="line-clamp-2 font-semibold leading-snug" style={plain}>{product.name}</p><p className="text-sm text-muted" style={plain}>{product.reference ? `${product.reference} · ` : ''}{ok ? cash(product.price) : 'Sold out'}{ok && sizes.length === 0 ? ' · One size' : ''}</p></div>
+            <div className="min-w-0 flex-1"><p className="line-clamp-2 font-semibold leading-snug" style={plain}>{product.name}</p><p data-price className="text-sm text-muted" style={plain}>{product.reference ? `${product.reference} · ` : ''}{ok ? cash(product.price) : 'Sold out'}{ok && sizes.length === 0 ? ' · One size' : ''}</p></div>
             <Link href={`/shop/${product.slug}`} className="shrink-0 text-sm underline underline-offset-4" style={plain}>Details</Link></div>
           {ok && sizes.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Choose a size">{sizes.map(s => <button key={s} aria-pressed={size === s} onClick={() => setSize(s)} className={`min-h-10 min-w-11 rounded-full border px-3 text-sm transition-colors ${size === s ? 'border-brand bg-brand text-on-brand' : 'border-line hover:bg-panel'}`} style={plain}>{s}</button>)}</div>}
           <button disabled={!ok || (sizes.length > 0 && !size) || added} onClick={doAdd} className="font-display mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-brand px-5 text-sm uppercase text-on-brand transition-all hover:opacity-85 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50">
@@ -106,6 +106,7 @@ function Viewer({ review, product, start, add, onClose }: { review: Review; prod
 /* ---------- page ---------- */
 /** `sample` shows the "sample reviews" note; the owner of the page should pass it only in mock mode. */
 export default function ReviewsPage({ products, add, sample = false }: { products: Item[]; add: AddFn; sample?: boolean }) {
+  const { fmt: cash } = useMarket()
   const [product, setProduct] = useState('All')
   const [stars, setStars] = useState(0)
   const [withPhotos, setWithPhotos] = useState(false)
@@ -167,7 +168,7 @@ export default function ReviewsPage({ products, add, sample = false }: { product
 
         <div className="pt-5"><div className="flex items-center gap-3 rounded-2xl bg-panel p-2.5 pr-3">
           <span className="cutout relative size-14 shrink-0 overflow-hidden rounded-xl bg-[#eeece6]">{p.photos[0] && <Image src={p.photos[0].url} alt="" fill sizes="56px" className="object-contain p-1" />}</span>
-          <div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm font-semibold leading-snug" style={plain}>{p.name}</p><p className="text-sm text-muted" style={plain}>{p.reference ? `${p.reference} · ` : ''}{sellable(p) ? cash(p.price) : 'Sold out'}</p></div>
+          <div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm font-semibold leading-snug" style={plain}>{p.name}</p><p data-price className="text-sm text-muted" style={plain}>{p.reference ? `${p.reference} · ` : ''}{sellable(p) ? cash(p.price) : 'Sold out'}</p></div>
           <button onClick={() => setViewer({ id: r.id, start: 0 })} className="font-display inline-flex min-h-10 shrink-0 items-center rounded-full bg-brand px-4 text-xs uppercase text-on-brand hover:opacity-85">{sellable(p) ? 'Shop' : 'View'}</button></div>
           <button onClick={() => setLiked(o => ({ ...o, [r.id]: !o[r.id] }))} aria-pressed={!!liked[r.id]} className={`mt-3 inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm transition-colors ${liked[r.id] ? 'border-ink bg-panel' : 'border-line hover:bg-panel'}`} style={plain}>
             <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill={liked[r.id] ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M7 11v9H3v-9ZM7 11l4-8c2 0 3 1.5 2.5 3.5L13 9h6a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.6 20H7" /></svg>Helpful · {r.helpful + (liked[r.id] ? 1 : 0)}</button></div>

@@ -4,7 +4,6 @@
 import Image from 'next/image'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BrandMark } from '@/components/brand-logo'
-import { money } from '@/components/money'
 import { TIKTOK_URL } from '@/lib/brand-contact'
 import type { Item, Photo } from '@/lib/store-data'
 import { button, heading } from '@/components/ui'
@@ -23,7 +22,6 @@ const glyphs = {
 export type Glyph = keyof typeof glyphs
 export const iconClass = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full transition-colors hover:bg-current/5'
 export const title = heading
-export const cash = money // whole naira, e.g. ₦45,000
 // Instagram comes from Admin → Settings. TikTok is fixed in src/lib/brand-contact.ts. The X link is still a placeholder.
 const socialLinks = (instagramUrl?: string) => [
   { name: 'Instagram', href: instagramUrl || 'https://www.instagram.com/__belluxe' },
