@@ -27,6 +27,8 @@ import {
   SESSION_COOKIE, makeReferralCode, normalizeEmail, passwordResetEmail, requestOrigin,
   requireSession, sessionCookieOptions, validateSignUp,
 } from './shared'
+import { sendVerificationFor } from './verification'
+import { readVerifyToken, signVerifyToken } from './verify-token'
 
 // ---------------------------------------------------------------------------
 // Session cookie
@@ -150,7 +152,7 @@ async function newCustomer(db: Db, input: { email: string; name: string; provide
     name: input.name.trim(),
     role: 'customer',
     provider: input.provider,
-    emailVerified: true, // the mock has no verification step
+    emailVerified: input.provider === 'google', // password sign-ups verify through the mock link in /dev/outbox
     referralCode: await uniqueReferralCode(db, input.name),
     firstOrderDiscountAvailable: false,
     rewardCredit: 0,
@@ -234,6 +236,17 @@ const mockAuth: Auth = {
 }
 
 export default mockAuth
+  /** Mock: the link goes to /dev/verify-email (a signed token) and lands in /dev/outbox. */
+  async sendVerificationEmail() {
+    return sendVerificationFor(await getSession(), async user =>
+      `${await requestOrigin()}/dev/verify-email?token=${encodeURIComponent(signVerifyToken(signKey(), user.id, user.email))}`)
+  },
+
+  async syncEmailVerified() {
+    const session = await getSession()
+    return session ? !!(await (await getDb()).getUser(session.userId))?.emailVerified : false
+  },
+
 
 // ---------------------------------------------------------------------------
 // Mock-only extras used by the /dev/reset page (the real reset page is Firebase's action link)
@@ -246,6 +259,17 @@ export async function isMockResetTokenValid(token: string): Promise<boolean> {
 
 /** Sets a new password from a reset token, then signs that user in. */
 export async function completeMockPasswordReset(token: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
+/** Marks the account in a /dev/verify-email token as verified (the mock twin of opening Firebase's link). Does not sign anyone in. */
+export async function completeMockEmailVerification(token: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const who = readVerifyToken(signKey(), token)
+  if (!who) return { ok: false, error: 'This verification link is invalid or has expired. Ask for a new one from your account.' }
+  const db = await getDb()
+  const user = await db.getUser(who.userId)
+  if (!user || user.email !== who.email) return { ok: false, error: 'This verification link is no longer valid.' }
+  if (!user.emailVerified) await db.saveUser({ ...user, emailVerified: true })
+  return { ok: true }
+}
+
   const weak = passwordProblem(password)
   if (weak) return { ok: false, error: weak }
   const state = await authState()

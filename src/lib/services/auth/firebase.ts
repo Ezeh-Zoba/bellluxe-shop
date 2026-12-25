@@ -27,8 +27,14 @@
 //       for how to tell that the account is new.
 //   [ ] "One account per email" (Authentication -> Settings -> User account linking) keeps a Google
 //       and a password sign-up with the same email from becoming two users. Leave it on.
-//   [ ] Email verification: signUp() leaves emailVerified false. Decide whether to require it, and
-//       send the `verify` email through the Mail service with generateEmailVerificationLink().
+//   [x] Email verification: DONE, not required. The signup action calls sendVerificationEmail() (the `verify`
+//       email through the Mail service, link from generateEmailVerificationLink(), 60 s resend cooldown kept in
+//       users/{uid}.verificationSentAt). Unverified customers can still sign in and check out; the account page shows
+//       a notice with a Resend button. Firebase's hosted action page marks the user verified; syncEmailVerified()
+//       copies that into the user document when the account page renders. Check by hand once live:
+//   [ ] The verification email arrives from the Mailtrap sender, the link marks the account verified, and
+//       "Continue" returns to /account with the notice gone. Authentication -> Settings -> Authorized domains must
+//       list the production domain, or Firebase refuses the `continue` URL.
 import { cookies } from 'next/headers'
 import type { Auth } from '../contracts'
 import { passwordProblem } from '../../password-policy'
@@ -39,6 +45,7 @@ import {
   SESSION_COOKIE, SESSION_MAX_AGE, makeReferralCode, normalizeEmail, passwordResetEmail,
   requestOrigin, requireSession, sessionCookieOptions, validateSignUp,
 } from './shared'
+import { sendVerificationFor } from './verification'
 
 type SignInResult = { ok: true } | { ok: false; error: string }
 const BAD_LOGIN = 'Incorrect email or password.'
@@ -199,3 +206,29 @@ const firebaseAuth: Auth = {
 }
 
 export default firebaseAuth
+  /** Firebase's hosted action page marks the account verified when the link is opened, then offers "Continue" to /account. */
+  async sendVerificationEmail() {
+    const origin = await requestOrigin()
+    return sendVerificationFor(await readSession(false), async user =>
+      (await adminAuth()).generateEmailVerificationLink(user.email, { url: `${origin}/account` }))
+  },
+
+  /** Firebase owns the truth; our document is updated the first time we see that it changed. Cheap: only asks while the document says "not verified". */
+  async syncEmailVerified() {
+    const session = await readSession(false)
+    if (!session) return false
+    const db = await getDb()
+    const user = await db.getUser(session.userId)
+    if (!user) return false
+    if (user.emailVerified) return true
+    try {
+      if (!(await (await adminAuth()).getUser(user.id)).emailVerified) return false
+    } catch (err) {
+      if (err instanceof FirebaseNotConnectedError) throw err
+      console.error('[verify-email] could not read the Firebase user', err)
+      return false // show the notice rather than break the page
+    }
+    await db.saveUser({ ...user, emailVerified: true })
+    return true
+  },
+

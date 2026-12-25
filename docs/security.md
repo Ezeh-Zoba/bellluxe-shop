@@ -65,6 +65,29 @@ worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'
 following Content Security Policy directive". Add the host to the matching directive in `next.config.ts`, restart
 `pnpm dev` (header changes need a restart) and reload. Typical future additions: a new embed host (`frame-src`), a
 payment or analytics script (`script-src` and `connect-src`), a font host (`style-src` and `font-src`). Vercel's preview
+
+## Email verification
+
+Email + password accounts get a verification email right after sign-up. Google accounts arrive verified.
+
+- **Not required.** Unverified customers can sign in, shop and check out (blocking would lose orders). The account area
+  shows a calm "Please verify your email" notice with a **Resend email** button; once verified it shows "Email verified".
+- **Sending.** `signupAction` calls `Auth.sendVerificationEmail()` after the account exists. A mail failure is logged and
+  never fails the sign-up; the customer can resend. The adapter only ever acts on the signed-in user's own account.
+- **Cooldown.** Resend is refused for 60 seconds after the last email (`users/{uid}.verificationSentAt`, stamped before
+  sending so two quick clicks cannot both send; restored if the send fails).
+- **Live.** The link is `generateEmailVerificationLink(email, { url: <origin>/account })`, sent as our branded `verify`
+  email through the Mail service. Firebase's hosted action page marks the user verified and offers "Continue" to
+  `/account`. Our user document is reconciled lazily: `Auth.syncEmailVerified()` runs when an account page renders and
+  our record still says "not verified", asks Firebase once, and saves the document if Firebase says yes. Add the
+  production domain under Authentication -> Settings -> Authorized domains or Firebase refuses the continue URL.
+- **Mock.** The link goes to `/dev/verify-email?token=...` (HMAC-signed with `SESSION_SECRET`, bound to the user id and
+  email, valid 3 days). It is listed in `/dev/outbox`, marks the user verified and redirects to `/account`. The route is
+  hidden on a real production deployment like the other `/dev` tools.
+- **Why it matters.** A verified email is the safe basis for linking a later Google sign-in to the same address
+  (with "One account per email" on in Firebase), so an attacker cannot pre-register someone else's email and inherit
+  their Google account.
+
 toolbar and comments (`vercel.live`) are not allowed; if you want them on previews, add `https://vercel.live` to
 `script-src`, `connect-src`, `img-src` and `frame-src` for non-production builds only.
 

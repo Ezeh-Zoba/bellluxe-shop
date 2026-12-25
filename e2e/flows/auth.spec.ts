@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { quiet } from '../helpers'
+import { ownIp, quiet } from '../helpers'
 
-test.beforeEach(async ({ page }) => { await quiet(page) })
+test.beforeEach(async ({ page }) => { await ownIp(page); await quiet(page) })
 
 test('a wrong password is refused with a clear message', async ({ page }) => {
   await page.goto('/login')

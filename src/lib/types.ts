@@ -77,6 +77,8 @@ export type User = {
   createdAt: string
   /** Set once the welcome email went out, so a repeat sign-in never sends it twice. */
   welcomeSentAt?: string
+  /** When the last verification email went out (ISO). Drives the 60-second resend cooldown. */
+  verificationSentAt?: string
   /** Profile picture from Google (https only), refreshed on each Google sign-in. Password accounts have none. */
   photoUrl?: string
   /** The market the customer last picked while signed in, so it follows them across devices. */

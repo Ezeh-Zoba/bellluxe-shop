@@ -88,6 +88,16 @@ export interface Auth {
   signInWithGoogle(input?: { idToken?: string; email?: string; name?: string }): Promise<{ ok: true } | { ok: false; error: string }>
   signOut(): Promise<void>
   requestPasswordReset(email: string): Promise<void>
+  /**
+   * Emails a verification link to the signed-in user (`ok` with alreadyVerified when there is nothing to do). Refuses a
+   * repeat inside 60 seconds. Never blocks sign-in or checkout: unverified accounts work normally.
+   */
+  sendVerificationEmail(): Promise<{ ok: true; alreadyVerified?: boolean } | { ok: false; error: string }>
+  /**
+   * Whether the signed-in user's email is verified. Live: when our user document still says no, asks Firebase and
+   * saves the document if Firebase says yes (call it only where the notice is shown). Mock: the document value.
+   */
+  syncEmailVerified(): Promise<boolean>
 }
 
 export interface Payments {

@@ -95,6 +95,11 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
     }
     const fresh = (await db.getUser(user.id)) ?? user // the referral step may have saved the user
     await sendWelcomeOnce(db, fresh)
+    try {
+      await auth.sendVerificationEmail() // after the welcome save, so it reads the latest user document
+    } catch (err) {
+      console.error('[signup] verification email failed', err) // never blocks signup; the account page offers Resend
+    }
   }
   redirect(next)
 }

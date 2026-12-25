@@ -121,6 +121,8 @@ export interface AdminAuthLike {
   createSessionCookie(idToken: string, options: { expiresIn: number }): Promise<string>
   createUser(properties: { email: string; password: string; displayName?: string }): Promise<{ uid: string }>
   generatePasswordResetLink(email: string, settings?: { url: string }): Promise<string>
+  generateEmailVerificationLink(email: string, settings?: { url: string }): Promise<string>
+  getUser(uid: string): Promise<{ uid: string; emailVerified: boolean }>
   revokeRefreshTokens(uid: string): Promise<void>
   setCustomUserClaims(uid: string, claims: object | null): Promise<void>
 }

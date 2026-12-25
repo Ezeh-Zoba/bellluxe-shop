@@ -10,6 +10,15 @@ export async function quiet(page: Page) {
 }
 
 /** Adds the first in-stock product (one size or the first size) to the bag from its page. */
+/**
+ * Gives this browser context its own made-up client IP (the rate limiter reads x-forwarded-for), so sign-up and
+ * sign-in specs cannot be starved by other specs or agents sharing one dev server. Call before the first request.
+ */
+export async function ownIp(page: Page) {
+  const octet = () => Math.floor(Math.random() * 250) + 1
+  await page.context().setExtraHTTPHeaders({ 'x-forwarded-for': `10.${octet()}.${octet()}.${octet()}` })
+}
+
 export async function addAnyProduct(page: Page) {
   await page.goto('/shop')
   const link = page.locator('a[href^="/shop/"]').first()
