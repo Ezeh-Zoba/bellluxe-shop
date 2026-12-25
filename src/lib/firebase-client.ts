@@ -25,17 +25,39 @@ const MESSAGES: Record<string, string> = {
   'auth/operation-not-allowed': 'Google sign-in is not enabled yet.',
 }
 
-/** Opens the Google popup through Firebase Auth and returns a Firebase ID token for the server to verify. */
-export async function getGoogleIdToken(): Promise<GoogleIdTokenResult> {
-  try {
-    const [{ getApp, getApps, initializeApp }, { getAuth, GoogleAuthProvider, signInWithPopup }] = await Promise.all([
-      import('firebase/app'),
-      import('firebase/auth'),
-    ])
+type Loaded = { auth: import('firebase/auth').Auth; provider: import('firebase/auth').GoogleAuthProvider; signInWithPopup: typeof import('firebase/auth').signInWithPopup }
+let loaded: Loaded | null = null
+let loading: Promise<Loaded> | null = null
+
+/** Downloads and prepares the Firebase SDK. Idempotent. */
+function load(): Promise<Loaded> {
+  loading ??= (async () => {
+    const [{ getApp, getApps, initializeApp }, { getAuth, GoogleAuthProvider, signInWithPopup }] = await Promise.all([import('firebase/app'), import('firebase/auth')])
     const app = getApps().length ? getApp() : initializeApp(config)
     const provider = new GoogleAuthProvider()
     provider.setCustomParameters({ prompt: 'select_account' })
-    const cred = await signInWithPopup(getAuth(app), provider)
+    loaded = { auth: getAuth(app), provider, signInWithPopup }
+    return loaded
+  })()
+  loading.catch(() => { loading = null }) // a failed download can be retried
+  return loading
+}
+
+/**
+ * Call this as soon as a sign-in form appears (and on hover or focus of the Google button). Browsers only allow a popup that
+ * opens straight from the click; if the SDK were downloaded after the click, the popup would be blocked and the shopper
+ * would have to press the button a second time. With the SDK already loaded, getGoogleIdToken opens the popup immediately.
+ */
+export function preloadGoogleSignIn(): void {
+  if (firebaseClientConfigured && !loaded) void load().catch(() => {})
+}
+
+/** Opens the Google popup through Firebase Auth and returns a Firebase ID token for the server to verify. */
+export async function getGoogleIdToken(): Promise<GoogleIdTokenResult> {
+  try {
+    // When preloaded, signInWithPopup is called synchronously from the click, which is what keeps the popup from being blocked.
+    const ready = loaded ?? (await load())
+    const cred = await ready.signInWithPopup(ready.auth, ready.provider)
     return { ok: true, idToken: await cred.user.getIdToken() }
   } catch (err) {
     const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: unknown }).code) : ''

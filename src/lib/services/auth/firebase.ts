@@ -31,6 +31,7 @@
 //       send the `verify` email through the Mail service with generateEmailVerificationLink().
 import { cookies } from 'next/headers'
 import type { Auth } from '../contracts'
+import { passwordProblem } from '../../password-policy'
 import type { Session, User } from '../../types'
 import { getDb, getMail } from '../index'
 import { FirebaseNotConnectedError, adminAuth, notConnected, type DecodedClaims } from '../db/firebase-admin'
@@ -125,7 +126,7 @@ const firebaseAuth: Auth = {
       if (err instanceof FirebaseNotConnectedError) throw err
       const code = (err as { code?: string }).code
       if (code === 'auth/email-already-exists') return { ok: false, error: 'An account with this email already exists. Try signing in.' }
-      if (code === 'auth/weak-password') return { ok: false, error: 'Choose a stronger password.' }
+      if (code === 'auth/weak-password' || code === 'auth/password-does-not-meet-requirements') return { ok: false, error: passwordProblem(password) ?? 'Choose a stronger password.' }
       throw err
     }
     await createUserDoc({ uid, email: e, name, provider: 'password', emailVerified: false })

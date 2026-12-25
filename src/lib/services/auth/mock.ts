@@ -18,6 +18,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { cookies } from 'next/headers'
 import type { Auth, Db } from '../contracts'
+import { passwordProblem } from '../../password-policy'
 import type { Session, User } from '../../types'
 import { getDb, getMail } from '../index'
 import { dataPath, persistEnabled } from '../db/persist'
@@ -245,7 +246,8 @@ export async function isMockResetTokenValid(token: string): Promise<boolean> {
 
 /** Sets a new password from a reset token, then signs that user in. */
 export async function completeMockPasswordReset(token: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (password.length < 8) return { ok: false, error: 'Use at least 8 characters for your password.' }
+  const weak = passwordProblem(password)
+  if (weak) return { ok: false, error: weak }
   const state = await authState()
   const r = state.resets.get(token)
   if (!r || r.expires <= Date.now()) return { ok: false, error: 'This reset link has expired. Request a new one.' }

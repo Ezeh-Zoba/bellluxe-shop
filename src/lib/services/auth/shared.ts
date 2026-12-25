@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { passwordProblem } from '../../password-policy'
 import type { Session } from '../../types'
 
 /** Name of the session cookie. Mock: signed base64url JSON. Live: the Firebase session cookie. */
@@ -29,8 +30,7 @@ export const normalizeEmail = (email: string) => (email ?? '').trim().toLowerCas
 export function validateSignUp(input: { email: string; password: string; name: string }): string | null {
   if (!EMAIL_RE.test(normalizeEmail(input.email))) return 'Enter a valid email address.'
   if (!input.name?.trim()) return 'Enter your name.'
-  if ((input.password ?? '').length < 8) return 'Use at least 8 characters for your password.'
-  return null
+  return passwordProblem(input.password ?? '')
 }
 
 // Letters and digits that cannot be confused with each other (no I, L, O, 0, 1).

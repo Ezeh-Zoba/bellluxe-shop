@@ -9,6 +9,7 @@ import { applyReferralOnSignup } from '@/lib/domain/referrals'
 import { trySendEmail } from '@/lib/emails/send'
 import { getAuth, getDb } from '@/lib/services'
 import type { Auth, Db } from '@/lib/services'
+import { passwordProblem } from '@/lib/password-policy'
 import type { User } from '@/lib/types'
 import type { FormState } from '../_lib/form-state'
 import { safeNext } from '../_lib/safe-next'
@@ -46,8 +47,8 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
   const fieldErrors: Record<string, string> = {}
   if (name.length < 2) fieldErrors.name = 'Enter your full name.'
   if (!isEmail(email)) fieldErrors.email = 'Enter a valid email address.'
-  if (password.length < 8) fieldErrors.password = 'Use at least 8 characters.'
-  else if (password.length > 128) fieldErrors.password = 'Use 128 characters or fewer.'
+  const weak = passwordProblem(password)
+  if (weak) fieldErrors.password = weak
 
   const db = await getDb()
   if (!fieldErrors.email && (await db.getUserByEmail(email))) fieldErrors.email = 'An account with this email already exists. Try signing in instead.'

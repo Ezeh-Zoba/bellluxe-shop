@@ -12,7 +12,8 @@ import { useToast } from '@/components/toast'
 import { outline, plain, primary } from '@/components/ui'
 import { useFormToast } from '@/components/use-submit'
 import { invalidateSession } from '@/components/use-session'
-import { firebaseClientConfigured, getGoogleIdToken } from '@/lib/firebase-client'
+import { PASSWORD_HINT } from '@/lib/password-policy'
+import { firebaseClientConfigured, getGoogleIdToken, preloadGoogleSignIn } from '@/lib/firebase-client'
 import { forgotAction, googleAction, loginAction, signupAction } from './_actions/auth'
 
 const DEMO_EMAIL = 'customer@belluxe.test'
@@ -97,15 +98,19 @@ function GoogleButton({ next, refCode, label = 'Continue with Google' }: { next:
   useFormToast(state)
   useAuthSettle(state, pending)
 
+  useEffect(() => { preloadGoogleSignIn() }, []) // so the popup can open straight from the click (see firebase-client.ts)
+
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     if (!firebaseClientConfigured) { beginAuth('Connecting to Google…', 'Signed in with Google.'); return } // mock flow: let the form action run
     e.preventDefault()
     if (popup || pending) return
     const form = e.currentTarget
+    // Start the popup first, in the same breath as the click; only then update the screen.
+    const attempt = getGoogleIdToken()
     setPopupError('')
     setPopup(true)
     showOverlay('Connecting to Google…')
-    const result = await getGoogleIdToken()
+    const result = await attempt
     setPopup(false)
     if (!result.ok) {
       hideOverlay()
@@ -190,7 +195,7 @@ export function SignupForm({ next, refFromUrl, reward }: { next: string; refFrom
       {state?.error && <FormNotice kind="error">{state.error}</FormNotice>}
       <TextField name="name" label="Full name" autoComplete="name" defaultValue={state?.values?.name} error={state?.fieldErrors?.name} />
       <TextField name="email" label="Email" type="email" autoComplete="email" inputMode="email" defaultValue={state?.values?.email} error={state?.fieldErrors?.email} />
-      <PasswordField name="password" label="Password" autoComplete="new-password" hint="At least 8 characters." error={state?.fieldErrors?.password} />
+      <PasswordField name="password" label="Password" autoComplete="new-password" hint={PASSWORD_HINT} error={state?.fieldErrors?.password} />
       {referred && <FormNotice kind="success">Referred by a friend. {reward > 0 ? `You will both earn ${money(reward)} credit after your first paid order.` : 'You will both earn a reward after your first paid order.'}</FormNotice>}
       <TextField name="ref" label="Referral code" optional autoComplete="off" value={ref} onChange={e => setRef(e.target.value)} error={state?.fieldErrors?.ref} />
       <SubmitButton pending={pending} pendingLabel="Creating account…" className={primary}>Create account</SubmitButton>
