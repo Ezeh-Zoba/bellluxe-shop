@@ -3,6 +3,7 @@
 // 200 { ok: true, already? }   the 5% first-order code is NEVER in the response: it is emailed to the address
 // 400 { ok: false, error } | 429 | 500
 import type { NextRequest } from 'next/server'
+import { botBlockedResponse } from '@/lib/domain/bot'
 import { isCrossSite, json, readJson, tooManyRequests } from '@/lib/domain/http'
 import { subscribe } from '@/lib/domain/newsletter'
 import { clientIp, envLimit, rateLimit } from '@/lib/domain/rate-limit'
@@ -18,6 +19,8 @@ const PUBLIC_SOURCES: Subscriber['source'][] = ['popup', 'footer', 'checkout']
 
 export async function POST(request: NextRequest): Promise<Response> {
   if (isCrossSite(request)) return json({ ok: false, error: 'Cross-site requests are not allowed.' }, 403)
+  const bot = await botBlockedResponse() // Vercel BotID: 403 only when it positively says bot
+  if (bot) return bot
 
   const limit = await rateLimit(`newsletter:${clientIp(request.headers)}`, envLimit('NEWSLETTER_RATE_LIMIT', 10), WINDOW_MS)
   if (!limit.ok) return tooManyRequests(limit.retryAfterSec)

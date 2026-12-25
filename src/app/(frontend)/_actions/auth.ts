@@ -4,6 +4,7 @@
 // They only talk to the Auth + Db service interfaces (mock today, Firebase later) and the referral domain
 // function, so flipping AUTH_MODE=live needs no change here (except the Google popup, see GoogleButton).
 import { redirect } from 'next/navigation'
+import { BOT_BLOCKED_MESSAGE, isBlockedBot } from '@/lib/domain/bot'
 import { defer } from '@/lib/domain/defer'
 import { applyReferralOnSignup } from '@/lib/domain/referrals'
 import { trySendEmail } from '@/lib/emails/send'
@@ -23,6 +24,7 @@ async function findReferrer(db: Db, code: string): Promise<User | null> {
 }
 
 export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (await isBlockedBot()) return { error: BOT_BLOCKED_MESSAGE } // Vercel BotID: only when it positively says bot
   const email = field(formData, 'email', 254).toLowerCase()
   const password = secret(formData, 'password')
   const next = safeNext(formData.get('next'))
@@ -41,6 +43,7 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
 }
 
 export async function signupAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (await isBlockedBot()) return { error: BOT_BLOCKED_MESSAGE } // Vercel BotID: only when it positively says bot
   const name = field(formData, 'name', 80)
   const email = field(formData, 'email', 254).toLowerCase()
   const password = secret(formData, 'password')
@@ -126,6 +129,7 @@ async function applyReferralForNewGoogleUser(auth: Auth, ref: string) {
 }
 
 export async function googleAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (await isBlockedBot()) return { error: BOT_BLOCKED_MESSAGE } // Vercel BotID: only when it positively says bot
   const next = safeNext(formData.get('next'))
   const ref = field(formData, 'ref', 64)
   // With Firebase configured the client sends the Firebase ID token here (see GoogleButton in auth-forms.tsx) and the
@@ -140,6 +144,7 @@ export async function googleAction(_prev: FormState, formData: FormData): Promis
 }
 
 export async function forgotAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (await isBlockedBot()) return { error: BOT_BLOCKED_MESSAGE } // Vercel BotID: only when it positively says bot
   const email = field(formData, 'email', 254).toLowerCase()
   if (!isEmail(email)) return { fieldErrors: { email: 'Enter a valid email address.' }, values: { email } }
   const tooMany = await limitActionByIp('forgot', 'FORGOT_RATE_LIMIT', 5, 60 * 60_000, { email })

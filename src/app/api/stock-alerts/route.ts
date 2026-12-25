@@ -3,6 +3,7 @@
 // 200 { ok: true }   the shopper is emailed once when the product is back in stock
 // 400 { ok: false, error } | 403 cross-site | 413 | 429 | 500
 import type { NextRequest } from 'next/server'
+import { botBlockedResponse } from '@/lib/domain/bot'
 import { isCrossSite, json, readJson, tooManyRequests } from '@/lib/domain/http'
 import { clientIp, envLimit, rateLimit } from '@/lib/domain/rate-limit'
 import { subscribeStockAlert } from '@/lib/domain/stock-alerts'
@@ -15,6 +16,8 @@ const WINDOW_MS = 10 * 60_000
 
 export async function POST(request: NextRequest): Promise<Response> {
   if (isCrossSite(request)) return json({ ok: false, error: 'Cross-site requests are not allowed.' }, 403)
+  const bot = await botBlockedResponse() // Vercel BotID: 403 only when it positively says bot
+  if (bot) return bot
 
   const limit = await rateLimit(`stock-alerts:${clientIp(request.headers)}`, envLimit('STOCK_ALERT_RATE_LIMIT', 10), WINDOW_MS)
   if (!limit.ok) return tooManyRequests(limit.retryAfterSec)

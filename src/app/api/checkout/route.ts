@@ -7,6 +7,7 @@
 // Prices, userId and origin are NEVER read from the body: prices come from the Db, userId from the session.
 import type { NextRequest } from 'next/server'
 import { placeOrder, type PlaceOrderInput } from '@/lib/domain/checkout'
+import { botBlockedResponse } from '@/lib/domain/bot'
 import { isCrossSite, json, readJson, requestOrigin, tooManyRequests } from '@/lib/domain/http'
 import { clientIp, envLimit, rateLimit } from '@/lib/domain/rate-limit'
 import { isRecord } from '@/lib/domain/util'
@@ -19,6 +20,8 @@ const WINDOW_MS = 10 * 60_000
 
 export async function POST(request: NextRequest): Promise<Response> {
   if (isCrossSite(request)) return json({ ok: false, error: 'Cross-site requests are not allowed.' }, 403)
+  const bot = await botBlockedResponse() // Vercel BotID: 403 only when it positively says bot
+  if (bot) return bot
 
   const limit = await rateLimit(`checkout:${clientIp(request.headers)}`, envLimit('CHECKOUT_RATE_LIMIT', 30), WINDOW_MS)
   if (!limit.ok) return tooManyRequests(limit.retryAfterSec)
