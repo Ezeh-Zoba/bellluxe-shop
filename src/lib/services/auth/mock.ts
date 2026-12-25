@@ -24,7 +24,7 @@ import { getDb, getMail } from '../index'
 import { dataPath, persistEnabled } from '../db/persist'
 import { MOCK_ACCOUNTS, seedUser } from '../db/seed'
 import {
-  SESSION_COOKIE, makeReferralCode, normalizeEmail, passwordResetEmail, requestOrigin,
+  GOOGLE_ONLY_LOGIN, SESSION_COOKIE, makeReferralCode, normalizeEmail, passwordResetEmail, requestOrigin,
   requireSession, sessionCookieOptions, validateSignUp,
 } from './shared'
 import { MFA_COOKIE } from '../../domain/mfa-crypto' // a constant only: sign-out also drops the admin two-step proof
@@ -198,7 +198,7 @@ const mockAuth: Auth = {
     if (!user) return { ok: false, error: BAD_LOGIN }
     const hash = (await authState()).hashes.get(user.id)
     if (!hash) {
-      return { ok: false, error: user.provider === 'google' ? 'This account uses Google sign-in. Choose "Continue with Google".' : BAD_LOGIN }
+      return { ok: false, error: user.provider === 'google' ? GOOGLE_ONLY_LOGIN : BAD_LOGIN }
     }
     if (!(await checkPassword(password ?? '', hash))) return { ok: false, error: BAD_LOGIN }
     await startSession(user)
@@ -210,8 +210,15 @@ const mockAuth: Auth = {
     const db = await getDb()
     const email = normalizeEmail(input?.email || 'google.shopper@belluxe.test')
     let user = await db.getUserByEmail(email)
-    if (user && user.provider !== 'google') {
-      return { ok: false, error: 'That email already has a password account. Sign in with your password instead.' }
+    if (user && user.provider !== 'google' && !user.emailVerified) {
+      // Same as Firebase with "One account per email address" on: Google signs in to the SAME account (same id, orders, addresses).
+      // A password account whose email was never verified cannot be trusted to belong to the person who typed it, so Firebase
+      // drops its password sign-in method and Google (which has verified the address) takes over. A verified password account
+      // keeps both ways in.
+      const { hashes } = await authState()
+      hashes.delete(user.id)
+      savePasswords(hashes)
+      user = await db.saveUser({ ...user, provider: 'google', emailVerified: true })
     }
     user ??= await newCustomer(db, { email, name: input?.name || 'Google Shopper', provider: 'google' })
     await startSession(user)

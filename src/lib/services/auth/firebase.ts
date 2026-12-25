@@ -42,7 +42,7 @@ import type { Session, User } from '../../types'
 import { getDb, getMail } from '../index'
 import { FirebaseNotConnectedError, adminAuth, notConnected, type DecodedClaims } from '../db/firebase-admin'
 import {
-  SESSION_COOKIE, SESSION_MAX_AGE, makeReferralCode, normalizeEmail, passwordResetEmail,
+  GOOGLE_ONLY_LOGIN, SESSION_COOKIE, SESSION_MAX_AGE, makeReferralCode, normalizeEmail, passwordResetEmail,
   requestOrigin, requireSession, sessionCookieOptions, validateSignUp,
 } from './shared'
 import { MFA_COOKIE } from '../../domain/mfa-crypto' // a constant only: sign-out also drops the admin two-step proof
@@ -146,8 +146,13 @@ const firebaseAuth: Auth = {
   },
 
   async signIn({ email, password }): Promise<SignInResult> {
-    const idToken = await passwordSignIn(normalizeEmail(email), password ?? '')
-    if (!idToken) return { ok: false, error: BAD_LOGIN }
+    const e = normalizeEmail(email)
+    const idToken = await passwordSignIn(e, password ?? '')
+    if (!idToken) {
+      // An account that only has Google gets a pointer to Google instead of a puzzling "incorrect password".
+      const doc = await (await getDb()).getUserByEmail(e)
+      return { ok: false, error: doc?.provider === 'google' ? GOOGLE_ONLY_LOGIN : BAD_LOGIN }
+    }
     await startSession(idToken)
     return { ok: true }
   },
@@ -176,8 +181,18 @@ const firebaseAuth: Auth = {
         uid: claims.uid, email: claims.email ?? '', name: claims.name || (claims.email ?? 'Customer').split('@')[0],
         provider: 'google', emailVerified: claims.email_verified ?? true, photoUrl,
       })
-    } else if (photoUrl && existing.photoUrl !== photoUrl) {
-      await db.saveUser({ ...existing, photoUrl }) // keep the header avatar current if they changed their Google picture
+    } else {
+      const changes: Partial<User> = {}
+      if (photoUrl && existing.photoUrl !== photoUrl) changes.photoUrl = photoUrl // keep the header avatar current if they changed their Google picture
+      if (existing.provider === 'password') {
+        // Same email as an email + password account. With "One account per email address" on, Firebase signed this Google login into
+        // that account (same uid) and, when the password account's email was unverified, removed its password sign-in method.
+        // Ask Firebase what is left and mirror it, so the stored record and the sign-in screens tell the truth.
+        const fb = await auth.getUser(claims.uid)
+        if (fb.providerData && !fb.providerData.some(p => p.providerId === 'password')) changes.provider = 'google'
+        if (fb.emailVerified && !existing.emailVerified) changes.emailVerified = true
+      }
+      if (Object.keys(changes).length) await db.saveUser({ ...existing, ...changes })
     }
     await startSession(input.idToken)
     return { ok: true }

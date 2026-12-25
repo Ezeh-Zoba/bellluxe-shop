@@ -122,7 +122,7 @@ export interface AdminAuthLike {
   createUser(properties: { email: string; password: string; displayName?: string }): Promise<{ uid: string }>
   generatePasswordResetLink(email: string, settings?: { url: string }): Promise<string>
   generateEmailVerificationLink(email: string, settings?: { url: string }): Promise<string>
-  getUser(uid: string): Promise<{ uid: string; emailVerified: boolean }>
+  getUser(uid: string): Promise<{ uid: string; emailVerified: boolean; providerData?: { providerId: string }[] }>
   revokeRefreshTokens(uid: string): Promise<void>
   setCustomUserClaims(uid: string, claims: object | null): Promise<void>
 }

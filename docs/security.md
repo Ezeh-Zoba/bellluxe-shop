@@ -203,3 +203,17 @@ Unit tests: `tests/totp.test.ts` (RFC 6238 vectors, window, replay, encryption, 
   regenerate them yet; run the reset script and enrol again.
 - The replay and lockout counters are read-then-written on the user document; two truly simultaneous requests could both pass
   once (a per-instance lock narrows it). A guess still needs the 6-digit code, and the window is 90 seconds.
+
+## Google and password accounts on one email
+
+Firebase's "One account per email address" setting (Authentication > Settings > User account linking) must stay **on**. With it on:
+
+- **Google sign-in on an email that already has a password account** signs in to the same account (same uid, orders and addresses).
+  If that password account's email was **not verified**, Firebase removes its password sign-in method, so only Google works
+  afterwards (the password form then says "This account signs in with Google..."). If the email **was verified**, both ways keep working.
+  `auth/firebase.ts` mirrors this into the stored user (`provider`, `emailVerified`) the next time that person signs in with Google.
+- **Signing up with a password on an email that already uses Google** is refused with a message that points to "Continue with Google".
+- **A password tried on a Google-only account** gets the same pointer instead of "incorrect password".
+
+The mock adapter behaves the same way (see `e2e/flows/google-account-link.spec.ts`). The live behaviour of Firebase itself has not been
+exercised against the real project from here: try it once with a throwaway email after deploying.

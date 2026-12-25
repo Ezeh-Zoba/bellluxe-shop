@@ -9,6 +9,9 @@ import type { Session } from '../../types'
 /** Name of the session cookie. Mock: signed base64url JSON. Live: the Firebase session cookie. */
 export const SESSION_COOKIE = 'bl_session'
 
+/** Shown when a password is tried on an account that signs in with Google (and nowhere else, so it never says anything new). */
+export const GOOGLE_ONLY_LOGIN = 'This account signs in with Google. Choose "Continue with Google", or use "Forgot password" to set a password.'
+
 /** 14 days, which is also the longest a Firebase session cookie can live. */
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 14
 

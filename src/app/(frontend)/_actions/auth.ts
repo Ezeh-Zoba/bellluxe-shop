@@ -61,7 +61,10 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
   if (tooMany) return tooMany
 
   const db = await getDb()
-  if (!fieldErrors.email && (await db.getUserByEmail(email))) fieldErrors.email = 'An account with this email already exists. Try signing in instead.'
+  const taken = fieldErrors.email ? null : await db.getUserByEmail(email)
+  if (taken) fieldErrors.email = taken.provider === 'google'
+    ? 'An account with this email already exists through Google. Choose "Continue with Google" to sign in.'
+    : 'An account with this email already exists. Try signing in instead.'
 
   // A referral code is optional, but if one is given it has to belong to somebody (and not to you).
   let referralCode = ''
@@ -140,9 +143,11 @@ export async function googleAction(_prev: FormState, formData: FormData): Promis
   // With Firebase configured the client sends the Firebase ID token here (see GoogleButton in auth-forms.tsx) and the
   // adapter verifies it server-side. In mock mode it is empty and Auth.signInWithGoogle() signs in a fake Google account.
   const idToken = secret(formData, 'idToken', 4096)
+  // Mock mode only (the live adapter ignores it): lets the tests choose which fake Google account signs in.
+  const mockEmail = idToken ? '' : field(formData, 'mockEmail', 254).toLowerCase()
 
   const auth = await getAuth()
-  const result = await auth.signInWithGoogle(idToken ? { idToken } : undefined)
+  const result = await auth.signInWithGoogle(idToken ? { idToken } : mockEmail ? { email: mockEmail } : undefined)
   if (!result.ok) return { error: result.error || 'Google sign-in did not complete. Please try again.' }
   await applyReferralForNewGoogleUser(auth, ref)
   redirect(next)
