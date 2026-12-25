@@ -69,6 +69,11 @@ export interface Db {
   // settings
   getSettings(): Promise<StoreSettings>
   saveSettings(s: StoreSettings): Promise<StoreSettings>
+  /**
+   * Fixed-window rate limit shared by every server instance (a Firestore document per hashed key and window).
+   * Counts this call as one hit: ok is false once more than `limit` hits land in the same `windowMs` window.
+   */
+  hitRateLimit(key: string, limit: number, windowMs: number): Promise<{ ok: boolean; remaining: number; retryAfterSec: number }>
 }
 
 export interface Auth {

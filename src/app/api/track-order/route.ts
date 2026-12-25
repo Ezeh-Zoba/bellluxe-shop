@@ -18,7 +18,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (isCrossSite(request)) return json({ ok: false, error: 'Cross-site requests are not allowed.' }, 403)
 
   // Counted BEFORE the lookup and for every attempt, hit or miss.
-  const limit = rateLimit(`track-order:${clientIp(request.headers)}`, envLimit('TRACK_ORDER_RATE_LIMIT', 10), WINDOW_MS)
+  const limit = await rateLimit(`track-order:${clientIp(request.headers)}`, envLimit('TRACK_ORDER_RATE_LIMIT', 10), WINDOW_MS)
   if (!limit.ok) return tooManyRequests(limit.retryAfterSec)
 
   const body = await readJson(request, 2 * 1024)

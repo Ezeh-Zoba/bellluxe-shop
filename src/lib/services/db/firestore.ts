@@ -24,6 +24,8 @@
 //   settings     [store]                      StoreSettings (one document: shippingLagos, shippingNigeria, internationalNote, ...;
 //                                             a legacy `shippingFlat` is read as shippingNigeria by normalizeSettings())
 //   counters     [orders]                     { last: number }   source of BL-<n> order ids
+//   rateLimits   [sha256(key + ":" + window start)]   { count, expiresAt: Timestamp }   one doc per caller per window;
+//                                             enable a Firestore TTL policy on rateLimits.expiresAt to clear them (docs/security.md)
 //
 // ----------------------------------------------------------------------------
 // Security rules. All writes and all privileged reads go through the server (the Admin
@@ -55,10 +57,13 @@ import type { Campaign, ContactMessage, Discount, Look, Newsletter, Order, Produ
 import { firestore, type FsQuery } from './firebase-admin'
 import { DISCOUNT_HOLD_MS, redeemRule, releaseRule, reserveRule } from './discount-rules'
 import { defaultSettings, normalizeSettings } from './seed'
+import { decideHit, windowBounds } from './rate-window'
+import { createHash } from 'node:crypto'
 
 const COL = {
   products: 'products', campaigns: 'campaigns', looks: 'looks', orders: 'orders', users: 'users', subscribers: 'subscribers',
   discounts: 'discounts', referrals: 'referrals', newsletters: 'newsletters', stockAlerts: 'stockAlerts', messages: 'messages', settings: 'settings', counters: 'counters',
+  rateLimits: 'rateLimits',
 } as const
 
 const lower = (s: string) => s.trim().toLowerCase()
@@ -215,6 +220,26 @@ const firestoreDb: Db = {
     return normalizeSettings((await getById<StoreSettings>(COL.settings, 'store')) ?? defaultSettings())
   },
   saveSettings: s => save(COL.settings, 'store', s),
+
+  /**
+   * One transaction (one read, at most one write) on a document per (hashed key, window). The id is a hash so IP
+   * addresses are not stored in plain text. A caller already over the limit costs a read only, no write.
+   * `expiresAt` is a Date, which the Admin SDK stores as a Timestamp, so a TTL policy on it can clean up.
+   */
+  async hitRateLimit(key, limit, windowMs) {
+    const db = await firestore()
+    const now = Date.now()
+    const { start } = windowBounds(now, windowMs)
+    const id = createHash('sha256').update(`${key}:${start}`).digest('hex')
+    const ref = db.collection(COL.rateLimits).doc(id)
+    return db.runTransaction(async tx => {
+      const snap = await tx.get(ref)
+      const prev = snap.exists ? Number((snap.data() as { count?: number }).count) || 0 : 0
+      const hit = decideHit(prev, limit, now, windowMs)
+      if (hit.nextCount !== null) tx.set(ref, { count: hit.nextCount, expiresAt: new Date(hit.windowEnd + 60_000) })
+      return { ok: hit.ok, remaining: hit.remaining, retryAfterSec: hit.retryAfterSec }
+    })
+  },
 }
 
 export default firestoreDb

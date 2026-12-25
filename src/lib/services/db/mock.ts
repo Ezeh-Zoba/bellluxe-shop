@@ -17,6 +17,7 @@ import type { Db } from '../contracts'
 import type { Discount, StoreSettings } from '../../types'
 import { DISCOUNT_HOLD_MS, redeemRule, releaseRule, reserveRule } from './discount-rules'
 import { dataPath, persistEnabled } from './persist'
+import { hitMemoryWindow } from './rate-window'
 import { SEED_VERSION, buildSeed, normalizeSettings, seedLooks, seedMessages, seedPriceScale, seedStockAlerts, type MockState } from './seed'
 
 type Store = {
@@ -28,7 +29,7 @@ type Store = {
   warned: boolean
 }
 
-const g = globalThis as typeof globalThis & { __belluxeMockDb?: Store }
+const g = globalThis as typeof globalThis & { __belluxeMockDb?: Store; __belluxeMockRate?: Map<string, { start: number; count: number }> }
 
 // ---------------------------------------------------------------------------
 // Persistence (dev only, best effort)
@@ -267,6 +268,9 @@ const mockDb: Db = {
   // settings
   getSettings: () => read(s => s.settings),
   saveSettings: next => write(s => { s.settings = clone(next); return next }),
+
+  // Rate limits live outside the seeded state on purpose: short-lived counters should not land in .data/mock-db.json.
+  hitRateLimit: async (key, limit, windowMs) => hitMemoryWindow((g.__belluxeMockRate ??= new Map()), key, limit, windowMs),
 }
 
 export default mockDb

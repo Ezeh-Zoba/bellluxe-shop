@@ -19,7 +19,7 @@ const PUBLIC_SOURCES: Subscriber['source'][] = ['popup', 'footer', 'checkout']
 export async function POST(request: NextRequest): Promise<Response> {
   if (isCrossSite(request)) return json({ ok: false, error: 'Cross-site requests are not allowed.' }, 403)
 
-  const limit = rateLimit(`newsletter:${clientIp(request.headers)}`, envLimit('NEWSLETTER_RATE_LIMIT', 10), WINDOW_MS)
+  const limit = await rateLimit(`newsletter:${clientIp(request.headers)}`, envLimit('NEWSLETTER_RATE_LIMIT', 10), WINDOW_MS)
   if (!limit.ok) return tooManyRequests(limit.retryAfterSec)
 
   const body = await readJson(request, 4 * 1024)

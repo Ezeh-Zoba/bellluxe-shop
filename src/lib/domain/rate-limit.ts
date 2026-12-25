@@ -1,31 +1,20 @@
-// Simple in-memory fixed-window rate limiter, keyed by an arbitrary string (usually "route:ip").
+// Rate limiting shared by every server instance: the counters live in the database service
+// (getDb().hitRateLimit: a Firestore document per hashed key and window live, an in-memory map in the mock),
+// so on Vercel's many serverless instances a cap really is a cap. Fixed window; see docs/security.md.
 //
-// Best-effort only: state lives in this server process. On serverless/multi-instance hosting it
-// slows abuse but does not strictly cap it. Swap for a shared store (Upstash/Vercel KV) when going live.
-
-type Entry = { count: number; resetAt: number }
-
-const g = globalThis as typeof globalThis & { __blRate?: Map<string, Entry> }
-const store = (g.__blRate ??= new Map<string, Entry>())
-const MAX_KEYS = 10_000
+// It FAILS OPEN: if the database call throws, the request is let through (with a warning in the logs).
+// A rate-limiter outage must not take checkout or sign-in down with it.
+import { getDb } from '@/lib/services'
 
 export type RateLimitResult = { ok: boolean; remaining: number; retryAfterSec: number }
 
-export function rateLimit(key: string, limit: number, windowMs: number): RateLimitResult {
-  const now = Date.now()
-  if (store.size > MAX_KEYS) {
-    for (const [k, v] of store) if (v.resetAt <= now) store.delete(k)
-    if (store.size > MAX_KEYS) store.clear() // under sustained attack, fail open rather than leak memory
+export async function rateLimit(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
+  try {
+    return await (await getDb()).hitRateLimit(key, limit, windowMs)
+  } catch (e) {
+    console.warn(`[rate-limit] store unavailable, allowing the request: ${e instanceof Error ? e.message : String(e)}`)
+    return { ok: true, remaining: limit, retryAfterSec: 0 }
   }
-  let entry = store.get(key)
-  if (!entry || entry.resetAt <= now) {
-    entry = { count: 0, resetAt: now + windowMs }
-    store.set(key, entry)
-  }
-  entry.count += 1
-  const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000))
-  if (entry.count > limit) return { ok: false, remaining: 0, retryAfterSec }
-  return { ok: true, remaining: Math.max(0, limit - entry.count), retryAfterSec }
 }
 
 /** Best guess at the caller's IP (Vercel and most proxies set x-forwarded-for). */

@@ -14,6 +14,7 @@ import type { User } from '@/lib/types'
 import type { FormState } from '../_lib/form-state'
 import { safeNext } from '../_lib/safe-next'
 import { field, isEmail, secret } from '../_lib/validate'
+import { limitActionByIp } from '../_lib/action-rate-limit'
 
 const NEW_ACCOUNT_WINDOW_MS = 5 * 60 * 1000
 
@@ -30,6 +31,9 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   if (!isEmail(email)) fieldErrors.email = 'Enter a valid email address.'
   if (!password) fieldErrors.password = 'Enter your password.'
   if (Object.keys(fieldErrors).length) return { fieldErrors, values: { email } }
+
+  const tooMany = await limitActionByIp('login', 'LOGIN_RATE_LIMIT', 20, 15 * 60_000, { email })
+  if (tooMany) return tooMany
 
   const result = await (await getAuth()).signIn({ email, password })
   if (!result.ok) return { error: result.error || 'We could not sign you in. Check your email and password.', values: { email } }
@@ -49,6 +53,9 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
   if (!isEmail(email)) fieldErrors.email = 'Enter a valid email address.'
   const weak = passwordProblem(password)
   if (weak) fieldErrors.password = weak
+
+  const tooMany = await limitActionByIp('signup', 'SIGNUP_RATE_LIMIT', 10, 60 * 60_000, values)
+  if (tooMany) return tooMany
 
   const db = await getDb()
   if (!fieldErrors.email && (await db.getUserByEmail(email))) fieldErrors.email = 'An account with this email already exists. Try signing in instead.'
@@ -135,6 +142,8 @@ export async function googleAction(_prev: FormState, formData: FormData): Promis
 export async function forgotAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = field(formData, 'email', 254).toLowerCase()
   if (!isEmail(email)) return { fieldErrors: { email: 'Enter a valid email address.' }, values: { email } }
+  const tooMany = await limitActionByIp('forgot', 'FORGOT_RATE_LIMIT', 5, 60 * 60_000, { email })
+  if (tooMany) return tooMany
   try {
     await (await getAuth()).requestPasswordReset(email)
   } catch (err) {
