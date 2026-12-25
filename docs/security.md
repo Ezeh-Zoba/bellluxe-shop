@@ -96,3 +96,66 @@ Email + password accounts get a verification email right after sign-up. Google a
 - **Why it matters.** A verified email is the safe basis for linking a later Google sign-in to the same address
   (with "One account per email" on in Firebase), so an attacker cannot pre-register someone else's email and inherit
   their Google account.
+
+## Admin two-factor sign-in
+
+Every admin account needs a second step after signing in (Google or password): a 6-digit code from an authenticator app
+(Google Authenticator, Authy, 1Password, Microsoft Authenticator). It is built into the app (TOTP, RFC 6238), because
+Firebase's own multi-factor sign-in needs the Identity Platform upgrade (a paid plan). Customers are not affected.
+
+**What is enforced, and where.** `getAdminAccess()` in `src/app/(admin)/_lib/guard.ts` is the single check used by the admin
+layout, the admin page and every admin server action. An admin without a valid proof gets access kind `mfa`, never `ok`:
+the layout then renders only the code screen (or the set-up screen) and loads nothing from the admin; every server action
+throws `Forbidden`, so a leftover tab or a hand-made request cannot act without the proof.
+
+**Enrolment (mandatory).** The first admin sign-in after this shipped shows "Set up two-step sign-in". The admin presses
+Start set-up, scans the QR code (or types the key shown in groups of four), and enters the first 6-digit code. Then 8
+single-use recovery codes are shown **once**; the admin must tick "I have saved these recovery codes" to continue. The
+admin is already authenticated at that point, so nobody can be locked out by the rollout. Later sign-ins show "Enter your
+6-digit code", with "Use a recovery code" as the fallback.
+
+**What is stored** (on the admin's `users` document, never sent to the browser; see `withoutMfa()` in `src/lib/domain/mfa.ts`):
+
+| Field | Purpose |
+| --- | --- |
+| `totpSecret` | The authenticator secret, encrypted with AES-256-GCM (`iv.tag.ciphertext`, base64url). The key is derived from `SESSION_SECRET` with HKDF, a separate key per purpose. |
+| `totpEnabledAt` | Set when the first code was confirmed. A secret without it is not an enrolment. |
+| `totpLastStep` | Time step of the last accepted code. A code for that step or an older one is refused, so a code cannot be replayed. |
+| `totpRecoveryHashes` | sha256 hashes of the unused recovery codes. The codes themselves are never stored. |
+| `totpFailCount`, `totpFailAt`, `totpLockedUntil` | Wrong-code counter, when its 10-minute window began, and the lockout end. |
+
+**The proof cookie.** After a correct code the server sets `bl_mfa` (httpOnly, SameSite=Lax, Secure in production): the user
+id, an expiry 12 hours ahead and an HMAC-SHA256 signature (key derived from `SESSION_SECRET`). It is verified in constant
+time, only counts for that user and that enrolment, and is cleared at sign-out. It is shorter than the 14-day sign-in
+session, so an admin enters a code about once a day. A code is valid for the current 30-second step and one step either side.
+
+**Wrong codes.** Five wrong codes (authenticator or recovery) in 10 minutes stop all attempts for that account for 10
+minutes, even with a correct code. The counters live on the user document, so they hold across serverless instances. Reusing a
+code that was already accepted is refused with its own message and is not counted as a wrong guess.
+
+**Lost phone and recovery codes.** The site owner runs, on a computer with `.env.local`:
+
+```
+node --env-file=.env.local scripts/reset-admin-2fa.mjs admin@your-domain.com
+```
+
+It deletes the `totp*` fields from that admin's Firestore document (nothing else changes). At the next admin sign-in they
+set it up again with a new key and new recovery codes. Old proof cookies stop working. Rotating `SESSION_SECRET` also
+makes stored secrets unreadable: every admin then sees "authenticator secret can no longer be read" and needs this reset.
+
+**Mock mode and tests.** The mock admin (`admin@belluxe.test`) goes through the same screens. `e2e/admin-mfa.ts` completes them
+inside `signInAsAdmin()` with real codes computed from the secret (kept in the git-ignored `.data/e2e-admin-totp.json`, or
+decrypted from `.data/mock-db.json`), so no spec needs a bypass and the app has none. `POST /dev/reset-admin-2fa` (mock
+database and mock sign-in only, hidden on a real production deployment) clears the mock admin's enrolment for the tests.
+Unit tests: `tests/totp.test.ts` (RFC 6238 vectors, window, replay, encryption, cookie, recovery codes, lockout).
+
+**Known limits.**
+- This is app-level TOTP, not Firebase MFA: Firebase itself still lets a password or Google sign-in create a session; the second
+  step is enforced by this app's admin routes and actions. Anything that reads Firestore with the Admin SDK outside the admin
+  area is not behind it.
+- Anyone who can read both the database and `SESSION_SECRET` can decrypt the authenticator secrets. Keep that variable
+  server-only.
+- The one-time recovery codes cannot be shown again. If they are lost but the phone still works, there is no screen to
+  regenerate them yet; run the reset script and enrol again.
+- The replay and lockout counters are read-then-written on the user document; two truly simultaneous requests could both pass
+  once (a per-instance lock narrows it). A guess still needs the 6-digit code, and the window is 90 seconds.

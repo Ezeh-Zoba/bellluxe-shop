@@ -83,6 +83,20 @@ export type User = {
   photoUrl?: string
   /** The market the customer last picked while signed in, so it follows them across devices. */
   market?: MarketCode
+  // Admin two-factor sign-in (src/lib/domain/mfa.ts). NEVER send these to the browser: strip them with withoutMfa().
+  /** Authenticator secret, AES-256-GCM encrypted (`iv.tag.ciphertext`). Only server code decrypts it. */
+  totpSecret?: string
+  /** Set when the admin confirmed their first code. A secret without this is not an enrolment. */
+  totpEnabledAt?: string
+  /** Step counter of the last accepted code; a code for this step or an older one is refused (replay protection). */
+  totpLastStep?: number
+  /** sha256 hex of each unused single-use recovery code. */
+  totpRecoveryHashes?: string[]
+  /** Wrong codes in the current 10-minute window, and when that window began (ISO). */
+  totpFailCount?: number
+  totpFailAt?: string
+  /** After 5 wrong codes in 10 minutes: no code is accepted until this moment (ISO). */
+  totpLockedUntil?: string
 }
 
 export type Subscriber = {

@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { completeAdminMfa } from './admin-mfa'
 
 export const ADMIN = { email: 'admin@belluxe.test', password: 'admin1234' }
 
@@ -9,7 +10,6 @@ export async function quiet(page: Page) {
   })
 }
 
-/** Adds the first in-stock product (one size or the first size) to the bag from its page. */
 /**
  * Gives this browser context its own made-up client IP (the rate limiter reads x-forwarded-for), so sign-up and
  * sign-in specs cannot be starved by other specs or agents sharing one dev server. Call before the first request.
@@ -19,6 +19,7 @@ export async function ownIp(page: Page) {
   await page.context().setExtraHTTPHeaders({ 'x-forwarded-for': `10.${octet()}.${octet()}.${octet()}` })
 }
 
+/** Adds the first in-stock product (one size or the first size) to the bag from its page. */
 export async function addAnyProduct(page: Page) {
   await page.goto('/shop')
   const link = page.locator('a[href^="/shop/"]').first()
@@ -38,6 +39,7 @@ export async function signInAsAdmin(page: Page) {
   await page.getByRole('textbox', { name: 'Password' }).fill(ADMIN.password)
   await page.getByRole('button', { name: /sign in|log in/i }).first().click()
   await expect(page).toHaveURL(/\/admin/)
+  await completeAdminMfa(page, ADMIN.email) // the admin asks for a 6-digit code (or set-up) after the password
 }
 
 /** Places a store-pickup order through the real checkout and the mock payment page. Returns the order number (BL-…). */

@@ -45,6 +45,7 @@ import {
   SESSION_COOKIE, SESSION_MAX_AGE, makeReferralCode, normalizeEmail, passwordResetEmail,
   requestOrigin, requireSession, sessionCookieOptions, validateSignUp,
 } from './shared'
+import { MFA_COOKIE } from '../../domain/mfa-crypto' // a constant only: sign-out also drops the admin two-step proof
 import { sendVerificationFor } from './verification'
 
 type SignInResult = { ok: true } | { ok: false; error: string }
@@ -185,6 +186,7 @@ const firebaseAuth: Auth = {
   async signOut() {
     const jar = await cookies()
     jar.delete(SESSION_COOKIE)
+    jar.delete(MFA_COOKIE)
     // Optional "sign out everywhere": verify the cookie first, then
     //   await (await adminAuth()).revokeRefreshTokens(claims.uid)
   },

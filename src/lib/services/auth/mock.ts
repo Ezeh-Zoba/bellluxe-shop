@@ -27,6 +27,7 @@ import {
   SESSION_COOKIE, makeReferralCode, normalizeEmail, passwordResetEmail, requestOrigin,
   requireSession, sessionCookieOptions, validateSignUp,
 } from './shared'
+import { MFA_COOKIE } from '../../domain/mfa-crypto' // a constant only: sign-out also drops the admin two-step proof
 import { sendVerificationFor } from './verification'
 import { readVerifyToken, signVerifyToken } from './verify-token'
 
@@ -220,6 +221,7 @@ const mockAuth: Auth = {
   async signOut() {
     const jar = await cookies()
     jar.delete(SESSION_COOKIE)
+    jar.delete(MFA_COOKIE)
   },
 
   /** Always resolves without saying whether the email exists. Mock: the reset link lands in /dev/outbox. */

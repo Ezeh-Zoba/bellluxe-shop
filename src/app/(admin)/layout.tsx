@@ -7,6 +7,7 @@ import { BRAND_ICONS } from '@/lib/brand-icons'
 import { getDb, mockedServices } from '@/lib/services'
 import { stockState } from './_lib/shared'
 import { getAdminAccess } from './_lib/guard'
+import MfaGate from './mfa-gate'
 import SignOutForm from './admin/[[...section]]/sign-out-form'
 import AdminApp from './admin/[[...section]]/admin-app'
 import '../(frontend)/styles.css'
@@ -26,6 +27,9 @@ export default async function AdminRootLayout({ children }: { children: React.Re
     const stock = products.filter(p => p.availability === 'available' && ['low', 'sold-out'].includes(stockState(p.stock))).length
     // Only the unread COUNT leaves the server here, and only for a verified admin (customers get the Forbidden screen).
     body = <AdminApp admin={{ name: access.session.name, email: access.session.email }} badges={{ orders: paid.length, stock, messages: messages.filter(m => !m.read).length }} mocked={mockedServices()}>{children}</AdminApp>
+  } else if (access.kind === 'mfa') {
+    // Signed in as an admin, but the two-step proof is missing: nothing from the admin is loaded or rendered.
+    body = <MfaGate enrolled={access.enrolled} name={access.session.name} email={access.session.email} />
   } else {
     body = <Forbidden name={access.session.name} email={access.session.email} />
   }
