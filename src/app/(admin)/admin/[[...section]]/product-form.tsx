@@ -4,8 +4,8 @@
 // ("name", "price", "photos.0.url", "variants.1.color"), which are shown next to the inputs.
 import { useEffect, useRef, useState } from 'react'
 import type { Product } from '@/lib/types'
-import { CURRENCY_OF, currencySymbol, type MarketsConfig } from '@/lib/pricing'
-import { PRICED_MARKETS, type PricedMarket } from '@/lib/pricing/parse'
+import { currencySymbol, type MarketCode, type MarketsConfig } from '@/lib/pricing'
+import { pricedMarkets } from '@/lib/pricing/parse'
 import { DEFAULT_CATEGORIES, STANDARD_SIZES, stockState, uniqueSlug, type PhotoInput, type ProductInput } from '../../_lib/shared'
 import { createProductAction, updateProductAction } from './actions'
 import { SubmitButton } from '@/components/spinner'
@@ -19,14 +19,14 @@ type Form = {
   availability: 'available' | 'archive'; categories: string[]; collection: string
   description: string; fit: string; fabric: string; featured: boolean; fresh: boolean
   photos: PhotoRow[]; variants: VariantRow[]; stock: string
-  markets: Record<PricedMarket, { price: string; previousPrice: string; available: boolean }>
+  markets: Record<MarketCode, { price: string; previousPrice: string; available: boolean }>
 }
 
 /** What the market-price inputs start with: the saved price per market, empty where the product is not sold. */
-const marketRows = (src: Product | null): Form['markets'] => Object.fromEntries(PRICED_MARKETS.map(code => {
+const marketRows = (src: Product | null, codes: MarketCode[]): Form['markets'] => Object.fromEntries(codes.map(code => {
   const m = src?.markets?.[code]
   return [code, { price: m ? String(m.price) : '', previousPrice: m?.previousPrice ? String(m.previousPrice) : '', available: m?.available !== false }]
-})) as Form['markets']
+}))
 
 let uid = 0
 const nextKey = () => ++uid
@@ -38,7 +38,7 @@ const withUpload = (rows: PhotoRow[], url: string): PhotoRow[] => (rows.filter(r
 const used = (rows: PhotoRow[]) => rows.filter(r => r.url.trim()).length
 
 /** `product` = edit that product. `template` = start a new product from a copy of another one. */
-function initial(product: Product | null, template: Product | null): Form {
+function initial(product: Product | null, template: Product | null, marketCodes: MarketCode[]): Form {
   const src = product ?? template
   const photos = src?.photos ?? []
   const sameAsCover = (v: Product['variants'][number]) => JSON.stringify(v.photos) === JSON.stringify(photos)
@@ -52,7 +52,7 @@ function initial(product: Product | null, template: Product | null): Form {
     photos: photos.length ? toRows(photos) : [{ key: nextKey(), url: '', alt: '' }],
     // A colour whose photos are the same as the product's inherits them (the server fills them in), so it starts empty here.
     variants: src ? src.variants.map(v => ({ key: nextKey(), color: v.color ?? '', sizes: [...v.sizes], photos: sameAsCover(v) ? [] : toRows(v.photos), source: product ? v.source : undefined })) : [{ key: nextKey(), color: '', sizes: [], photos: [] }],
-    stock: '', markets: marketRows(src),
+    stock: '', markets: marketRows(src, marketCodes),
   }
 }
 
@@ -62,7 +62,7 @@ export default function ProductForm({ product, template, collections, existingSl
 }) {
   const { run, pending } = useAction()
   const toast = useToast()
-  const [f, setF] = useState<Form>(() => initial(product, template))
+  const [f, setF] = useState<Form>(() => initial(product, template, pricedMarkets(markets)))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [summary, setSummary] = useState('')
   const [newCategory, setNewCategory] = useState('')
@@ -120,8 +120,9 @@ export default function ProductForm({ product, template, collections, existingSl
       </Section>
 
       <Section title="Prices in other countries" hint="The price shoppers in each country pay, in that country’s currency. Leave the price empty if you do not sell the piece there. Prices are never converted from naira, so a piece without a price simply does not appear in that country.">
-        {PRICED_MARKETS.map(code => {
-          const cfg = markets.markets[code], row = f.markets[code], sym = currencySymbol(CURRENCY_OF[code])
+        {pricedMarkets(markets).length === 0 && <p className="text-sm text-muted" style={nm}>Only Nigeria is set up. Add a country under Markets to price this piece in another currency.</p>}
+        {pricedMarkets(markets).map(code => {
+          const cfg = markets.markets[code], row = f.markets[code] ?? { price: '', previousPrice: '', available: true }, sym = currencySymbol(cfg.currency)
           const setRow = (patch: Partial<typeof row>) => set({ markets: { ...f.markets, [code]: { ...row, ...patch } } })
           return <div key={code} className="grid gap-3 rounded-2xl border border-line p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">{cfg.name} <span className="font-normal text-muted">({cfg.currency})</span></h4>{!cfg.enabled && <span className="text-xs text-muted" style={nm}>Country is switched off, so shoppers do not see it yet</span>}</div>

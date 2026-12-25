@@ -3,16 +3,18 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { money } from '../src/components/money'
 import {
-  DEFAULT_MARKETS, cartTotals, enabledMarkets, formatMoney, inMarket, isSellable, lineTotal, marketForCountry,
+  DEFAULT_MARKETS, addableCountries, cartTotals, countryCode, currencyOf, enabledMarkets, formatMoney, inMarket, isSellable, lineTotal, marketForCountry,
   normalizeMarkets, priceFor, resolveMarket, sumLines, type PricedProduct,
 } from '../src/lib/pricing'
-import { parseMarketPrices, parseMarketsInput } from '../src/lib/pricing/parse'
+import { mergeMarketPrices, parseMarketPrices, parseMarketsInput, pricedMarkets } from '../src/lib/pricing/parse'
 
 // The old hand-rolled naira formatter, kept here to prove the Nigerian output did not change.
 const oldMoney = (n: number): string => {
   const v = Math.round(Number.isFinite(n) ? n : 0)
   return `${v < 0 ? '-' : ''}\u20A6${Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`
 }
+
+const pm = (raw: unknown) => parseMarketPrices(raw, ['US', 'CA', 'GB'])
 
 const tee: PricedProduct = { price: 120000, previousPrice: null, markets: { US: { price: 119.99 }, GB: { price: 95, previousPrice: 120 }, CA: { price: 150, available: false } } }
 
@@ -147,36 +149,38 @@ describe('market settings', () => {
     assert.equal(marketForCountry('NG'), 'NG')
     assert.equal(marketForCountry('gb'), 'GB')
     assert.equal(marketForCountry('UK'), 'GB')
-    assert.equal(marketForCountry('FR'), null)
+    assert.equal(marketForCountry('FR'), 'FR') // any listed country; whether it is a market depends on the settings
+    assert.equal(marketForCountry('Ghana'), 'GH')
+    assert.equal(marketForCountry('ZZ'), null)
     assert.equal(marketForCountry(null), null)
   })
 })
 
 describe('admin input: market prices', () => {
   it('accepts prices with up to two decimals and drops empty markets', () => {
-    const r = parseMarketPrices({ US: { price: '119.99', previousPrice: '', available: true }, CA: { price: '', previousPrice: '' }, GB: { price: '$1,200', previousPrice: '1500.5' } })
+    const r = pm({ US: { price: '119.99', previousPrice: '', available: true }, CA: { price: '', previousPrice: '' }, GB: { price: '$1,200', previousPrice: '1500.5' } })
     assert.deepEqual(r.errors, {})
     assert.deepEqual(r.value, { US: { price: 119.99 }, GB: { price: 1200, previousPrice: 1500.5 } })
   })
   it('keeps a typed price but switches the market off for the product', () => {
-    assert.deepEqual(parseMarketPrices({ US: { price: '50', available: false } }).value, { US: { price: 50, available: false } })
+    assert.deepEqual(pm({ US: { price: '50', available: false } }).value, { US: { price: 50, available: false } })
   })
   it('rejects bad amounts with an error under the right field', () => {
-    const r = parseMarketPrices({ US: { price: 'abc' }, CA: { price: '0' }, GB: { price: '10', previousPrice: '10' } })
+    const r = pm({ US: { price: 'abc' }, CA: { price: '0' }, GB: { price: '10', previousPrice: '10' } })
     assert.deepEqual(Object.keys(r.errors).sort(), ['markets.CA.price', 'markets.GB.previousPrice', 'markets.US.price'])
     assert.deepEqual(r.value, {})
   })
   it('a previous price needs a price', () => {
-    assert.ok(parseMarketPrices({ US: { price: '', previousPrice: '20' } }).errors['markets.US.price'])
+    assert.ok(pm({ US: { price: '', previousPrice: '20' } }).errors['markets.US.price'])
   })
   it('never stores Nigeria, unknown markets or prototype keys', () => {
-    const r = parseMarketPrices({ NG: { price: '5' }, FR: { price: '5' }, __proto__: { price: '5' } })
+    const r = pm({ NG: { price: '5' }, FR: { price: '5' }, __proto__: { price: '5' } })
     assert.deepEqual(r.value, {})
     assert.deepEqual(r.errors, {})
   })
   it('rejects an absurd amount', () => {
-    assert.ok(parseMarketPrices({ US: { price: '999999999' } }).errors['markets.US.price'])
-    assert.ok(parseMarketPrices({ US: { price: '1e9' } }).errors['markets.US.price'])
+    assert.ok(pm({ US: { price: '999999999' } }).errors['markets.US.price'])
+    assert.ok(pm({ US: { price: '1e9' } }).errors['markets.US.price'])
   })
 })
 
@@ -199,5 +203,65 @@ describe('admin input: market settings', () => {
     const c = normalizeMarkets(value)
     assert.deepEqual(enabledMarkets(c), ['NG', 'GB'])
     assert.equal(c.defaultMarket, 'GB')
+  })
+})
+
+describe('added countries', () => {
+  const withGhana = normalizeMarkets({ markets: { GH: { enabled: true, currency: 'GHS' }, ZA: { enabled: false, currency: 'USD' } } })
+  it('become custom markets with their own currency, quoted by hand', () => {
+    assert.equal(withGhana.markets.GH.name, 'Ghana')
+    assert.equal(withGhana.markets.GH.currency, 'GHS')
+    assert.equal(withGhana.markets.GH.custom, true)
+    assert.equal(withGhana.markets.GH.delivery, 'quote')
+    assert.equal(withGhana.markets.GH.payment, 'manual')
+    assert.equal(withGhana.markets.US.custom, undefined)
+    assert.deepEqual(enabledMarkets(withGhana), ['NG', 'GH'])
+    assert.deepEqual(pricedMarkets(withGhana).sort(), ['CA', 'GB', 'GH', 'US', 'ZA'])
+  })
+  it('can use a currency other than the usual one', () => {
+    assert.equal(currencyOf(withGhana, 'ZA'), 'USD')
+    assert.equal(currencyOf(withGhana, 'FR'), null)
+  })
+  it('ignore unknown countries, unsupported currencies and prototype keys', () => {
+    const c = normalizeMarkets({ markets: { ZZ: { enabled: true, currency: 'USD' }, FR: { enabled: true, currency: 'XXX' }, __proto__: { enabled: true, currency: 'USD' } } as never })
+    assert.deepEqual(Object.keys(c.markets).sort(), ['CA', 'GB', 'NG', 'US'])
+  })
+  it('are priced from the product, in their own currency', () => {
+    const p: PricedProduct = { price: 50000, previousPrice: null, markets: { GH: { price: 480 } } }
+    assert.deepEqual(priceFor(p, 'GH', withGhana), { amount: 480, previousAmount: null, currency: 'GHS' })
+    assert.equal(priceFor(p, 'GH'), null) // not a market in the default settings
+    assert.equal(inMarket(p, 'ZA', withGhana), null)
+  })
+  it('can be added from the list until all are used', () => {
+    assert.ok(addableCountries(DEFAULT_MARKETS).some(c => c.code === 'GH'))
+    assert.ok(!addableCountries(withGhana).some(c => c.code === 'GH'))
+    assert.ok(!addableCountries(DEFAULT_MARKETS).some(c => c.code === 'NG' || c.code === 'US'))
+  })
+  it('format with the right symbol and decimals', () => {
+    assert.equal(formatMoney(480, 'GHS'), 'GH\u20B5480.00')
+    assert.equal(formatMoney(12000, 'JPY'), '\u00A512,000')
+    assert.equal(formatMoney(12, 'XYZ'), 'XYZ 12.00')
+  })
+  it('are parsed from the admin form, and only for allowed countries', () => {
+    assert.deepEqual(parseMarketPrices({ GH: { price: '480' }, US: { price: '10' } }, ['GH']).value, { GH: { price: 480 } })
+    assert.deepEqual(parseMarketPrices({ FR: { price: '10' } }, ['GH']).value, {})
+  })
+  it('keep their saved prices when the country is removed and the form is saved', () => {
+    const existing = { GH: { price: 480 }, US: { price: 100 } }
+    assert.deepEqual(mergeMarketPrices(existing, { US: { price: 110 } }, ['US']), { GH: { price: 480 }, US: { price: 110 } })
+    assert.deepEqual(mergeMarketPrices(existing, {}, ['GH', 'US']), undefined)
+  })
+  it('are accepted by the settings form with a currency, and rejected without one', () => {
+    const ok = parseMarketsInput({ defaultMarket: 'GH', markets: { GH: { enabled: true, currency: 'GHS' } } })
+    assert.deepEqual(ok.errors, {})
+    assert.equal(ok.value.markets?.GH?.currency, 'GHS')
+    assert.ok(parseMarketsInput({ markets: { GH: { enabled: true } } }).errors['markets.GH.currency'])
+    assert.ok(parseMarketsInput({ markets: { GH: { enabled: true, currency: 'XXX' } } }).errors['markets.GH.currency'])
+    assert.ok(parseMarketsInput({ markets: { ZZ: { enabled: true, currency: 'USD' } } }).errors['markets.ZZ'])
+  })
+  it('find a country by name or alias', () => {
+    assert.equal(countryCode('united kingdom'), 'GB')
+    assert.equal(countryCode('USA'), 'US')
+    assert.equal(countryCode('nowhere'), null)
   })
 })

@@ -15,7 +15,8 @@ import { ORDER_STATUSES, slugify, type ActionResult } from '../../_lib/shared'
 import { readImage } from '../../_lib/upload'
 import { Check, clean, fail, failMsg, isRecord, type Fields } from '../../_lib/validate'
 import { cleanInstagramUrl, isInstagramUrl, parseVideoUrl } from '@/lib/video-embed'
-import { parseMarketPrices, parseMarketsInput } from '@/lib/pricing/parse'
+import { mergeMarketPrices, parseMarketPrices, parseMarketsInput, pricedMarkets } from '@/lib/pricing/parse'
+import { normalizeMarkets } from '@/lib/pricing/markets'
 
 type Variant = Product['variants'][number]
 
@@ -132,7 +133,7 @@ async function parseProduct(raw: unknown, db: Db, existingSlug: string | null): 
   // Prices in the other markets. Absent from the input = leave what is saved untouched (see assemble).
   let markets: Product['markets']
   if (v.markets !== undefined) {
-    const parsedMarkets = parseMarketPrices(v.markets)
+    const parsedMarkets = parseMarketPrices(v.markets, pricedMarkets(normalizeMarkets((await db.getSettings()).markets)))
     for (const [key, message] of Object.entries(parsedMarkets.errors)) c.fail(key, message)
     markets = parsedMarkets.value
   }
@@ -188,7 +189,10 @@ export async function updateProductAction(slug: unknown, input: unknown): Promis
     if (!parsed.ok) return fail(parsed.errors)
     // Stock, date and source come from the stored product, never from the form: an order may have
     // changed the stock while the form was open, and the Inventory page is where stock is edited.
-    await db.saveProduct(assemble(parsed.value, { date: existing.date, source: existing.source, stock: existing.stock, markets: existing.markets }))
+    // Prices for countries the form could not show (a country the admin removed) stay stored, so adding it back restores them.
+    const editable = pricedMarkets(normalizeMarkets((await db.getSettings()).markets))
+    const value = parsed.value.markets === undefined ? parsed.value : { ...parsed.value, markets: mergeMarketPrices(existing.markets, parsed.value.markets, editable) ?? {} }
+    await db.saveProduct(assemble(value, { date: existing.date, source: existing.source, stock: existing.stock, markets: existing.markets }))
     refreshStorefront()
     return { ok: true, slug: existing.slug }
   } catch (err) {
@@ -625,7 +629,7 @@ export async function saveSettingsAction(input: unknown): Promise<ActionResult> 
 }
 
 /* ============================== markets ============================== */
-/** Which markets are on (Admin > Markets). Nigeria is always on. The currency of each market is fixed in code. */
+/** Which countries are on and which extra countries exist (Admin > Markets). Nigeria is always on; built-in currencies are fixed in code. */
 export async function saveMarketSettingsAction(input: unknown): Promise<ActionResult> {
   await requireAdminSession()
   const parsed = parseMarketsInput(input)
@@ -644,7 +648,7 @@ export async function saveMarketSettingsAction(input: unknown): Promise<ActionRe
 /**
  * Prices in the other markets for many products at once (the Markets price grid). Only `markets` is written, on a freshly
  * read product, so a stock change or an edit made elsewhere in the meantime is never overwritten.
- * Input: { rows: [{ slug, markets: { US: { price, previousPrice, available }, CA: ..., GB: ... } }] }
+ * Input: { rows: [{ slug, markets: { US: { price, previousPrice, available }, GH: ... } }] }
  */
 export async function saveMarketPricesAction(input: unknown): Promise<ActionResult<{ saved: number }>> {
   await requireAdminSession()
@@ -653,11 +657,13 @@ export async function saveMarketPricesAction(input: unknown): Promise<ActionResu
   if (rows.length > 300) return failMsg('That is too many products at once. Save in smaller groups.')
   const c = new Check()
   const parsed: { slug: string; markets: NonNullable<Product['markets']> }[] = []
+  const settings = normalizeMarkets((await (await getDb()).getSettings()).markets)
+  const editable = pricedMarkets(settings)
   for (const raw of rows) {
     const row = isRecord(raw) ? raw : {}
     const slug = c.str('rows', row.slug, { label: 'Product', max: 100, required: true })
     if (!slug) continue
-    const r = parseMarketPrices(row.markets, slug)
+    const r = parseMarketPrices(row.markets, editable, slug)
     for (const [key, message] of Object.entries(r.errors)) c.fail(key, message)
     parsed.push({ slug, markets: r.value })
   }
@@ -668,7 +674,7 @@ export async function saveMarketPricesAction(input: unknown): Promise<ActionResu
     for (const { slug, markets } of parsed) {
       const fresh = await db.getProduct(slug) // re-read so a concurrent stock change is not overwritten
       if (!fresh) continue
-      const next = Object.keys(markets).length ? markets : undefined
+      const next = mergeMarketPrices(fresh.markets, markets, editable)
       if (JSON.stringify(fresh.markets ?? null) === JSON.stringify(next ?? null)) continue
       await db.saveProduct(clean({ ...fresh, markets: next }))
       saved++

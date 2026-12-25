@@ -1,6 +1,6 @@
 'use client'
 
-// Which market the shopper is browsing in (Nigeria, US, Canada, UK), and the helpers that follow from it.
+// Which market the shopper is browsing in (Nigeria, plus any country an admin added), and the helpers that follow from it.
 //
 // The catalogue pages are static, so the server always renders the store's default market. This provider
 // then works out the shopper's own market in the browser, in this order:
@@ -14,7 +14,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useToast } from '@/components/toast'
 import { useSession } from '@/components/use-session'
 import {
-  DEFAULT_MARKETS, GEO_COOKIE, MARKET_COOKIE, CURRENCY_OF, enabledMarkets, formatMoney, inMarket, resolveMarket,
+  DEFAULT_MARKETS, GEO_COOKIE, MARKET_COOKIE, currencyOf, enabledMarkets, formatMoney, inMarket, resolveMarket,
   type CurrencyCode, type MarketCode, type MarketsConfig, type PricedProduct,
 } from '@/lib/pricing'
 
@@ -40,9 +40,12 @@ export type MarketApi = {
   project: <T extends PricedProduct>(product: T) => T | null
 }
 
+/** The currency a market is priced in. A market missing from the config cannot be chosen, so NGN is only a safe default. */
+const cur = (config: MarketsConfig, market: MarketCode) => currencyOf(config, market) ?? 'NGN'
+
 const fallback = (config: MarketsConfig): MarketApi => ({
   market: config.defaultMarket,
-  currency: CURRENCY_OF[config.defaultMarket],
+  currency: cur(config, config.defaultMarket),
   name: config.markets[config.defaultMarket].name,
   config,
   enabled: enabledMarkets(config),
@@ -51,8 +54,8 @@ const fallback = (config: MarketsConfig): MarketApi => ({
   pickerOpen: false,
   openPicker: () => {},
   closePicker: () => {},
-  fmt: n => formatMoney(n, CURRENCY_OF[config.defaultMarket]),
-  project: p => inMarket(p, config.defaultMarket),
+  fmt: n => formatMoney(n, cur(config, config.defaultMarket)),
+  project: p => inMarket(p, config.defaultMarket, config),
 })
 
 const MarketContext = createContext<MarketApi | null>(null)
@@ -97,7 +100,7 @@ export function MarketProvider({ config, children }: { config: MarketsConfig; ch
       try {
         if (!localStorage.getItem(NOTED_KEY)) {
           localStorage.setItem(NOTED_KEY, '1')
-          toast.info(`Showing prices in ${CURRENCY_OF[geo]} for ${config.markets[geo].name}.`, { action: { label: 'Change', onClick: () => setPicker(true) }, duration: 9000 })
+          toast.info(`Showing prices in ${currencyOf(config, geo)} for ${config.markets[geo].name}.`, { action: { label: 'Change', onClick: () => setPicker(true) }, duration: 9000 })
         }
       } catch { /* storage blocked: the note simply shows again next visit */ }
     }
@@ -127,7 +130,7 @@ export function MarketProvider({ config, children }: { config: MarketsConfig; ch
     if (current.current !== next) {
       current.current = next
       setMarketState(next)
-      toast.info(`Prices now in ${CURRENCY_OF[next]} for ${config.markets[next].name}.`)
+      toast.info(`Prices now in ${currencyOf(config, next)} for ${config.markets[next].name}.`)
     }
     writeCookie(MARKET_COOKIE, next)
     // Signed in: remember it on the account too. Fire and forget; the cookie already holds the choice.
@@ -137,14 +140,14 @@ export function MarketProvider({ config, children }: { config: MarketsConfig; ch
   }, [config, session, toast])
 
   const api = useMemo<MarketApi>(() => {
-    const currency = CURRENCY_OF[market]
+    const currency = cur(config, market)
     return {
       market, currency, name: config.markets[market].name, config, enabled, ready, setMarket,
       pickerOpen: picker && enabled.length > 1,
       openPicker: () => setPicker(true),
       closePicker: () => setPicker(false),
       fmt: n => formatMoney(n, currency),
-      project: p => inMarket(p, market),
+      project: p => inMarket(p, market, config),
     }
   }, [market, config, enabled, ready, setMarket, picker])
 

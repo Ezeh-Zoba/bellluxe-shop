@@ -1,21 +1,22 @@
 // Validation for the market prices and market settings an admin submits. Pure, so it can be tested on its own;
 // the admin server actions call it and add the admin check and the database write.
-import { DEFAULT_MARKETS, MARKET_CODES, isMarketCode, type MarketCode, type MarketPrices, type MarketsInput } from './markets'
-
-/** Markets whose prices an admin enters per product. Nigeria's price is the product's own price field. */
-export const PRICED_MARKETS = ['US', 'CA', 'GB'] as const satisfies readonly MarketCode[]
-export type PricedMarket = (typeof PRICED_MARKETS)[number]
+import { countryByCode } from './countries'
+import { BUILT_IN_MARKETS, HOME_MARKET, MAX_CUSTOM_MARKETS, enabledMarkets, marketCodes, type MarketCode, type MarketPrices, type MarketsConfig, type MarketsInput } from './markets'
+import { isCurrencyCode } from './money'
 
 export const MAX_MARKET_PRICE = 10_000_000
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** The markets whose prices an admin types per product: every configured market except Nigeria (its price is the product's own). */
+export const pricedMarkets = (config: MarketsConfig): MarketCode[] => marketCodes(config).filter(code => code !== HOME_MARKET)
 
 type Amount = { ok: true; value: number | null } | { ok: false; error: string }
 
 /** "119.99", "1,200", "$40", 40 -> a number with at most two decimals. Empty -> null. Anything else is an error. */
 export function parseAmount(raw: unknown): Amount {
   if (raw == null) return { ok: true, value: null }
-  const text = typeof raw === 'number' ? (Number.isFinite(raw) ? String(raw) : 'x') : typeof raw === 'string' ? raw.trim().replace(/[,\s$£]|CA\$/gi, '') : 'x'
+  const text = typeof raw === 'number' ? (Number.isFinite(raw) ? String(raw) : 'x') : typeof raw === 'string' ? raw.trim().replace(/[,\s$£€]|CA\$/gi, '') : 'x'
   if (text === '') return { ok: true, value: null }
   if (!/^\d+(\.\d{1,2})?$/.test(text)) return { ok: false, error: 'Enter an amount such as 119.99, with at most two decimals.' }
   const n = Math.round(Number(text) * 100) / 100
@@ -25,17 +26,19 @@ export function parseAmount(raw: unknown): Amount {
 }
 
 /**
- * One product's prices in the other markets, from form input:
+ * One product's prices in the markets in `allowed`, from form input:
  *   { US: { price: '119.99', previousPrice: '', available: true }, GB: { ... } }
  * A market with no price is simply not stored (it means "not sold there"). `available: false` keeps a typed price
- * but switches the market off for this product. Error keys are `<prefix>.<market>.price` / `.previousPrice`.
+ * but switches the market off for this product. Markets not in `allowed` are ignored. Error keys are
+ * `<prefix>.<market>.price` / `.previousPrice`.
  */
-export function parseMarketPrices(raw: unknown, prefix = 'markets'): { value: MarketPrices; errors: Record<string, string> } {
+export function parseMarketPrices(raw: unknown, allowed: readonly MarketCode[], prefix = 'markets'): { value: MarketPrices; errors: Record<string, string> } {
   const value: MarketPrices = {}
   const errors: Record<string, string> = {}
   if (raw == null) return { value, errors }
   if (!isRecord(raw)) return { value, errors: { [prefix]: 'Market prices must be a list.' } }
-  for (const code of PRICED_MARKETS) {
+  for (const code of allowed) {
+    if (code === HOME_MARKET || !Object.hasOwn(raw, code)) continue
     const row = raw[code]
     if (row == null) continue
     if (!isRecord(row)) { errors[`${prefix}.${code}.price`] = 'Enter a price.'; continue }
@@ -58,19 +61,45 @@ export function parseMarketPrices(raw: unknown, prefix = 'markets'): { value: Ma
   return { value, errors }
 }
 
-/** Market settings from the admin form: which markets are on, and the default. Only known values are kept. */
+/**
+ * The prices to store after an edit: what was typed for the markets that could be edited, plus every saved price the
+ * form could not show (for example a country an admin removed, kept so adding it back restores its prices).
+ */
+export function mergeMarketPrices(existing: MarketPrices | undefined, typed: MarketPrices, editable: readonly MarketCode[]): MarketPrices | undefined {
+  const kept: MarketPrices = {}
+  for (const [code, price] of Object.entries(existing ?? {})) if (!editable.includes(code)) kept[code] = price
+  const merged = { ...kept, ...typed }
+  return Object.keys(merged).length ? merged : undefined
+}
+
+/**
+ * Market settings from the admin form: which countries are on, the currency of each added country, and the default.
+ *   { defaultMarket: 'GH', markets: { US: { enabled: true }, GH: { enabled: true, currency: 'GHS' } } }
+ * Built-in countries keep their fixed currency; Nigeria is never in the form. An added country must be in the country
+ * list and use a supported currency.
+ */
 export function parseMarketsInput(raw: unknown): { value: MarketsInput; errors: Record<string, string> } {
   const errors: Record<string, string> = {}
   const input = isRecord(raw) ? raw : {}
   const rows = isRecord(input.markets) ? input.markets : {}
   const markets: NonNullable<MarketsInput['markets']> = {}
-  for (const code of MARKET_CODES) {
-    if (code === 'NG') continue // Nigeria is always on, always sold by delivery zone and paid online
+  let custom = 0
+  for (const code of Object.keys(rows)) {
+    if (code === HOME_MARKET) continue
     const row = rows[code]
-    markets[code] = { enabled: isRecord(row) && row.enabled === true, delivery: DEFAULT_MARKETS.markets[code].delivery, payment: DEFAULT_MARKETS.markets[code].payment }
+    const enabled = isRecord(row) && row.enabled === true
+    if (BUILT_IN_MARKETS.includes(code)) { markets[code] = { enabled }; continue }
+    if (!countryByCode(code)) { errors[`markets.${code}`] = 'That country is not in the list.'; continue }
+    const currency = isRecord(row) ? row.currency : undefined
+    if (!isCurrencyCode(currency)) { errors[`markets.${code}.currency`] = 'Choose a currency from the list.'; continue }
+    if (++custom > MAX_CUSTOM_MARKETS) { errors.markets = `You can add up to ${MAX_CUSTOM_MARKETS} extra countries.`; break }
+    markets[code] = { enabled, currency }
   }
   const wanted = input.defaultMarket
-  if (wanted !== undefined && !isMarketCode(wanted)) errors.defaultMarket = 'Choose one of the listed markets.'
-  else if (isMarketCode(wanted) && wanted !== 'NG' && markets[wanted]?.enabled !== true) errors.defaultMarket = 'The default market must be switched on.'
-  return { value: { defaultMarket: isMarketCode(wanted) ? wanted : 'NG', markets }, errors }
+  if (wanted !== undefined && (typeof wanted !== 'string' || (wanted !== HOME_MARKET && !Object.hasOwn(markets, wanted)))) errors.defaultMarket = 'Choose one of the listed markets.'
+  else if (typeof wanted === 'string' && wanted !== HOME_MARKET && markets[wanted]?.enabled !== true) errors.defaultMarket = 'The default market must be switched on.'
+  return { value: { defaultMarket: typeof wanted === 'string' && !errors.defaultMarket ? wanted : HOME_MARKET, markets }, errors }
 }
+
+/** Keeps the product-list "missing a price" logic in one place: enabled markets other than Nigeria. */
+export const enabledAbroad = (config: MarketsConfig): MarketCode[] => enabledMarkets(config).filter(code => code !== HOME_MARKET)

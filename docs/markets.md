@@ -1,6 +1,6 @@
 # Markets (country pricing)
 
-The store sells in four markets, each priced in its own currency:
+The store sells in Nigeria plus any countries an admin adds. Four are built in, and each market is priced in its own currency:
 
 | Market | Currency | Status |
 | --- | --- | --- |
@@ -10,6 +10,21 @@ The store sells in four markets, each priced in its own currency:
 | United Kingdom (GB) | GBP | Same. |
 
 **Only Nigeria is on by default**, so a store that has not set up other countries looks exactly as before.
+
+## Adding a country
+
+Admin > Markets > **Add a country**: pick any country from the list (`src/lib/pricing/countries.ts`, about 45 countries) and
+the currency it is priced in (it defaults to the country’s usual one; any of the supported currencies in `money.ts` can be
+chosen, so a country can share a currency with another). The country is saved straight away and then:
+
+- gets a switch in the Countries card and a column in the price grid,
+- gets a price row on every product form and in the products-list coverage text and filter,
+- appears in the shoppers’ country chooser when switched on (a neutral tile with its two-letter code stands in for a flag),
+- is a *quote* market: delivery is quoted per order and payment is manual, like the built-in foreign markets.
+
+Added countries can be removed (up to 30 can exist). Removing one hides it everywhere but **keeps the prices already typed** on products
+(`Product.markets`), so adding the country back restores them. The four built-in markets can be switched off but not removed.
+Settings are stored in `StoreSettings.markets`; extra countries are the entries there that are not built in. No data migration.
 
 ## What works today (Stage A)
 
@@ -29,8 +44,8 @@ The store sells in four markets, each priced in its own currency:
 
 ## Code map
 
-- `src/lib/pricing/` pure module (no server imports): `markets.ts` (codes, config, `normalizeMarkets`),
-  `money.ts` (`formatMoney`), `price.ts` (`priceFor`, `inMarket`, `cartTotals`), `parse.ts` (admin input validation).
+- `src/lib/pricing/` pure module (no server imports): `countries.ts` (the list an admin picks from), `markets.ts` (config,
+  `normalizeMarkets`, `currencyOf`, `addableCountries`), `money.ts` (`formatMoney`, supported currencies), `price.ts` (`priceFor`, `inMarket`, `cartTotals`), `parse.ts` (admin input validation).
 - `src/components/market-context.tsx` (`useMarket()`), `market-picker.tsx` (flags, button, sheet).
 - `src/proxy.ts`, `src/app/api/market/route.ts` (saves a signed-in customer's market).
 - Settings: `StoreSettings.markets` (raw, read through `normalizeMarkets`). Account: `User.market`.

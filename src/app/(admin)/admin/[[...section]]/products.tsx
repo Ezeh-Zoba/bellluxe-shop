@@ -4,7 +4,8 @@
 import { useMemo, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import type { Product } from '@/lib/types'
-import { enabledMarkets, formatMoney, priceFor, type MarketsConfig } from '@/lib/pricing'
+import { formatMoney, priceFor, type MarketsConfig } from '@/lib/pricing'
+import { enabledAbroad } from '@/lib/pricing/parse'
 import { DEFAULT_CATEGORIES, money, productStatus, stockState } from '../../_lib/shared'
 import { deleteProductAction, patchProductAction } from './actions'
 import ProductForm from './product-form'
@@ -32,8 +33,8 @@ export default function Products({ products, collections, markets, initialEdit, 
   const existingSlugs = useMemo(() => products.map(p => p.slug), [products])
   const knownCategories = useMemo(() => [...new Set(products.flatMap(p => p.categories))].filter(c => !DEFAULT_CATEGORIES.includes(c)), [products])
   // Countries beyond Nigeria that are switched on: each piece for sale needs a price in each of them to show there.
-  const abroad = enabledMarkets(markets).filter(m => m !== 'NG')
-  const missingIn = (p: Product) => (p.availability === 'available' ? abroad.filter(m => !priceFor(p, m)) : [])
+  const abroad = enabledAbroad(markets)
+  const missingIn = (p: Product) => (p.availability === 'available' ? abroad.filter(m => !priceFor(p, m, markets)) : [])
   const counts = { missing: abroad.length ? products.filter(p => missingIn(p).length > 0).length : 0, all: products.length, available: products.filter(p => p.availability === 'available').length, archive: products.filter(p => p.availability === 'archive').length, featured: products.filter(p => p.featured).length }
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -94,7 +95,7 @@ export default function Products({ products, collections, markets, initialEdit, 
           </div>,
           cells: [
             <div key="n" className="flex items-center gap-3"><Thumb src={p.photos[0]?.url} /><div className="min-w-0 flex-1"><button type="button" onClick={() => setForm({ product: p, template: null })} className="block max-w-full truncate text-left font-semibold underline-offset-4 hover:underline" style={nm}>{p.name}</button><p className="truncate text-muted" style={nm}>{p.reference ?? p.categories.join(', ')}</p></div></div>,
-            <span key="p" className="block whitespace-nowrap">{money(p.price)}{p.previousPrice ? <span className="ml-2 text-muted line-through">{money(p.previousPrice)}</span> : null}{abroad.length > 0 && <span className="mt-0.5 block text-xs text-muted" style={nm}>{abroad.map(m => { const x = priceFor(p, m); return `${m} ${x ? formatMoney(x.amount, x.currency) : 'not set'}` }).join(' · ')}</span>}</span>,
+            <span key="p" className="block whitespace-nowrap">{money(p.price)}{p.previousPrice ? <span className="ml-2 text-muted line-through">{money(p.previousPrice)}</span> : null}{abroad.length > 0 && <span className="mt-0.5 block text-xs text-muted" style={nm}>{abroad.map(m => { const x = priceFor(p, m, markets); return `${m} ${x ? formatMoney(x.amount, x.currency) : 'not set'}` }).join(' · ')}</span>}</span>,
             <span key="s">{stockCell}</span>,
             <span key="b" className="flex items-center gap-1.5">{badges}</span>,
             menu,

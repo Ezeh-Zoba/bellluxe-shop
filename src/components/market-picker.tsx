@@ -4,9 +4,18 @@
 // Flags are inline SVG because Windows does not draw emoji flags.
 import { useEffect, useRef } from 'react'
 import { useMarket } from '@/components/market-context'
-import type { MarketCode } from '@/lib/pricing'
+import { BUILT_IN_MARKETS, currencyOf, type MarketCode } from '@/lib/pricing'
 
 export function Flag({ code, className = 'h-4 w-6' }: { code: MarketCode; className?: string }) {
+  // Only the built-in countries have a drawn flag. An added country gets a neutral tile with its two-letter code.
+  if (!BUILT_IN_MARKETS.includes(code)) {
+    return (
+      <svg viewBox="0 0 30 20" className={`${className} shrink-0 rounded-[3px] ring-1 ring-black/15`} aria-hidden="true" focusable="false">
+        <rect width="30" height="20" fill="#334678" />
+        <text x="15" y="14" textAnchor="middle" fontSize="10" fontWeight="700" fontFamily="system-ui, sans-serif" fill="#fff">{code}</text>
+      </svg>
+    )
+  }
   return (
     <svg viewBox="0 0 30 20" className={`${className} shrink-0 rounded-[3px] ring-1 ring-black/15`} aria-hidden="true" focusable="false">
       {code === 'NG' && <><rect width="30" height="20" fill="#008751" /><rect x="10" width="10" height="20" fill="#fff" /></>}
@@ -91,13 +100,13 @@ export function MarketPicker() {
           <div><h2 id="market-picker-title" className="font-display text-lg uppercase tracking-wide">Where are you shopping from?</h2><p className="mt-1 text-sm text-muted">Prices, and how we deliver, depend on the country.</p></div>
           <button type="button" onClick={closePicker} aria-label="Close" className="-mr-2 -mt-1 grid size-11 shrink-0 place-items-center rounded-full hover:bg-panel"><svg viewBox="0 0 24 24" className="size-5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg></button>
         </div>
-        <div role="radiogroup" aria-label="Country" className="mt-4 grid gap-2">
+        <div role="radiogroup" aria-label="Country" className="mt-4 grid max-h-[60vh] gap-2 overflow-y-auto">
           {enabled.map(code => {
             const on = code === market
             return (
               <button key={code} type="button" role="radio" aria-checked={on} onClick={() => { setMarket(code); closePicker() }} className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 text-left transition-colors ${on ? 'border-brand-ink bg-panel' : 'border-line hover:bg-panel'}`}>
                 <Flag code={code} className="h-5 w-7" />
-                <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{config.markets[code].name}</span><span className="block text-xs text-muted">{config.markets[code].currency}</span></span>
+                <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{config.markets[code].name}</span><span className="block text-xs text-muted">{currencyOf(config, code)}</span></span>
                 {on && <svg viewBox="0 0 24 24" className="size-5 text-brand-ink" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
               </button>
             )
