@@ -104,20 +104,87 @@ function StockCell({ product: p }: { product: Product }) {
   </div>
 }
 
-/** Back-in-stock requests that have not been emailed yet, grouped by product. */
+const PRODUCTS_PER_PAGE = 8
+const REQUESTS_PER_PAGE = 10
+
+/**
+ * Back-in-stock requests that have not been emailed yet, grouped by product.
+ * Built to stay usable with hundreds of requests: products are listed collapsed (name, how many are waiting, the newest
+ * request, whether stock has come back), searchable by product or email, and sorted by most waiting or newest. Opening a
+ * product shows its requests 10 at a time. Nothing is ever hidden behind an "and N more" with no way to reach it.
+ */
 function AlertsPanel({ alerts, products }: { alerts: StockAlertRow[]; products: Product[] }) {
-  const names = new Map(products.map(p => [p.slug, p.name]))
-  const groups = new Map<string, StockAlertRow[]>()
-  for (const a of alerts) groups.set(a.slug, [...(groups.get(a.slug) ?? []), a])
-  const rows = [...groups.entries()].sort((a, b) => b[1].length - a[1].length)
-  // Open by default: these are customers waiting on you, so the list should be visible without a tap.
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState<'most' | 'newest'>('most')
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const [productsShown, setProductsShown] = useState(PRODUCTS_PER_PAGE)
+  const [requestsShown, setRequestsShown] = useState<Record<string, number>>({})
+  const [copied, setCopied] = useState('')
+  const byslug = useMemo(() => new Map(products.map(p => [p.slug, p])), [products])
+
+  const groups = useMemo(() => {
+    const m = new Map<string, StockAlertRow[]>()
+    for (const a of alerts) m.set(a.slug, [...(m.get(a.slug) ?? []), a])
+    const needle = q.trim().toLowerCase()
+    const rows = [...m.entries()].map(([slug, list]) => {
+      const name = byslug.get(slug)?.name ?? slug
+      const sorted = [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) // newest first
+      const hit = !needle || name.toLowerCase().includes(needle) || sorted.some(a => a.email.toLowerCase().includes(needle))
+      // Searching for an email narrows the open list to that email, so the match is the first thing seen.
+      const visible = needle && !name.toLowerCase().includes(needle) ? sorted.filter(a => a.email.toLowerCase().includes(needle)) : sorted
+      return { slug, name, all: sorted, visible, hit, newest: sorted[0]?.createdAt ?? '' }
+    }).filter(r => r.hit)
+    return rows.sort((a, b) => (sort === 'most' ? b.all.length - a.all.length || b.newest.localeCompare(a.newest) : b.newest.localeCompare(a.newest)))
+  }, [alerts, byslug, q, sort])
+
+  const toggle = (slug: string) => setOpen(s => { const n = new Set(s); if (n.has(slug)) n.delete(slug); else n.add(slug); return n })
+  async function copyEmails(slug: string, list: StockAlertRow[]) {
+    try { await navigator.clipboard.writeText([...new Set(list.map(a => a.email))].join(', ')); setCopied(slug); setTimeout(() => setCopied(c => (c === slug ? '' : c)), 2000) } catch { /* clipboard blocked: nothing to do */ }
+  }
+  const products_ = groups.length
+  const many = alerts.length > 8 || products_ > 4
+
   return <details open className="mb-4 rounded-3xl border border-line bg-paper px-5 py-3">
-    <summary className="flex min-h-10 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">Back-in-stock requests <span className="rounded-full bg-[var(--info)]/10 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-[var(--info)]">{alerts.length} waiting</span></summary>
+    <summary className="flex min-h-10 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">Back-in-stock requests <span className="rounded-full bg-[var(--info)]/10 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-[var(--info)]">{alerts.length} waiting</span><span className="text-xs font-normal text-muted">across {new Set(alerts.map(a => a.slug)).size} {new Set(alerts.map(a => a.slug)).size === 1 ? 'product' : 'products'}</span></summary>
     <p className="mt-2 text-sm text-muted" style={nm}>These customers asked to be emailed. They are notified automatically when you add stock to a sold-out product.</p>
-    <ul className="mt-3 divide-y divide-line">{rows.map(([slug, list]) => <li key={slug} className="py-3">
-      <p className="text-sm font-semibold" style={nm}>{names.get(slug) ?? slug} <span className="font-normal text-muted">· {list.length} waiting</span></p>
-      <ul className="mt-1 grid gap-0.5 text-sm text-muted" style={nm}>{list.slice(0, 8).map(a => <li key={a.id} className="break-all">{a.email}{[a.color, a.size].filter(Boolean).length > 0 && ` (${[a.color, a.size].filter(Boolean).join(', ')})`} · {fmtDate(a.createdAt)}</li>)}
-        {list.length > 8 && <li>and {list.length - 8} more</li>}</ul>
-    </li>)}</ul>
+
+    {many && <div className="mt-3 flex flex-wrap items-center gap-2">
+      <input type="search" aria-label="Search back-in-stock requests" placeholder="Search a product or an email" value={q} onChange={e => { setQ(e.target.value); setProductsShown(PRODUCTS_PER_PAGE) }} className={`${fieldClass} min-w-0 flex-1 sm:max-w-xs`} />
+      <div role="group" aria-label="Sort requests" className="flex gap-1">
+        {([['most', 'Most waiting'], ['newest', 'Newest']] as const).map(([v, n]) => <button key={v} type="button" aria-pressed={sort === v} onClick={() => setSort(v)} className={`min-h-10 rounded-full border px-3.5 text-sm ${sort === v ? 'border-ink bg-ink text-paper' : 'border-line hover:bg-panel'}`}>{n}</button>)}
+      </div>
+    </div>}
+
+    {groups.length === 0 ? <p className="mt-4 text-sm text-muted" style={nm}>No requests match “{q.trim()}”.</p> : <ul className="mt-3 divide-y divide-line">
+      {groups.slice(0, productsShown).map(({ slug, name, all, visible, newest }) => {
+        const p = byslug.get(slug)
+        const back = p != null && p.availability === 'available' && (p.stock == null || p.stock > 0)
+        const isOpen = open.has(slug) || (q.trim() !== '' && visible.length < all.length)
+        const shown = requestsShown[slug] ?? REQUESTS_PER_PAGE
+        const panelId = `alerts-${slug}`
+        return <li key={slug} className="py-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <button type="button" aria-expanded={isOpen} aria-controls={panelId} onClick={() => toggle(slug)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
+              <svg viewBox="0 0 12 12" aria-hidden="true" className={`size-3 shrink-0 text-muted transition-transform ${isOpen ? 'rotate-90' : ''}`}><path d="M4 2.5L7.5 6 4 9.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <span className="min-w-0"><span className="block truncate text-sm font-semibold" style={nm}>{name}</span>
+                <span className="block text-xs text-muted" style={nm}>{all.length} waiting · latest {fmtDate(newest)}</span></span>
+            </button>
+            {back ? <span className="rounded-full bg-[var(--warn)]/10 px-2.5 py-0.5 text-xs font-medium text-[var(--warn)]">In stock, not yet emailed</span> : <span className="rounded-full bg-panel px-2.5 py-0.5 text-xs font-medium text-muted">{p ? (p.availability === 'archive' ? 'Archived' : 'Sold out') : 'Removed'}</span>}
+          </div>
+          {isOpen && <div id={panelId} className="mt-1 mb-2 ml-6 rounded-2xl bg-panel/60 px-4 py-3">
+            <ul className="grid gap-1 text-sm" style={nm}>{visible.slice(0, shown).map(a => <li key={a.id} className="flex flex-wrap justify-between gap-x-4 break-all"><span>{a.email}{[a.color, a.size].filter(Boolean).length > 0 && <span className="text-muted"> ({[a.color, a.size].filter(Boolean).join(', ')})</span>}</span><span className="text-muted">{fmtDate(a.createdAt)}</span></li>)}</ul>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {visible.length > shown && <>
+                <button type="button" className={btnSmall} onClick={() => setRequestsShown(s => ({ ...s, [slug]: shown + REQUESTS_PER_PAGE }))}>Show {Math.min(REQUESTS_PER_PAGE, visible.length - shown)} more</button>
+                <button type="button" className={btnSmall} onClick={() => setRequestsShown(s => ({ ...s, [slug]: visible.length }))}>Show all {visible.length}</button>
+              </>}
+              <button type="button" className={btnSmall} onClick={() => copyEmails(slug, visible)}>{copied === slug ? 'Copied' : `Copy ${visible.length === 1 ? 'email' : `${visible.length} emails`}`}</button>
+              <span className="text-xs text-muted" style={nm}>Showing {Math.min(shown, visible.length)} of {visible.length}</span>
+            </div>
+          </div>}
+        </li>
+      })}
+    </ul>}
+    {groups.length > productsShown && <div className="mt-2 border-t border-line pt-3"><button type="button" className={btnSmall} onClick={() => setProductsShown(n => n + PRODUCTS_PER_PAGE)}>Show {Math.min(PRODUCTS_PER_PAGE, groups.length - productsShown)} more products</button><span className="ml-3 text-xs text-muted" style={nm}>{productsShown} of {products_} products</span></div>}
   </details>
 }
