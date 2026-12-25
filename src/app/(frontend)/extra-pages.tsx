@@ -203,16 +203,18 @@ export function ContactForm({ settings }: { settings: StoreSettings }) {
 
 const faqCats = ['Shipping', 'Returns', 'Sizing', 'Orders', 'Payments', 'Discounts', 'Care', 'Contact'] as const
 const faqs = (s: StoreSettings): [string, string, string][] => [
-  ['Payments', 'What currency are prices in?', 'All prices are in Nigerian naira (₦) and are final at checkout, with no hidden fees.'],
+  ['Payments', 'What currency are prices in?', 'Prices are in Nigerian naira (₦) by default, and the naira price at checkout is final, with no hidden fees. Where we sell in your country, the country and currency selector in the header shows prices in your own currency for browsing. Online checkout is for delivery within Nigeria, paid in naira; for an order to another country we agree the final price with you by email first.'],
   ['Shipping', 'How much is shipping?', `Delivery within Lagos is ${money(s.shippingLagos)} and delivery to other states in Nigeria is ${money(s.shippingNigeria)}.${s.freeShippingThreshold > 0 ? ` It is free anywhere in Nigeria on orders of ${money(s.freeShippingThreshold)} or more, and your bag shows how close you are.` : ''}`],
-  ['Shipping', 'How long does shipping take?', 'Delivery within Nigeria usually takes 2 to 5 days. See Shipping & returns for details.'],
-  ['Shipping', 'Do you ship internationally?', `Yes, but international delivery is quoted by email rather than sold at checkout. Write to ${s.supportEmail} with your address and the items you want and we will send a quote. Any import duties are the buyer’s responsibility.`],
+  ['Shipping', 'How long does shipping take?', 'Delivery within Nigeria usually takes 2 to 5 days. Delivery to other countries depends on where you are and the courier used, and the estimated time is confirmed in your quote before you pay. See Shipping & returns for details.'],
+  ['Shipping', 'Do you ship internationally?', `Yes. International orders are arranged by email rather than sold at checkout. Write to ${s.supportEmail} with your full address (country included), the pieces you want and their sizes. We reply with your total, the delivery cost, the estimated time and how to pay, and nothing is charged until you agree to the quote.`],
+  ['Shipping', 'Will I pay import duties or taxes on an international order?', 'Possibly. Duties, customs fees and taxes set by your country are not included in our prices or delivery cost, and they are the buyer’s responsibility. Check your local rules if you are unsure what applies.'],
   ['Returns', 'What is your returns policy?', 'Unworn items with tags can be returned within 14 days of delivery. Archive pieces are final sale.'],
+  ['Returns', 'Can I return an order that was delivered outside Nigeria?', `Yes, the same rules apply. Email ${s.supportEmail} before you send anything back so we can confirm the return address and how the return shipping is handled.`],
   ['Sizing', 'How do I choose a size?', 'See the size guide. Belluxe pieces have a relaxed, slightly oversized fit. Size down for a closer fit.'],
   ['Orders', 'Are sold-out pieces coming back?', 'Sold-out pieces stay listed so you can see them, and the Archive keeps past pieces. Use "Notify me" on a sold-out piece and we will email you when it is back.'],
   ['Orders', 'How do I track my order?', 'Sign in and open Orders in your account to follow every step, or use Track an order with your order number and email. We also email you when your order ships and when it is delivered.'],
   ['Discounts', 'Is there a discount for new customers?', `Yes. Join the newsletter and we send you a ${s.newsletterDiscountPercent}% code for your first order. Friends who sign up with your referral link earn you both a reward credit of ${money(s.referralReward)}.`],
-  ['Payments', 'Which payment methods do you accept?', 'Payments are processed securely by Paystack. Depending on your bank you can pay by card, bank transfer or USSD. We never see or store your card details.'],
+  ['Payments', 'Which payment methods do you accept?', 'Payments at checkout are processed securely by Paystack. Depending on your bank you can pay by card, bank transfer or USSD. We never see or store your card details. For an international order, your quote tells you how to pay.'],
   ['Care', 'How do I care for my pieces?', 'Wash inside out in cold water and hang dry to protect prints.'],
   ['Contact', 'How can I contact you?', `Use the contact form or email ${s.supportEmail}. We reply within 2 business days.`],
 ]

@@ -64,7 +64,7 @@ function DeliveryTable({ s }: { s: StoreSettings }) {
   const rows: [zone: string, cost: string, time: string][] = [
     ['Within Lagos', money(s.shippingLagos), '2 to 5 days'],
     ['Other states in Nigeria', money(s.shippingNigeria), '2 to 5 days'],
-    ['International', 'Quoted by email', 'Confirmed in your quote'],
+    ['Outside Nigeria', 'Quoted by email', 'Confirmed in your quote'],
   ]
   return <>
     <ul aria-label="Delivery zones, prices and times" style={plain} className="grid divide-y divide-line rounded-2xl border border-line sm:hidden">
@@ -84,20 +84,34 @@ function DeliveryTable({ s }: { s: StoreSettings }) {
         </tr>)}</tbody>
       </table>
     </div>    {s.freeShippingThreshold > 0 && <p className="flex items-start gap-2.5 rounded-2xl bg-panel px-4 py-3"><Ico n="truck" size={18} className="mt-0.5 text-ink" /><span><b className="text-ink">Free delivery</b> on orders of {money(s.freeShippingThreshold)} or more, anywhere in Nigeria.</span></p>}
-    <p>For an international quote, email <a href={`mailto:${s.supportEmail}`} className="underline underline-offset-4">{s.supportEmail}</a> with your address and the items you want. Import duties and taxes are the buyer&rsquo;s responsibility. Express delivery is not offered yet.</p>
+    <p>Delivery prices above are for Nigeria and are charged in naira at checkout. Ordering from another country? See <a href="#international" className="underline underline-offset-4">International orders</a> below. Express delivery is not offered yet.</p>
+  </>
+}
+
+function InternationalOrders({ s }: { s: StoreSettings }) {
+  return <>
+    <p>We ship outside Nigeria, and we arrange each of those orders with you by email so you know the full cost before you pay. Online checkout currently delivers within Nigeria and is paid in naira.</p>
+    <ol className="grid list-decimal gap-1.5 pl-5 marker:text-muted">
+      <li>Email <a href={`mailto:${s.supportEmail}`} className="underline underline-offset-4">{s.supportEmail}</a> with your full delivery address (country included), the pieces you want and their sizes.</li>
+      <li>We reply with your total, the delivery cost, the estimated delivery time and how to pay. Nothing is charged until you agree to the quote.</li>
+      <li>Once your payment is confirmed we prepare your order and send you tracking details when it ships.</li>
+    </ol>
+    <p><b className="text-ink">Prices in your currency.</b> Use the country and currency selector in the header to browse in your own currency, where we sell in your country. Those prices are for browsing: your quote is the final price.</p>
+    <p><b className="text-ink">Duties and taxes.</b> Import duties, customs fees and taxes set by your country are not included in our prices or delivery cost, and they are the buyer&rsquo;s responsibility. Check your local rules if you are unsure what applies.</p>
   </>
 }
 const shippingSections = (s: StoreSettings) => [
   { id: 'processing', title: 'Processing', icon: 'box', body: <p>Orders are prepared within 1 to 3 business days. You will receive an email with tracking once your order ships.</p> },
   { id: 'delivery', title: 'Delivery', icon: 'truck', body: <DeliveryTable s={s} /> },
-  { id: 'returns', title: 'Returns', icon: 'ret', body: <><p>Return unworn items with tags attached within 14 days of delivery for a refund to your original payment method.</p><p>Archive and final-sale pieces cannot be returned.</p></> },
+  { id: 'international', title: 'International orders', icon: 'truck', body: <InternationalOrders s={s} /> },
+  { id: 'returns', title: 'Returns', icon: 'ret', body: <><p>Return unworn items with tags attached within 14 days of delivery for a refund to your original payment method.</p><p>Archive and final-sale pieces cannot be returned.</p><p>Ordered from outside Nigeria? Email us before you send anything back, so we can confirm the return address and how the return shipping is handled.</p></> },
   { id: 'exchanges', title: 'Exchanges', icon: 'ret', body: <p>Need a different size? Contact us within 14 days and we will exchange it, subject to stock.</p> },
   { id: 'damaged', title: 'Damaged or incorrect items', icon: 'shield', body: <p>Contact us within 7 days with your order number and a photo. We will make it right.</p> },
 ]
 export function ShippingReturns({ settings }: { settings: StoreSettings }) {
   const sections = shippingSections(settings)
   return <section className={pageWrap}>
-    <PageHead kick="Client services" title="Shipping & returns" intro="Everything about how your order reaches you, and how to send it back." />
+    <PageHead kick="Client services" title="Shipping & returns" intro="Everything about how your order reaches you, in Nigeria and abroad, and how to send it back." />
     <div className="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
       <nav aria-label="On this page" className="lg:sticky lg:top-24 lg:self-start">
         <p className="mb-2 hidden px-3 font-display text-xs uppercase tracking-[.18em] text-muted lg:block">On this page</p>
