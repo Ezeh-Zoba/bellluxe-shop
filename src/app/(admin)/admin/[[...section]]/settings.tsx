@@ -8,7 +8,7 @@ import type { StoreSettings } from '@/lib/types'
 import { money, type SettingsInput } from '../../_lib/shared'
 import { SubmitButton } from '@/components/spinner'
 import { saveSettingsAction } from './actions'
-import { Field, fieldClass, Notice, nm, PageHead, Switch, useAction, useToast } from './ui'
+import { Field, fieldClass, type GlyphName, Notice, nm, PageHead, SectionCard, StateChip, SummaryStrip, Switch, useAction, useToast } from './ui'
 
 const SERVICES: { key: string; name: string; live: string; mock: string; env: string }[] = [
   { key: 'data', name: 'Database', live: 'Products, orders, customers and subscribers are stored safely online.', mock: 'Using built-in sample data. Nothing is stored in a real database yet.', env: 'DATA_MODE' },
@@ -21,8 +21,8 @@ const SERVICES: { key: string; name: string; live: string; mock: string; env: st
 const group = (raw: string) => { const [i, d] = raw.split('.'); return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${d === undefined ? '' : `.${d}`}` }
 const digits = (v: string) => v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1')
 
-function Section({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
-  return <section className="rounded-3xl border border-line bg-paper p-5 sm:p-7"><h2 className="font-editorial text-2xl">{title}</h2>{desc && <p className="mt-1 text-sm text-muted" style={nm}>{desc}</p>}<div className="mt-5 grid gap-5">{children}</div></section>
+function Section({ title, desc, icon, status, children }: { title: string; desc?: string; icon: GlyphName; status?: ReactNode; children: ReactNode }) {
+  return <SectionCard icon={icon} title={title} desc={desc} status={status}>{children}</SectionCard>
 }
 function Naira({ label, hint, error, value, onChange }: { label: string; hint?: string; error?: string; value: string; onChange: (v: string) => void }) {
   // The state holds plain digits (what the server expects); the box shows them with thousands separators.
@@ -69,12 +69,18 @@ export default function Settings({ settings, services }: { settings: StoreSettin
   return <div>
     <PageHead title="Settings" sub="Shipping, offers and the contact address. Changes apply to the whole store as soon as you save." />
     <div className="grid max-w-3xl gap-5">
+      <SummaryStrip items={[
+        { label: 'Online orders', value: saved.ordersPaused === 'true' ? 'Paused' : 'Open', tone: saved.ordersPaused === 'true' ? 'warn' : 'on' },
+        { label: 'Store pickup', value: saved.pickupEnabled === 'true' ? 'On' : 'Off', tone: saved.pickupEnabled === 'true' ? 'on' : 'off' },
+        { label: 'Free shipping from', value: Number(saved.freeShippingThreshold) > 0 ? money(Number(saved.freeShippingThreshold)) : 'Not offered' },
+        { label: 'Services live', value: `${connected} of ${SERVICES.length}`, tone: connected === SERVICES.length ? 'on' : 'warn' },
+      ]} />
       {summary && <Notice tone="error">{summary}</Notice>}
-      <Section title="Online orders" desc="Use this while payments are not live yet, so visitors cannot mistake the sample prices for real ones.">
+      <Section title="Online orders" icon="lock" status={<StateChip tone={f.ordersPaused === 'true' ? 'warn' : 'on'}>{f.ordersPaused === 'true' ? 'Paused' : 'Open'}</StateChip>} desc="Use this while payments are not live yet, so visitors cannot mistake the sample prices for real ones.">
         <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-semibold">Pause online orders and hide prices<Switch on={f.ordersPaused === 'true'} onChange={v => up({ ordersPaused: String(v) })} label="Pause online orders and hide prices" /></label>
         <p className="text-sm text-muted" style={nm}>{f.ordersPaused === 'true' ? "Shoppers see “Price soon” instead of prices, cannot add pieces to the bag and cannot check out. Your saved prices are not changed." : "Orders are open: shoppers see prices and can check out."}</p>
       </Section>
-      <Section title="Shipping">
+      <Section title="Shipping" icon="truck">
         <div className="grid gap-4 sm:grid-cols-2">
           <Naira label="Shipping within Lagos" hint="Charged on orders delivered inside Lagos state." error={errors.shippingLagos} value={f.shippingLagos} onChange={v => up({ shippingLagos: v })} />
           <Naira label="Shipping to other Nigerian states" hint="Charged on every other Nigerian address, including Abuja (FCT)." error={errors.shippingNigeria} value={f.shippingNigeria} onChange={v => up({ shippingNigeria: v })} />
@@ -83,7 +89,7 @@ export default function Settings({ settings, services }: { settings: StoreSettin
         <Field label="International delivery note" hint="Shown to customers who choose an address outside Nigeria. International orders are not sold at checkout; they are quoted by email to the support email below." error={errors.internationalNote}>
           <textarea rows={3} maxLength={400} className={fieldClass} value={f.internationalNote} aria-invalid={errors.internationalNote ? true : undefined} onChange={e => up({ internationalNote: e.target.value })} /></Field>
       </Section>
-      <Section title="Store pickup" desc="Customers can choose to collect their order from the store instead of paying for delivery. Pickup is always free.">
+      <Section title="Store pickup" icon="store" status={<StateChip tone={f.pickupEnabled === 'true' ? 'on' : 'off'}>{f.pickupEnabled === 'true' ? 'On' : 'Off'}</StateChip>} desc="Customers can choose to collect their order from the store instead of paying for delivery. Pickup is always free.">
         <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-semibold">Offer store pickup at checkout<Switch on={f.pickupEnabled === 'true'} onChange={v => up({ pickupEnabled: String(v) })} label="Offer store pickup at checkout" /></label>
         <Field label="Pickup address" hint="Shown at checkout and in the order emails. If you leave it empty, customers are told you will confirm the address by email." error={errors.pickupAddress}>
           <textarea rows={2} maxLength={200} className={fieldClass} value={f.pickupAddress} aria-invalid={errors.pickupAddress ? true : undefined} onChange={e => up({ pickupAddress: e.target.value })} /></Field>
@@ -103,17 +109,17 @@ export default function Settings({ settings, services }: { settings: StoreSettin
             {(days.length > 0 || f.pickupOpens || f.pickupCloses) && <> <button type="button" className="underline underline-offset-4" onClick={() => up({ pickupDays: '', pickupOpens: '', pickupCloses: '' })}>Clear hours</button></>}</p>
         </fieldset>
       </Section>
-      <Section title="Offers">
+      <Section title="Offers" icon="tag">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Newsletter discount (%)" hint="Given to a new subscriber for their first order. 5 means 5% off." error={errors.newsletterDiscountPercent}>
             <input inputMode="numeric" className={fieldClass} value={f.newsletterDiscountPercent} aria-invalid={errors.newsletterDiscountPercent ? true : undefined} onChange={e => up({ newsletterDiscountPercent: digits(e.target.value) })} /></Field>
           <Naira label="Referral reward" hint={Number.isFinite(reward) && f.referralReward.trim() ? `${money(reward)} credit for the friend and for the person who invited them, after the friend’s first paid order.` : 'Credit for both people after the friend’s first paid order.'} error={errors.referralReward} value={f.referralReward} onChange={v => up({ referralReward: v })} />
         </div>
       </Section>
-      <Section title="Contact">
+      <Section title="Contact" icon="mail">
         <Field label="Support email" hint="Shown to customers and used for store notifications." error={errors.supportEmail}><input type="email" className={fieldClass} value={f.supportEmail} aria-invalid={errors.supportEmail ? true : undefined} onChange={e => up({ supportEmail: e.target.value })} /></Field>
       </Section>
-      <Section title="Social and video">
+      <Section title="Social and video" icon="share">
         <Field label="Instagram link" hint="The “In the field” photos and the footer Instagram icon open this page." error={errors.instagramUrl}><input type="url" inputMode="url" placeholder="https://www.instagram.com/__belluxe" className={fieldClass} value={f.instagramUrl} aria-invalid={errors.instagramUrl ? true : undefined} onChange={e => up({ instagramUrl: e.target.value })} /></Field>
         <Field label="Home page video" hint="Paste a YouTube, Vimeo or Instagram reel link, or a direct .mp4 link. It appears under “In the field”. Leave empty to hide the section." error={errors.homeVideoUrl}><input type="url" inputMode="url" placeholder="https://www.youtube.com/watch?v=…" className={fieldClass} value={f.homeVideoUrl} aria-invalid={errors.homeVideoUrl ? true : undefined} onChange={e => up({ homeVideoUrl: e.target.value })} /></Field>
       </Section>
@@ -127,7 +133,7 @@ export default function Settings({ settings, services }: { settings: StoreSettin
         <SubmitButton type="button" className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand px-6 text-sm text-on-brand transition-opacity hover:opacity-85 disabled:opacity-40" pending={pending} pendingLabel="Saving…" disabled={!dirty} onClick={save}>Save changes</SubmitButton>
       </div>
 
-      <Section title="Connected services" desc={connected === SERVICES.length ? 'Everything is connected to a real account.' : `${connected} of ${SERVICES.length} connected. The rest run in demo mode with practice data, so you can try the store safely.`}>
+      <Section title="Connected services" icon="plug" status={<StateChip tone={connected === SERVICES.length ? 'on' : 'warn'}>{connected} of {SERVICES.length} live</StateChip>} desc={connected === SERVICES.length ? 'Everything is connected to a real account.' : `${connected} of ${SERVICES.length} connected. The rest run in demo mode with practice data, so you can try the store safely.`}>
         <ul className="divide-y divide-line rounded-2xl border border-line">{SERVICES.map(s => { const live = services[s.key] === 'live'; return <li key={s.key} className="px-4 py-3.5">
           <div className="flex items-center justify-between gap-3"><p className="font-semibold" style={nm}>{s.name}</p><StatusPill live={live} /></div>
           <p className="mt-1 text-sm text-muted" style={nm}>{live ? s.live : s.mock}</p></li> })}</ul>

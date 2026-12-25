@@ -10,7 +10,7 @@ import type { Product } from '@/lib/types'
 import { SubmitButton } from '@/components/spinner'
 import { money } from '../../_lib/shared'
 import { saveMarketPricesAction, saveMarketSettingsAction } from './actions'
-import { btnPrimary, Confirm, DataTable, Field, fieldClass, Notice, nm, PageHead, Select, Switch, Thumb, useAction } from './ui'
+import { btnPrimary, Confirm, DataTable, Field, fieldClass, IconTile, Notice, nm, PageHead, Select, SectionCard, SectionHeading, StateChip, SummaryStrip, Switch, Thumb, useAction } from './ui'
 
 const label = (config: MarketsConfig, code: MarketCode) => `${config.markets[code].name} (${config.markets[code].currency})`
 
@@ -116,10 +116,15 @@ export default function Markets({ markets, products }: { markets: MarketsConfig;
   return <>
     <PageHead title="Markets" sub="Choose the countries you sell to and set each price in that country’s currency." />
 
-    <section className="rounded-3xl border border-line bg-paper p-5 sm:p-7">
-      <h2 className="font-editorial text-2xl">Countries</h2>
-      <p className="mt-1 text-sm text-muted" style={nm}>Shoppers can switch between the countries that are on. A country that is off cannot be chosen and shows no prices.</p>
-      <ul className="mt-5 divide-y divide-line rounded-2xl border border-line">
+    <SummaryStrip items={[
+      { label: 'Countries on', value: `${enabledMarkets(markets).length} of ${codes.length + 1}`, tone: enabledMarkets(markets).length > 1 ? 'on' : 'off' },
+      { label: 'Shown first', value: markets.markets[markets.defaultMarket].name },
+      { label: 'Added by you', value: String(customCount) },
+      { label: 'Pieces on sale', value: String(forSale) },
+    ]} />
+
+    <SectionCard icon="globe" title="Countries" status={<StateChip tone={enabledMarkets(markets).length > 1 ? 'on' : 'off'}>{enabledMarkets(markets).length > 1 ? `${enabledMarkets(markets).length} on` : 'Nigeria only'}</StateChip>} desc="Shoppers can switch between the countries that are on. A country that is off cannot be chosen and shows no prices.">
+      <ul className="divide-y divide-line rounded-2xl border border-line">
         <li className="flex items-center justify-between gap-4 px-4 py-3"><div><p className="text-sm font-semibold">Nigeria <span className="font-normal text-muted">(NGN)</span></p><p className="text-sm text-muted" style={nm}>Always on. Delivery by zone, paid online with Paystack.</p></div><span className="text-xs text-muted" style={nm}>Always on</span></li>
         {codes.map(code => <li key={code} className="flex items-center justify-between gap-4 px-4 py-3">
           <div className="min-w-0"><p className="text-sm font-semibold">{markets.markets[code].name} <span className="font-normal text-muted">({markets.markets[code].currency})</span></p><p className="text-sm text-muted" style={nm}>{priced(code)} of {forSale} pieces on sale have a price here.</p></div>
@@ -138,9 +143,9 @@ export default function Markets({ markets, products }: { markets: MarketsConfig;
         <div><SubmitButton type="button" className={btnPrimary} pending={pending} pendingLabel="Saving…" disabled={!settingsDirty} onClick={saveSettings}>Save countries</SubmitButton></div>
       </div>
 
-      <div className="mt-8 border-t border-line pt-6">
-        <h3 className="text-base font-semibold">Add a country</h3>
-        <p className="mt-1 max-w-2xl text-sm text-muted" style={nm}>Pick a country and the currency you will price it in. It then appears in the price list below, on each product and in the shoppers’ country chooser. Orders to added countries are quoted by hand.</p>
+      <div className="rounded-2xl bg-brand-soft/60 p-5">
+        <div className="flex items-start gap-3"><IconTile name="plus" /><div><h3 className="text-base font-semibold">Add a country</h3>
+        <p className="mt-1 max-w-2xl text-sm text-muted" style={nm}>Pick a country and the currency you will price it in. It then appears in the price list below, on each product and in the shoppers’ country chooser. Orders to added countries are quoted by hand.</p></div></div>
         {customCount >= 30 ? <div className="mt-4"><Notice>You have added the most countries allowed (30). Remove one to add another.</Notice></div> : addable.length === 0 ? <div className="mt-4"><Notice>Every country in the list has been added.</Notice></div> : (
           <div className="mt-4 grid max-w-xl gap-4 sm:grid-cols-2">
             <Field label="Country">
@@ -154,14 +159,12 @@ export default function Markets({ markets, products }: { markets: MarketsConfig;
           </div>
         )}
       </div>
-    </section>
+    </SectionCard>
 
     <section className="mt-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 className="font-editorial text-2xl">Prices by country</h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted" style={nm}>Type the price shoppers pay in each currency, for example 119.99. Leave a box empty to not sell that piece there. The naira price is edited on the product itself. Edit a product to set a “was” price for a country.</p></div>
+      <SectionHeading icon="grid" title="Prices by country" status={changed.length > 0 ? <StateChip tone="warn">{changed.length} unsaved</StateChip> : undefined} desc="Type the price shoppers pay in each currency, for example 119.99. Leave a box empty to not sell that piece there. The naira price is edited on the product itself. Edit a product to set a “was” price for a country.">
         <SubmitButton type="button" className={btnPrimary} pending={pending} pendingLabel="Saving…" disabled={changed.length === 0} onClick={savePrices}>{changed.length ? `Save prices (${changed.length})` : 'Save prices'}</SubmitButton>
-      </div>
+      </SectionHeading>
       <div className="mt-5">
         {codes.length === 0 ? <Notice>Only Nigeria is set up. Add a country above to price your pieces in another currency.</Notice> : (
           <DataTable head={['Product', 'Naira', ...codes.map(c => label(markets, c))]} minWidth={Math.max(760, 300 + codes.length * 170)}

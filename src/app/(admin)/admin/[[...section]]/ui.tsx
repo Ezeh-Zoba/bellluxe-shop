@@ -173,6 +173,69 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-3xl border border-line bg-paper ${className}`}>{children}</div>
 }
+/* ---------- Section cards (Settings, Markets) ---------- */
+const GLYPHS = {
+  lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+  truck: <><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7" /><circle cx="7.5" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></>,
+  store: <><path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3M9.5 20v-5h5v5" /></>,
+  tag: <><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.5" cy="8.5" r="1.4" /></>,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3.5 7l8.5 6 8.5-6" /></>,
+  share: <><circle cx="6" cy="12" r="2.4" /><circle cx="18" cy="6" r="2.4" /><circle cx="18" cy="18" r="2.4" /><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8" /></>,
+  plug: <><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" /></>,
+  globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z" /></>,
+  grid: <><rect x="3" y="3" width="7.5" height="7.5" rx="1.5" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" /></>,
+  plus: <><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>,
+} satisfies Record<string, ReactNode>
+export type GlyphName = keyof typeof GLYPHS
+
+/** A small rounded tile with a line icon in the brand blue. Marks a section's purpose at a glance. */
+export function IconTile({ name }: { name: GlyphName }) {
+  return <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{GLYPHS[name]}</svg>
+  </span>
+}
+
+/** On / off (or any short state) as a pill with a dot, so the state reads without opening the section. */
+export function StateChip({ tone = 'off', children }: { tone?: 'on' | 'off' | 'warn'; children: ReactNode }) {
+  const c = tone === 'on' ? 'var(--ok)' : tone === 'warn' ? 'var(--warn)' : 'var(--muted)'
+  return <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap" style={{ ...nm, color: c, background: `color-mix(in srgb, ${c} 13%, transparent)` }}>
+    <span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: c }} />{children}
+  </span>
+}
+
+/** Icon tile, title, optional status and description, with room on the right for actions. */
+export function SectionHeading({ icon, title, desc, status, children }: { icon: GlyphName; title: string; desc?: ReactNode; status?: ReactNode; children?: ReactNode }) {
+  return <div className="flex flex-wrap items-start gap-4">
+    <IconTile name={icon} />
+    <div className="min-w-0 flex-1 basis-64">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><h2 className="font-editorial text-2xl leading-tight">{title}</h2>{status}</div>
+      {desc && <p className="mt-1 max-w-2xl text-sm text-muted" style={nm}>{desc}</p>}
+    </div>
+    {children}
+  </div>
+}
+
+/** The card used by the newer admin screens: a brand-blue edge along the top, then the heading, then the content. */
+export function SectionCard({ icon, title, desc, status, children }: { icon: GlyphName; title: string; desc?: ReactNode; status?: ReactNode; children: ReactNode }) {
+  return <section className="relative overflow-hidden rounded-3xl border border-line bg-paper p-5 shadow-sm sm:p-7">
+    <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-brand" />
+    <SectionHeading icon={icon} title={title} desc={desc} status={status} />
+    <div className="mt-6 grid gap-5 border-t border-line pt-6">{children}</div>
+  </section>
+}
+
+/** A row of at-a-glance facts at the top of a page. */
+export function SummaryStrip({ items }: { items: { label: string; value: string; tone?: 'on' | 'off' | 'warn' }[] }) {
+  return <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {items.map(i => <div key={i.label} className="min-w-0 rounded-2xl border border-line bg-paper px-4 py-3">
+      <dt className="text-xs uppercase tracking-wider text-muted">{i.label}</dt>
+      <dd className="mt-1 flex items-center gap-2 truncate text-base font-semibold" style={nm}>
+        {i.tone && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: i.tone === 'on' ? 'var(--ok)' : i.tone === 'warn' ? 'var(--warn)' : 'var(--muted)' }} />}{i.value}
+      </dd>
+    </div>)}
+  </dl>
+}
+
 /** Filter tabs: one scrollable segmented row (never wraps), the active one raised, counts in small pills. */
 export function Chips<T extends string>({ value, options, onChange, label }: { value: T; options: { v: T; n: string; count?: number }[]; onChange: (v: T) => void; label: string }) {
   const scroller = useRef<HTMLDivElement>(null)
@@ -299,7 +362,7 @@ export function Select<T extends string>({ value, onChange, options, label, pref
           return <div key={o.v} role="presentation">
             {heading && <p role="presentation" className={`px-3 pb-1 text-xs uppercase tracking-wider text-muted ${i > 0 ? 'mt-1.5 border-t border-line pt-2.5' : 'pt-1'}`}>{o.group}</p>}
             <div id={`${uid}-${i}`} role="option" aria-selected={on} onPointerEnter={() => setActive(i)} onClick={() => pick(i)} style={nm}
-              className={`flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-1.5 text-sm ${i === active ? 'bg-panel' : ''} ${on ? 'font-semibold' : ''}`}>
+              className={`flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-1.5 text-sm transition-colors ${i === active ? 'bg-brand-soft text-brand-ink shadow-[inset_3px_0_0_var(--brand-ink)]' : ''} ${on ? 'font-semibold' : ''}`}>
               <span className="min-w-0"><span className="block truncate">{o.n}</span>{o.hint && <span className="block truncate text-xs font-normal text-muted">{o.hint}</span>}</span>
               {on && <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="m5 12 5 5 9-10" /></svg>}
             </div>

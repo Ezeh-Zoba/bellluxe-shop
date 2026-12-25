@@ -62,7 +62,8 @@ export default function ActionMenu({ label, items, dots = 'horizontal' }: { labe
         {items.map((it, k) => <div key={it.label}>
           {it.separatorBefore && k > 0 && <div role="separator" className="my-1 h-px bg-line" />}
           <button type="button" role="menuitem" disabled={it.disabled} onClick={() => { close(true); it.onSelect() }}
-            className={`flex min-h-10 w-full items-center rounded-xl px-3 text-left text-sm transition-colors hover:bg-panel focus-visible:bg-panel focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${it.danger ? 'text-[#d1242a]' : ''}`}>{it.label}</button>
+            style={{ fontFamily: 'var(--font-sans)', textTransform: 'none', letterSpacing: 'normal' }}
+            className={`flex min-h-10 w-full items-center rounded-xl px-3 text-left text-[14px] font-medium leading-5 transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${it.danger ? 'text-[#d1242a] hover:bg-[#d1242a]/10 hover:shadow-[inset_3px_0_0_#d1242a] focus-visible:bg-[#d1242a]/10 focus-visible:shadow-[inset_3px_0_0_#d1242a]' : 'hover:bg-brand-soft hover:text-brand-ink hover:shadow-[inset_3px_0_0_var(--brand-ink)] focus-visible:bg-brand-soft focus-visible:text-brand-ink focus-visible:shadow-[inset_3px_0_0_var(--brand-ink)]'}`}>{it.label}</button>
         </div>)}
       </div>, host)}
   </>
