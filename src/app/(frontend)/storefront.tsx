@@ -17,6 +17,7 @@ import type { Look, StoreSettings } from '@/lib/types'
 import type { Campaign, Item, Photo } from '@/lib/store-data'
 import { BrandGallery } from './brand-gallery'
 import { BrandVideo } from './brand-video'
+import { DEFAULT_HOME_VIDEO } from '@/lib/video-embed'
 import CursorFollower from './cursor-follower'
 import Hero from './hero'
 import ReviewsPage from './reviews-page'
@@ -392,7 +393,7 @@ export default function Storefront({ products: catalog, edits, looks = [], setti
           : card(p))}</div>{!fresh.length && <p className="text-muted">Explore the current pieces in the shop.</p>}</section>
         {recentAll.length > 0 && <div className={`${pageWidth} pt-4`}><RecentRow items={recentAll} thumb={thumb} /></div>}
         <BrandGallery id="gallery" instagramUrl={settings.instagramUrl} tone="soft" index="03" />
-        <BrandVideo url={settings.homeVideoUrl} />
+        <BrandVideo url={settings.homeVideoUrl || DEFAULT_HOME_VIDEO} />
         <JournalBanner campaign={campaign} />
         <TrustStrip />
       </>}

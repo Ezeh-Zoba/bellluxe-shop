@@ -1,8 +1,8 @@
 'use client'
 
 // Home-page film, shown after the "In the field" gallery.
-// The link comes from Admin → Settings → Home page video (settings.homeVideoUrl). With no link the section is
-// hidden from shoppers; a signed-in admin sees a short placeholder that explains where to add it.
+// The link comes from Admin → Settings → Home page video (settings.homeVideoUrl). With no link the film that ships with the site
+// (public/video/belluxe-film.mp4) is shown instead; the placeholder below only appears if that is ever unavailable.
 //
 // The page shows a wide cinematic tile (a poster with a play button), never the embed itself: embeds from YouTube,
 // Vimeo and Instagram carry their own bars, names and scrollbars that cannot be styled. Pressing the tile opens the

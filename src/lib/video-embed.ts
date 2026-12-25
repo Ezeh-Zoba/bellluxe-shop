@@ -2,6 +2,9 @@
 // the admin settings action uses it to validate, the home page uses it to render.
 // Only the hosts below are ever embedded, so an admin cannot put an arbitrary page in an iframe.
 
+/** The Belluxe film shipped with the site (public/video). Used on the home page until a different link is set in Admin > Settings. */
+export const DEFAULT_HOME_VIDEO = '/video/belluxe-film.mp4'
+
 export type VideoEmbed =
   | { kind: 'iframe'; src: string; title: string; portrait: boolean; host: 'youtube' | 'vimeo' | 'instagram' }
   | { kind: 'file'; src: string }

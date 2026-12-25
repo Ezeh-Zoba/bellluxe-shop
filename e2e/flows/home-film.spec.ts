@@ -11,6 +11,24 @@ async function setVideo(page: Page, url: string) {
   if (await save.isEnabled()) { await save.click(); await expect(page.getByText('Settings saved').first()).toBeVisible() }
 }
 
+test('with no link set, the home page plays the film that ships with the site', async ({ page, request }, info) => {
+  await quiet(page)
+  const file = await request.get('/video/belluxe-film.mp4', { headers: { range: 'bytes=0-1023' } })
+  expect([200, 206]).toContain(file.status())
+  expect(file.headers()['content-type']).toMatch(/video\/mp4/)
+  await page.goto('/#film')
+  const tile = page.getByRole('button', { name: /play the film/i })
+  await tile.scrollIntoViewIfNeeded()
+  await expect(tile).toBeVisible()
+  await page.waitForTimeout(800)
+  await page.locator('#film').screenshot({ path: `test-results/film-${info.project.name}-default.png` })
+  await tile.click()
+  const video = page.getByRole('dialog').locator('video')
+  await expect(video).toHaveAttribute('src', '/video/belluxe-film.mp4')
+  await expect.poll(() => video.evaluate(v => (v as HTMLVideoElement).readyState)).toBeGreaterThan(0) // the file loads and decodes
+  await page.keyboard.press('Escape')
+})
+
 test('the home film is a poster tile that opens a theatre view, for YouTube and for an Instagram reel', async ({ page, browser, baseURL }, info) => {
   await quiet(page)
   await signInAsAdmin(page)

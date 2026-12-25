@@ -121,7 +121,7 @@ export default function Settings({ settings, services }: { settings: StoreSettin
       </Section>
       <Section title="Social and video" icon="share">
         <Field label="Instagram link" hint="The “In the field” photos and the footer Instagram icon open this page." error={errors.instagramUrl}><input type="url" inputMode="url" placeholder="https://www.instagram.com/__belluxe" className={fieldClass} value={f.instagramUrl} aria-invalid={errors.instagramUrl ? true : undefined} onChange={e => up({ instagramUrl: e.target.value })} /></Field>
-        <Field label="Home page video" hint="Paste a YouTube, Vimeo or Instagram reel link, or a direct .mp4 link. It appears under “In the field”. Leave empty to hide the section." error={errors.homeVideoUrl}><input type="url" inputMode="url" placeholder="https://www.youtube.com/watch?v=…" className={fieldClass} value={f.homeVideoUrl} aria-invalid={errors.homeVideoUrl ? true : undefined} onChange={e => up({ homeVideoUrl: e.target.value })} /></Field>
+        <Field label="Home page video" hint="Paste a YouTube, Vimeo or Instagram reel link, or a direct .mp4 link. It appears under “In the field”. Leave empty to show the Belluxe film that comes with the site." error={errors.homeVideoUrl}><input type="url" inputMode="url" placeholder="https://www.youtube.com/watch?v=…" className={fieldClass} value={f.homeVideoUrl} aria-invalid={errors.homeVideoUrl ? true : undefined} onChange={e => up({ homeVideoUrl: e.target.value })} /></Field>
       </Section>
 
       {/* Saving the form: always visible, sticks to the bottom of the screen while the form is longer than the window. */}
