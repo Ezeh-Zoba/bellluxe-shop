@@ -63,11 +63,16 @@ export function BrandVideo({ url, id = 'film', eyebrow = 'The Film', title = 'Wa
   </section>
 }
 
-/** The frame, sized to the video's own shape and never taller than the screen. */
+/**
+ * The frame, sized to the video's own shape and never taller than the screen. A tall (portrait) video file is shown in full on
+ * phones and tablets; on large screens its frame turns 4:5, wider and shorter, so it does not sit small in a wide page. The
+ * picture is then trimmed a little at the top and bottom (kept toward the top, where faces are), and fullscreen shows all of it.
+ */
 function Player({ video, ratio, title, onRatio, center }: { video: VideoEmbed; ratio: number; title: string; onRatio: (r: number) => void; center: boolean }) {
   // The width is worked out from the screen, not from the column (a percentage would collapse inside the auto-width column beside the heading).
   const frame = { aspectRatio: String(ratio), width: `min(calc(100vw - 2.5rem), calc(84svh * ${ratio}))` }
-  return <div className={`relative overflow-hidden rounded-3xl bg-black shadow-[0_30px_60px_-30px_rgba(0,0,0,.55)] max-w-full max-lg:mx-auto ${center ? 'mx-auto' : 'lg:mx-0'}`} style={frame}>
+  const wide = video.kind === 'file' && ratio < 0.9 // the large-screen 4:5 frame (classes below beat the inline shape on lg and up)
+  return <div className={`relative overflow-hidden rounded-3xl bg-black shadow-[0_30px_60px_-30px_rgba(0,0,0,.55)] max-w-full max-lg:mx-auto ${center ? 'mx-auto' : 'lg:mx-0'} ${wide ? 'lg:!aspect-[4/5] lg:!w-[min(46vw,calc(88svh*.8))]' : ''}`} style={frame}>
     {video.kind === 'file' ? <FilePlayer src={video.src} title={title} onRatio={onRatio} /> : <EmbedPlayer video={video} title={title} />}
   </div>
 }
@@ -82,7 +87,7 @@ function FilePlayer({ src, title, onRatio }: { src: string; title: string; onRat
   const play = () => { setStarted(true); void ref.current?.play().catch(() => setStarted(false)) }
   return <div className="group absolute inset-0">
     <video ref={ref} src={`${src}#t=0.1`} playsInline preload="metadata" controls={started} aria-label={title}
-      className={`absolute inset-0 size-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(.22,.8,.24,1)] motion-reduce:transition-none ${started ? '' : 'group-hover:scale-[1.04]'}`}
+      className={`absolute inset-0 size-full object-cover object-[50%_30%] [&:fullscreen]:object-contain transition-transform duration-[900ms] ease-[cubic-bezier(.22,.8,.24,1)] motion-reduce:transition-none ${started ? '' : 'group-hover:scale-[1.04]'}`}
       onLoadedMetadata={e => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) onRatio(v.videoWidth / v.videoHeight) }}
       onEnded={() => { setStarted(false); if (ref.current) ref.current.currentTime = 0.1 }}>
       <p className="p-6 text-sm text-white">Your browser cannot play this video. <a className="underline" href={src}>Open the video file</a>.</p>

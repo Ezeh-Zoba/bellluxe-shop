@@ -23,9 +23,11 @@ test('with no link set, the film that ships with the site plays in place, in a f
   const video = film.locator('video')
   await expect.poll(() => video.evaluate(v => (v as HTMLVideoElement).readyState)).toBeGreaterThan(0)
 
-  // The frame has the video's shape (720 x 1280, so 9:16), and it fits on the screen.
+  // Phones and tablets get the video's own shape (720 x 1280, so 9:16); large screens get a wider 4:5 frame. Either way it fits the screen.
   const box = (await video.boundingBox())!
-  expect(box.width / box.height).toBeCloseTo(720 / 1280, 1)
+  const large = page.viewportSize()!.width >= 1024
+  expect(box.width / box.height).toBeCloseTo(large ? 0.8 : 720 / 1280, 1)
+  if (large) expect(box.width).toBeGreaterThan(520) // not the narrow 9:16 strip
   expect(box.height).toBeLessThanOrEqual(page.viewportSize()!.height)
   await page.waitForTimeout(600)
   await film.screenshot({ path: `test-results/film-${info.project.name}-default.png` })
