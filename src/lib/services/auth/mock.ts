@@ -235,9 +235,7 @@ const mockAuth: Auth = {
     const mail = passwordResetEmail({ name: user.name, link })
     await (await getMail()).send({ to: user.email, subject: mail.subject, html: mail.html, text: mail.text, kind: 'password-reset' })
   },
-}
 
-export default mockAuth
   /** Mock: the link goes to /dev/verify-email (a signed token) and lands in /dev/outbox. */
   async sendVerificationEmail() {
     return sendVerificationFor(await getSession(), async user =>
@@ -248,7 +246,9 @@ export default mockAuth
     const session = await getSession()
     return session ? !!(await (await getDb()).getUser(session.userId))?.emailVerified : false
   },
+}
 
+export default mockAuth
 
 // ---------------------------------------------------------------------------
 // Mock-only extras used by the /dev/reset page (the real reset page is Firebase's action link)
@@ -259,8 +259,6 @@ export async function isMockResetTokenValid(token: string): Promise<boolean> {
   return !!r && r.expires > Date.now()
 }
 
-/** Sets a new password from a reset token, then signs that user in. */
-export async function completeMockPasswordReset(token: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
 /** Marks the account in a /dev/verify-email token as verified (the mock twin of opening Firebase's link). Does not sign anyone in. */
 export async function completeMockEmailVerification(token: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const who = readVerifyToken(signKey(), token)
@@ -272,6 +270,8 @@ export async function completeMockEmailVerification(token: string): Promise<{ ok
   return { ok: true }
 }
 
+/** Sets a new password from a reset token, then signs that user in. */
+export async function completeMockPasswordReset(token: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const weak = passwordProblem(password)
   if (weak) return { ok: false, error: weak }
   const state = await authState()

@@ -21,6 +21,73 @@ Vercel BotID checks that a request really comes from a browser a person is using
 **Loosening it.** Remove the path from the `protect` list in `src/instrumentation-client.ts` (a path that is still checked on the server but no longer listed is always reported as a bot, so also remove the matching `botBlockedResponse()` / `isBlockedBot()` call). To turn BotID off everywhere, make `isBlockedBot()` in `src/lib/domain/bot.ts` return `false`.
 
 
+## Rate limiting
+
+Public endpoints and the sign-in forms are limited per client IP. The counters are shared by every Vercel serverless
+instance, because they live in the database service, not in process memory (a per-instance counter caps nothing when
+Vercel runs many instances).
+
+**Design**
+
+- `Db.hitRateLimit(key, limit, windowMs)` in `src/lib/services/contracts.ts`, implemented in both adapters.
+  It is a fixed window aligned to the clock: it counts the call as one hit and returns `{ ok, remaining, retryAfterSec }`.
+  Once more than `limit` hits land in a window, `ok` is false until the window ends.
+- Live (`db/firestore.ts`): one document in the `rateLimits` collection per (key, window), with the id
+  `sha256(key + ":" + window start)`, so IP addresses are never stored in plain text. One transaction per call (one read,
+  at most one write). A caller already over the limit costs a read only. The document holds `{ count, expiresAt }`,
+  where `expiresAt` is a Firestore Timestamp one minute after the window ends.
+- Mock (`db/mock.ts`): an in-memory map with the same counting (`db/rate-window.ts` is shared), not written to
+  `.data/mock-db.json`.
+- `rateLimit()` in `src/lib/domain/rate-limit.ts` is async and calls `getDb().hitRateLimit`. It **fails open**: if the
+  database call throws, the request is allowed and a warning is logged, so a limiter outage cannot take checkout or sign-in down.
+- Routes answer `429` with a `Retry-After` header. The sign-in server actions return the usual form error
+  ("Too many attempts. Please wait a few minutes and try again.").
+
+**Limits** (per IP; override with the env var, see `.env.example`)
+
+| Where | Default | Window | Env var |
+| --- | --- | --- | --- |
+| `POST /api/checkout` | 30 | 10 min | `CHECKOUT_RATE_LIMIT` |
+| `POST /api/contact` | 5 | 10 min | `CONTACT_RATE_LIMIT` |
+| `POST /api/newsletter` | 10 | 10 min | `NEWSLETTER_RATE_LIMIT` |
+| `POST /api/stock-alerts` | 10 | 10 min | `STOCK_ALERT_RATE_LIMIT` |
+| `POST /api/track-order` | 10 | 10 min | `TRACK_ORDER_RATE_LIMIT` |
+| Sign in (`loginAction`) | 20 | 15 min | `LOGIN_RATE_LIMIT` |
+| Sign up (`signupAction`) | 10 | 1 hour | `SIGNUP_RATE_LIMIT` |
+| Forgot password (`forgotAction`) | 5 | 1 hour | `FORGOT_RATE_LIMIT` |
+
+Admin server actions are not limited here (they require the admin role).
+
+**Owner action: enable a Firestore TTL policy.** Old window documents are never deleted by the app. In the Firebase
+console, go to Firestore -> Indexes -> TTL (or run `gcloud firestore fields ttls update expiresAt
+--collection-group=rateLimits --enable-ttl`) and add a policy on collection group `rateLimits`, field `expiresAt`.
+Without it the documents are small and harmless, but they accumulate.
+
+**Limits of this design.** Fixed windows allow a burst of up to twice the limit across a window boundary. The client IP
+comes from `x-forwarded-for`, which Vercel sets itself; behind another proxy, check that header is trustworthy first.
+
+## Email verification
+
+Email + password accounts get a verification email right after sign-up. Google accounts arrive verified.
+
+- **Not required.** Unverified customers can sign in, shop and check out (blocking would lose orders). The account area
+  shows a calm "Please verify your email" notice with a **Resend email** button; once verified it shows "Email verified".
+- **Sending.** `signupAction` calls `Auth.sendVerificationEmail()` after the account exists. A mail failure is logged and
+  never fails the sign-up; the customer can resend. The adapter only ever acts on the signed-in user's own account.
+- **Cooldown.** Resend is refused for 60 seconds after the last email (`users/{uid}.verificationSentAt`, stamped before
+  sending so two quick clicks cannot both send; restored if the send fails).
+- **Live.** The link is `generateEmailVerificationLink(email, { url: <origin>/account })`, sent as our branded `verify`
+  email through the Mail service. Firebase's hosted action page marks the user verified and offers "Continue" to
+  `/account`. Our user document is reconciled lazily: `Auth.syncEmailVerified()` runs when an account page renders and
+  our record still says "not verified", asks Firebase once, and saves the document if Firebase says yes. Add the
+  production domain under Authentication -> Settings -> Authorized domains or Firebase refuses the continue URL.
+- **Mock.** The link goes to `/dev/verify-email?token=...` (HMAC-signed with `SESSION_SECRET`, bound to the user id and
+  email, valid 3 days). It is listed in `/dev/outbox`, marks the user verified and redirects to `/account`. The route is
+  hidden on a real production deployment like the other `/dev` tools.
+- **Why it matters.** A verified email is the safe basis for linking a later Google sign-in to the same address
+  (with "One account per email" on in Firebase), so an attacker cannot pre-register someone else's email and inherit
+  their Google account.
+
 ## Security headers
 
 Set for every route in `next.config.ts` (`headers()`), in one place, so the dev server, previews and production all send
@@ -65,7 +132,6 @@ worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'
 following Content Security Policy directive". Add the host to the matching directive in `next.config.ts`, restart
 `pnpm dev` (header changes need a restart) and reload. Typical future additions: a new embed host (`frame-src`), a
 payment or analytics script (`script-src` and `connect-src`), a font host (`style-src` and `font-src`). Vercel's preview
-
 toolbar and comments (`vercel.live`) are not allowed; if you want them on previews, add `https://vercel.live` to
 `script-src`, `connect-src`, `img-src` and `frame-src` for non-production builds only.
 
@@ -74,28 +140,6 @@ toolbar and comments (`vercel.live`) are not allowed; if you want them on previe
 
 **Firestore rules.** `firestore.rules` denies all browser access to Firestore (the app uses the Admin SDK, which ignores
 rules). It must be published once by the owner: see "Firestore security rules" in `docs/going-live.md`.
-
-## Email verification
-
-Email + password accounts get a verification email right after sign-up. Google accounts arrive verified.
-
-- **Not required.** Unverified customers can sign in, shop and check out (blocking would lose orders). The account area
-  shows a calm "Please verify your email" notice with a **Resend email** button; once verified it shows "Email verified".
-- **Sending.** `signupAction` calls `Auth.sendVerificationEmail()` after the account exists. A mail failure is logged and
-  never fails the sign-up; the customer can resend. The adapter only ever acts on the signed-in user's own account.
-- **Cooldown.** Resend is refused for 60 seconds after the last email (`users/{uid}.verificationSentAt`, stamped before
-  sending so two quick clicks cannot both send; restored if the send fails).
-- **Live.** The link is `generateEmailVerificationLink(email, { url: <origin>/account })`, sent as our branded `verify`
-  email through the Mail service. Firebase's hosted action page marks the user verified and offers "Continue" to
-  `/account`. Our user document is reconciled lazily: `Auth.syncEmailVerified()` runs when an account page renders and
-  our record still says "not verified", asks Firebase once, and saves the document if Firebase says yes. Add the
-  production domain under Authentication -> Settings -> Authorized domains or Firebase refuses the continue URL.
-- **Mock.** The link goes to `/dev/verify-email?token=...` (HMAC-signed with `SESSION_SECRET`, bound to the user id and
-  email, valid 3 days). It is listed in `/dev/outbox`, marks the user verified and redirects to `/account`. The route is
-  hidden on a real production deployment like the other `/dev` tools.
-- **Why it matters.** A verified email is the safe basis for linking a later Google sign-in to the same address
-  (with "One account per email" on in Firebase), so an attacker cannot pre-register someone else's email and inherit
-  their Google account.
 
 ## Admin two-factor sign-in
 

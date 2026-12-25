@@ -205,9 +205,7 @@ const firebaseAuth: Auth = {
       // Mail failures are also swallowed here on purpose; log them where you collect errors.
     }
   },
-}
 
-export default firebaseAuth
   /** Firebase's hosted action page marks the account verified when the link is opened, then offers "Continue" to /account. */
   async sendVerificationEmail() {
     const origin = await requestOrigin()
@@ -233,4 +231,6 @@ export default firebaseAuth
     await db.saveUser({ ...user, emailVerified: true })
     return true
   },
+}
 
+export default firebaseAuth
