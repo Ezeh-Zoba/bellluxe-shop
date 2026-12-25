@@ -1,7 +1,8 @@
 // Newsletter: subscribe (with the single-use first-order discount code), unsubscribe, and broadcast.
 //
 // subscribe() is idempotent: an address that is already subscribed gets { ok: true, already: true } and
-// no second code (its unused code may be re-emailed, throttled). A brand-new address gets a code like BELL5-XXXXXX
+// no second code (its unused code may be re-emailed, at most once per 10 minutes per address). `already` is for the admin
+// only: the public form and /api/newsletter never reveal it, so nobody can test whether an address is on the list. A brand-new address gets a code like BELL5-XXXXXX
 // (percent = settings.newsletterDiscountPercent), locked to that email, single use, first order only, and a
 // newsletter-welcome email carrying it. The code is only ever emailed, never returned to the caller.
 import { getDb } from '@/lib/services'
@@ -11,6 +12,7 @@ import { trySendEmail } from '@/lib/emails/send'
 import type { Discount, StoreSettings, Subscriber } from '@/lib/types'
 import { defer } from './defer'
 import { withLock } from './lock'
+import { rateLimit } from './rate-limit'
 import { unsubscribeUrl } from './unsubscribe'
 import { clone, errorMessage, isValidEmail, normalizeEmail, nowIso, randomCode, stripUndefined } from './util'
 import { cleanText } from './validation'
@@ -57,17 +59,11 @@ async function usableCode(db: Db, code: string | undefined, email: string): Prom
   return d.code
 }
 
-// One welcome-code re-send per address per cooldown (in-process, best effort).
+// One welcome email per address per cooldown. The count lives in the database (the shared rate-limit store, keyed by a hash of
+// the address), so it holds across Vercel's many server instances: a form cannot be used to flood someone's inbox.
 const RESEND_COOLDOWN_MS = 10 * 60_000
-const gg = globalThis as typeof globalThis & { __blWelcomeSent?: Map<string, number> }
-const welcomeSent = (gg.__blWelcomeSent ??= new Map<string, number>())
-function resendAllowed(email: string): boolean {
-  const now = Date.now()
-  if (welcomeSent.size > 5000) for (const [k, t] of welcomeSent) if (now - t > RESEND_COOLDOWN_MS) welcomeSent.delete(k)
-  const last = welcomeSent.get(email)
-  if (last !== undefined && now - last < RESEND_COOLDOWN_MS) return false
-  welcomeSent.set(email, now)
-  return true
+async function resendAllowed(email: string): Promise<boolean> {
+  return (await rateLimit(`newsletter-welcome:${email}`, 1, RESEND_COOLDOWN_MS)).ok
 }
 
 export async function subscribe(input: SubscribeInput): Promise<SubscribeResult> {
@@ -88,7 +84,7 @@ export async function subscribe(input: SubscribeInput): Promise<SubscribeResult>
         // Already on the list: say so, and re-send the (still unused) code to the address owner if they lost it.
         // Throttled per address so the form cannot be used to flood someone's inbox.
         const code = await usableCode(db, existing.discountCode, email)
-        if (code && resendAllowed(email)) await sendWelcome(code)
+        if (code && (await resendAllowed(email))) await sendWelcome(code)
         return { ok: true, already: true }
       }
 
@@ -97,14 +93,14 @@ export async function subscribe(input: SubscribeInput): Promise<SubscribeResult>
         // code is still unused, email it to the address owner again (not returned in the response).
         await db.saveSubscriber({ ...clone(existing), unsubscribed: false, subscribedAt: nowIso() })
         await sendWelcome(await usableCode(db, existing.discountCode, email))
-        resendAllowed(email) // start the cooldown
+        await resendAllowed(email) // start the cooldown
         return { ok: true }
       }
 
       const code = await createWelcomeDiscount(db, email, settings)
       await db.saveSubscriber(stripUndefined({ email, source, discountCode: code, subscribedAt: nowIso(), unsubscribed: false }))
       await sendWelcome(code)
-      resendAllowed(email) // start the cooldown
+      await resendAllowed(email) // start the cooldown
       return { ok: true }
     })
   } catch (e) {

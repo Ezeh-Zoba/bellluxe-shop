@@ -97,9 +97,7 @@ export function Newsletter({ percent = 5 }: { percent?: number }) {
       return
     }
     writeNewsletter({ state: 'subscribed', at: Date.now() })
-    setAlready(Boolean(result.already))
-    if (result.already) toast.info('You are already subscribed.')
-    else toast.success('You are in. Check your email for your welcome offer.')
+    toast.success('You are in. Check your email for your welcome offer.')
     setPhase('done')
   }
 

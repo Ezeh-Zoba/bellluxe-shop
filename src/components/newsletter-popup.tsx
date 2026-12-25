@@ -108,7 +108,6 @@ function PopupDialog({ percent, onDismiss, onSubscribed }: { percent: number; on
   const [email, setEmail] = useState('')
   const [phase, setPhase] = useState<'form' | 'sending' | 'done'>('form')
   const [error, setError] = useState('')
-  const [result, setResult] = useState<{ already?: boolean }>({})
 
   // Modal lifecycle: open, lock scroll, focus the email field, and restore everything on close.
   useEffect(() => {
@@ -152,9 +151,7 @@ function PopupDialog({ percent, onDismiss, onSubscribed }: { percent: number; on
     setPhase('sending')
     const res = await subscribeToNewsletter(value, 'popup')
     if (!res.ok) { setPhase('form'); setError(res.error); toast.error('Could not subscribe. Please try again.'); emailRef.current?.focus(); return }
-    if (res.already) toast.info('You are already subscribed.')
-    else toast.success('You are in. Check your email for your welcome offer.')
-    setResult({ already: res.already })
+    toast.success('You are in. Check your email for your welcome offer.')
     setPhase('done')
     onSubscribed()
   }
@@ -178,7 +175,7 @@ function PopupDialog({ percent, onDismiss, onSubscribed }: { percent: number; on
         <p className={`${kicker} opacity-70 max-sm:text-[10px]`}>Welcome to Belluxe Studios</p>
         <h2 id={titleId} ref={headingRef} tabIndex={-1} className="mt-2 flex items-end gap-3 outline-none sm:mt-3 sm:block">
           <span className="block font-editorial text-6xl leading-[.9] sm:text-[5.5rem]">{percent}%</span>
-          <span className="block font-editorial text-xl leading-tight sm:mt-2 sm:text-3xl">{phase === 'done' ? (result.already ? 'Welcome back' : 'You’re on the list') : 'off your first order'}</span>
+          <span className="block font-editorial text-xl leading-tight sm:mt-2 sm:text-3xl">{phase === 'done' ? 'You’re on the list' : 'off your first order'}</span>
         </h2>
       </div>
 
@@ -209,7 +206,7 @@ function PopupDialog({ percent, onDismiss, onSubscribed }: { percent: number; on
           </form>
           <p className="text-xs leading-snug text-muted sm:mt-2 sm:leading-relaxed">Marketing emails only. Unsubscribe any time. Valid on your first order.</p>
         </> : <div role="status" aria-live="polite">
-          <p id={descId} className="text-sm leading-relaxed text-muted">{result.already ? 'This email is already on the list. ' : ''}Check your inbox for your {percent}% code. If it is not there, look in spam or promotions.</p>
+          <p id={descId} className="text-sm leading-relaxed text-muted">Check your inbox for your {percent}% code. If it is not there, look in spam or promotions.</p>
           <Link href="/shop" onClick={onDismiss} className={`${primary} mt-5 w-full`}>Start shopping</Link>
         </div>}
       </div>

@@ -1,6 +1,6 @@
 // POST /api/newsletter
 // Body: { email, source?: 'popup' | 'footer' | 'checkout', website?: '' }   (`website` is a honeypot: bots fill it)
-// 200 { ok: true, already? }   the 5% first-order code is NEVER in the response: it is emailed to the address
+// 200 { ok: true }            the same for a new and an already-subscribed address; the 5% first-order code is NEVER in the response: it is emailed to the address
 // 400 { ok: false, error } | 429 | 500
 import type { NextRequest } from 'next/server'
 import { botBlockedResponse } from '@/lib/domain/bot'
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   try {
     const result = await subscribe({ email: d.email, source })
     if (!result.ok) return json({ ok: false, error: result.error }, 400)
-    return json(result.already ? { ok: true, already: true } : { ok: true }, 200) // never include the code
+    return json({ ok: true }, 200) // the same answer for a new and an existing address; never include the code
   } catch (e) {
     console.error(`[api/newsletter] unexpected error: ${e instanceof Error ? e.message : String(e)}`)
     return json({ ok: false, error: 'We could not subscribe you right now. Please try again.' }, 500)

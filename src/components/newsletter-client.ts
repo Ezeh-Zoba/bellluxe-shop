@@ -4,7 +4,7 @@
 import { postJson } from '@/lib/post-json'
 
 export type NewsletterSource = 'popup' | 'footer' | 'checkout'
-export type SubscribeResult = { ok: true; already?: boolean } | { ok: false; error: string }
+export type SubscribeResult = { ok: true } | { ok: false; error: string }
 
 export const NEWS_KEY = 'belluxe-newsletter'
 export const DISMISS_DAYS = 30
@@ -34,9 +34,9 @@ export function isSuppressed(stored: StoredNewsletter | null, now = Date.now()):
 }
 
 export async function subscribeToNewsletter(email: string, source: NewsletterSource): Promise<SubscribeResult> {
-  const r = await postJson<{ ok?: boolean; already?: unknown }>('/api/newsletter', { email: email.trim(), source }, { fallbackError: 'We could not subscribe you right now. Please try again.' })
+  const r = await postJson<{ ok?: boolean }>('/api/newsletter', { email: email.trim(), source }, { fallbackError: 'We could not subscribe you right now. Please try again.' })
   if (r.ok) {
-    if (r.data?.ok === true) return { ok: true, already: r.data.already === true }
+    if (r.data?.ok === true) return { ok: true }
     return { ok: false, error: 'We could not subscribe you right now. Please try again.' }
   }
   if (r.status === 429) return { ok: false, error: 'Too many attempts. Please try again in a few minutes.' }
