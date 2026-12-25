@@ -600,6 +600,7 @@ export async function saveSettingsAction(input: unknown): Promise<ActionResult> 
   const homeVideoUrl = c.url('homeVideoUrl', v.homeVideoUrl, { label: 'Home page video' })
   if (homeVideoUrl && !parseVideoUrl(homeVideoUrl)) c.fail('homeVideoUrl', 'Home page video: paste a YouTube, Vimeo or Instagram reel link, or a direct .mp4 / .webm file link.')
   const pickupEnabled = v.pickupEnabled === true || v.pickupEnabled === 'true'
+  const ordersPaused = v.ordersPaused === true || v.ordersPaused === 'true'
   const pickupAddress = c.str('pickupAddress', v.pickupAddress, { label: 'Pickup address', max: 200 })
   // Opening hours come from day and time pickers. Leave everything empty to show no hours.
   const pickupOpens = c.str('pickupOpens', v.pickupOpens, { label: 'Opening time', max: 5 })
@@ -618,7 +619,7 @@ export async function saveSettingsAction(input: unknown): Promise<ActionResult> 
   try {
     const db = await getDb()
     const current = await db.getSettings()
-    const next: StoreSettings = { ...current, shippingLagos, shippingNigeria, internationalNote, freeShippingThreshold, newsletterDiscountPercent, referralReward, supportEmail, instagramUrl, homeVideoUrl, pickupEnabled, pickupAddress, pickupHours, pickupSchedule }
+    const next: StoreSettings = { ...current, shippingLagos, shippingNigeria, internationalNote, freeShippingThreshold, newsletterDiscountPercent, referralReward, supportEmail, instagramUrl, homeVideoUrl, pickupEnabled, pickupAddress, pickupHours, pickupSchedule, ordersPaused }
     await db.saveSettings(next)
     refreshStorefront() // shipping and discount copy is shown across the storefront
     return { ok: true }

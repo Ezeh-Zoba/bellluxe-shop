@@ -36,12 +36,16 @@ export type MarketApi = {
   closePicker: () => void
   /** An amount of this market's currency, e.g. "$119.99". */
   fmt: (amount: number) => string
+  /** Online orders are paused (Admin > Settings): prices read "Price soon" and nothing can be bought. */
+  paused: boolean
   /** The product as shoppers in this market see it (`price` is that market's price), or null when not sold here. */
   project: <T extends PricedProduct>(product: T) => T | null
 }
 
 /** The currency a market is priced in. A market missing from the config cannot be chosen, so NGN is only a safe default. */
 const cur = (config: MarketsConfig, market: MarketCode) => currencyOf(config, market) ?? 'NGN'
+
+export const PRICE_SOON = 'Price soon'
 
 const fallback = (config: MarketsConfig): MarketApi => ({
   market: config.defaultMarket,
@@ -50,6 +54,7 @@ const fallback = (config: MarketsConfig): MarketApi => ({
   config,
   enabled: enabledMarkets(config),
   ready: false,
+  paused: false,
   setMarket: () => {},
   pickerOpen: false,
   openPicker: () => {},
@@ -76,7 +81,7 @@ const writeCookie = (name: string, value: string) => {
 type Source = 'default' | 'geo' | 'account' | 'chosen'
 const NOTED_KEY = 'belluxe-market-noted'
 
-export function MarketProvider({ config, children }: { config: MarketsConfig; children: ReactNode }) {
+export function MarketProvider({ config, paused = false, children }: { config: MarketsConfig; paused?: boolean; children: ReactNode }) {
   const toast = useToast()
   const session = useSession()
   const [market, setMarketState] = useState<MarketCode>(config.defaultMarket)
@@ -142,14 +147,15 @@ export function MarketProvider({ config, children }: { config: MarketsConfig; ch
   const api = useMemo<MarketApi>(() => {
     const currency = cur(config, market)
     return {
-      market, currency, name: config.markets[market].name, config, enabled, ready, setMarket,
+      market, currency, name: config.markets[market].name, config, enabled, ready, paused, setMarket,
       pickerOpen: picker && enabled.length > 1,
       openPicker: () => setPicker(true),
       closePicker: () => setPicker(false),
-      fmt: n => formatMoney(n, currency),
-      project: p => inMarket(p, market, config),
+      fmt: n => (paused ? PRICE_SOON : formatMoney(n, currency)),
+      // While paused there is no "was" price either: a struck-through "Price soon" would read oddly.
+      project: p => { const r = inMarket(p, market, config); return r && paused ? { ...r, previousPrice: null } : r },
     }
-  }, [market, config, enabled, ready, setMarket, picker])
+  }, [market, config, enabled, ready, paused, setMarket, picker])
 
   return <MarketContext.Provider value={api}>{children}</MarketContext.Provider>
 }

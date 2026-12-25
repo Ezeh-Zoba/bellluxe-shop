@@ -69,8 +69,12 @@ function parseOrigin(raw: unknown): string | null {
 
 // ------------------------------------------------------------------ placeOrder
 
+export const ORDERS_PAUSED_MESSAGE = 'Online orders are not open yet. Please check back soon, or write to us if you would like to order.'
+
 export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult> {
   const raw: Record<string, unknown> = isRecord(input) ? input : {}
+  // Orders can be paused from Admin > Settings (while payments are not live). This is the real stop: the storefront only hides the buttons.
+  if ((await (await getDb()).getSettings()).ordersPaused === true) return { ok: false, error: ORDERS_PAUSED_MESSAGE }
   const errors: FieldErrors = {}
   const email = validateEmailField(errors, raw.email)
   const name = validateName(errors, raw.name)

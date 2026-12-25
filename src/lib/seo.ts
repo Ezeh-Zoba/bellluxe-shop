@@ -184,7 +184,7 @@ export function breadcrumbJsonLd(trail: { name: string; path: string }[]): Json 
 }
 
 /** Product schema from the real product: real price, real stock state, no ratings or reviews. */
-export function productJsonLd(p: Product, collection?: Pick<Campaign, 'title'> | null): Json {
+export function productJsonLd(p: Product, collection?: Pick<Campaign, 'title'> | null, ordersPaused = false): Json {
   const photos = p.photos.length ? p.photos : p.variants.flatMap(v => v.photos)
   const image = [...new Set(photos.map(ph => absoluteUrl(ph.url)))]
   return {
@@ -198,7 +198,8 @@ export function productJsonLd(p: Product, collection?: Pick<Campaign, 'title'> |
     brand: { '@type': 'Brand', name: SITE_NAME },
     ...(p.categories[0] ? { category: p.categories[0] } : {}),
     url: absoluteUrl(`/shop/${p.slug}`),
-    offers: {
+    // No offer while orders are paused: the page shows no price, so the structured data must not advertise one.
+    ...(ordersPaused ? {} : { offers: {
       '@type': 'Offer',
       url: absoluteUrl(`/shop/${p.slug}`),
       priceCurrency: 'NGN',
@@ -206,7 +207,7 @@ export function productJsonLd(p: Product, collection?: Pick<Campaign, 'title'> |
       availability: isSoldOut(p) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
       itemCondition: 'https://schema.org/NewCondition',
       seller: { '@type': 'Organization', name: SITE_NAME },
-    },
+    } }),
   }
 }
 

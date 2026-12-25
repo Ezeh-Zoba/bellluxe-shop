@@ -50,7 +50,7 @@ export default async function StorePage({ params }: { params: Promise<{ store: s
   // Structured data from the same real records the page shows. Product: Product + BreadcrumbList. Collection:
   // CollectionPage + BreadcrumbList. Other routes: BreadcrumbList. Cart and wishlist are noindex, so no schema.
   const collection = item?.collection ? data.edits.find(e => e.slug === item.collection) : null
-  const ld = item ? [productJsonLd(item, collection), breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Shop', path: '/shop' }, { name: productTitle(item), path: `/shop/${item.slug}` }])]
+  const ld = item ? [productJsonLd(item, collection, data.settings?.ordersPaused === true), breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Shop', path: '/shop' }, { name: productTitle(item), path: `/shop/${item.slug}` }])]
     : edit ? [collectionJsonLd(edit, data.products), breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Collections', path: '/collections' }, { name: edit.title, path: `/collections/${edit.slug}` }])]
     : STATIC_PAGES[route]?.noindex ? [] : [breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: STATIC_PAGES[route].title, path: `/${route}` }])]
   return <>

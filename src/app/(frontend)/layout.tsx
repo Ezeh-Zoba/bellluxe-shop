@@ -50,13 +50,13 @@ export const metadata: Metadata = {
  * Store settings for the shell: the newsletter popup's headline number (admin > Settings, defaulting to the brief's 5%)
  * and which markets are on (admin > Market settings, Nigeria only until an admin turns another on).
  */
-async function shellSettings(): Promise<{ percent: number; markets: MarketsConfig }> {
+async function shellSettings(): Promise<{ percent: number; markets: MarketsConfig; paused: boolean }> {
   try {
     const settings = await (await getDb()).getSettings()
     const percent = settings.newsletterDiscountPercent
-    return { percent: Number.isFinite(percent) && percent > 0 && percent < 100 ? percent : 5, markets: normalizeMarkets(settings.markets) }
+    return { percent: Number.isFinite(percent) && percent > 0 && percent < 100 ? percent : 5, markets: normalizeMarkets(settings.markets), paused: settings.ordersPaused === true }
   } catch {
-    return { percent: 5, markets: DEFAULT_MARKETS }
+    return { percent: 5, markets: DEFAULT_MARKETS, paused: false }
   }
 }
 
@@ -65,7 +65,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const { percent, markets } = await shellSettings()
+  const { percent, markets, paused } = await shellSettings()
   const siteLd = await siteJsonLd()
 
   return (
@@ -79,7 +79,7 @@ export default async function RootLayout({
           Skip to content
         </a>
         <ToastProvider placement="storefront">
-          <MarketProvider config={markets}>
+          <MarketProvider config={markets} paused={paused}>
             <NavigationProgress />
             <div id="root" tabIndex={-1}>
               {children}

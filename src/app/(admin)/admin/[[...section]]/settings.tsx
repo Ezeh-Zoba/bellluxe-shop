@@ -36,6 +36,7 @@ const toForm = (s: StoreSettings): SettingsInput => ({
   instagramUrl: s.instagramUrl ?? '', homeVideoUrl: s.homeVideoUrl ?? '',
   pickupEnabled: String(s.pickupEnabled), pickupAddress: s.pickupAddress,
   pickupDays: (s.pickupSchedule?.days ?? []).join(','), pickupOpens: s.pickupSchedule?.opens ?? '', pickupCloses: s.pickupSchedule?.closes ?? '',
+  ordersPaused: String(s.ordersPaused === true),
 })
 
 export default function Settings({ settings, services }: { settings: StoreSettings; services: Record<string, 'mock' | 'live'> }) {
@@ -58,7 +59,7 @@ export default function Settings({ settings, services }: { settings: StoreSettin
     const r = await run(() => saveSettingsAction(f), 'Settings saved')
     if (r?.ok) { // show the values the way the server stored them (numbers without commas, email in lower case)
       const num = (v: string) => v.trim().replace(/[,\s₦]/g, '')
-      setF(x => ({ shippingLagos: num(x.shippingLagos), shippingNigeria: num(x.shippingNigeria), internationalNote: x.internationalNote.trim(), freeShippingThreshold: num(x.freeShippingThreshold), newsletterDiscountPercent: num(x.newsletterDiscountPercent), referralReward: num(x.referralReward), supportEmail: x.supportEmail.trim().toLowerCase(), instagramUrl: x.instagramUrl.trim(), homeVideoUrl: x.homeVideoUrl.trim(), pickupEnabled: x.pickupEnabled, pickupAddress: x.pickupAddress.trim(), pickupDays: x.pickupDays, pickupOpens: x.pickupOpens, pickupCloses: x.pickupCloses }))
+      setF(x => ({ shippingLagos: num(x.shippingLagos), shippingNigeria: num(x.shippingNigeria), internationalNote: x.internationalNote.trim(), freeShippingThreshold: num(x.freeShippingThreshold), newsletterDiscountPercent: num(x.newsletterDiscountPercent), referralReward: num(x.referralReward), supportEmail: x.supportEmail.trim().toLowerCase(), instagramUrl: x.instagramUrl.trim(), homeVideoUrl: x.homeVideoUrl.trim(), pickupEnabled: x.pickupEnabled, pickupAddress: x.pickupAddress.trim(), pickupDays: x.pickupDays, pickupOpens: x.pickupOpens, pickupCloses: x.pickupCloses, ordersPaused: x.ordersPaused }))
     } else if (r && !r.ok) {
       setErrors(r.fieldErrors ?? {}); setSummary(r.error ?? 'Some fields need fixing. They are marked below.')
       if (r.fieldErrors) toast(r.error ?? 'Some fields need fixing. They are marked below.', 'error') // useAction only toasts errors that have no field errors
@@ -69,6 +70,10 @@ export default function Settings({ settings, services }: { settings: StoreSettin
     <PageHead title="Settings" sub="Shipping, offers and the contact address. Changes apply to the whole store as soon as you save." />
     <div className="grid max-w-3xl gap-5">
       {summary && <Notice tone="error">{summary}</Notice>}
+      <Section title="Online orders" desc="Use this while payments are not live yet, so visitors cannot mistake the sample prices for real ones.">
+        <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-semibold">Pause online orders and hide prices<Switch on={f.ordersPaused === 'true'} onChange={v => up({ ordersPaused: String(v) })} label="Pause online orders and hide prices" /></label>
+        <p className="text-sm text-muted" style={nm}>{f.ordersPaused === 'true' ? "Shoppers see “Price soon” instead of prices, cannot add pieces to the bag and cannot check out. Your saved prices are not changed." : "Orders are open: shoppers see prices and can check out."}</p>
+      </Section>
       <Section title="Shipping">
         <div className="grid gap-4 sm:grid-cols-2">
           <Naira label="Shipping within Lagos" hint="Charged on orders delivered inside Lagos state." error={errors.shippingLagos} value={f.shippingLagos} onChange={v => up({ shippingLagos: v })} />

@@ -297,6 +297,15 @@ export default function CheckoutFlow({ settings, prefill, saved, signedIn, sugge
   if (!ready) return <section className={`${pageWidth} py-16`} aria-busy="true"><div className="skeleton h-10 w-56" /><div className="skeleton mt-8 h-72 w-full" /></section>
   // Online checkout is built for Nigerian delivery and naira payment. Until the international order flow opens, a shopper browsing
   // in another market is told so here instead of being charged the wrong amount. (The server prices every order in naira regardless.)
+  // Orders paused from Admin > Settings (payments not live yet). The server refuses orders too; this is the explanation.
+  if (settings.ordersPaused) return <section className={`${pageWidth} py-12 sm:py-20`}>
+    <div className="mx-auto max-w-xl text-center">
+      <p className={`${kicker} text-muted`}>Checkout</p>
+      <h1 className="mt-3 font-editorial text-4xl">Online orders open soon</h1>
+      <p className="mt-4 text-muted" style={plain}>We are getting payments ready, so the shop is not taking orders yet and prices are not shown. To order now, write to <a className="underline underline-offset-4" href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a>.</p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3"><Link href="/shop" className={primary}>Keep browsing</Link></div>
+    </div>
+  </section>
   if (market !== 'NG') return <section className={`${pageWidth} py-12 sm:py-20`}>
     <div className="mx-auto max-w-xl text-center">
       <p className={`${kicker} text-muted`}>Checkout</p>

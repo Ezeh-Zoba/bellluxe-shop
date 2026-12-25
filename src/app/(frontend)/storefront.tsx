@@ -153,6 +153,7 @@ export default function Storefront({ products: catalog, edits, looks = [], setti
   }, [ready, bag, catalog]) // eslint-disable-line react-hooks/exhaustive-deps
   // `mini`: from the product page's own button, show the compact "Added to bag" sheet instead of a toast.
   function add(p: Item, variant: number, size: string, qty = 1, from?: DOMRect, quiet = false, mini = false) {
+    if (settings.ordersPaused) { toast.info('Orders are not open yet. Prices and checkout open soon.'); return }
     if (!available.some(x => x.slug === p.slug)) { toast.error('This piece is sold out.'); return }
     if ((p.variants[variant]?.sizes.length ?? 0) > 0 && !size) { toast.error('Pick a size first.'); return }
     const limit = maxQty(p)

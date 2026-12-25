@@ -188,6 +188,11 @@ export type StoreSettings = {
   pickupSchedule?: PickupSchedule | null
   /** Which markets are on and how each one sells (Admin > Market settings). Read it through `normalizeMarkets`. */
   markets?: MarketsInput
+  /**
+   * Online orders are paused (Admin > Settings). Prices are replaced by "Price soon", nothing can be added to the bag, checkout
+   * shows a notice and the server refuses new orders. The stored prices are untouched. Absent = orders are open.
+   */
+  ordersPaused?: boolean
 }
 
 export type PickupSchedule = { days: number[]; opens: string; closes: string }
