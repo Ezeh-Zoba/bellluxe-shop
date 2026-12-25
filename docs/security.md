@@ -66,6 +66,15 @@ following Content Security Policy directive". Add the host to the matching direc
 `pnpm dev` (header changes need a restart) and reload. Typical future additions: a new embed host (`frame-src`), a
 payment or analytics script (`script-src` and `connect-src`), a font host (`style-src` and `font-src`). Vercel's preview
 
+toolbar and comments (`vercel.live`) are not allowed; if you want them on previews, add `https://vercel.live` to
+`script-src`, `connect-src`, `img-src` and `frame-src` for non-production builds only.
+
+**Check a deployment.** `curl -sI https://<site>/ | grep -i -E "content-security|x-frame|cross-origin|permissions|referrer"`
+(on a protected preview use `vercel curl`). After a release, sign in with Google once and view the home film.
+
+**Firestore rules.** `firestore.rules` denies all browser access to Firestore (the app uses the Admin SDK, which ignores
+rules). It must be published once by the owner: see "Firestore security rules" in `docs/going-live.md`.
+
 ## Email verification
 
 Email + password accounts get a verification email right after sign-up. Google accounts arrive verified.
@@ -87,12 +96,3 @@ Email + password accounts get a verification email right after sign-up. Google a
 - **Why it matters.** A verified email is the safe basis for linking a later Google sign-in to the same address
   (with "One account per email" on in Firebase), so an attacker cannot pre-register someone else's email and inherit
   their Google account.
-
-toolbar and comments (`vercel.live`) are not allowed; if you want them on previews, add `https://vercel.live` to
-`script-src`, `connect-src`, `img-src` and `frame-src` for non-production builds only.
-
-**Check a deployment.** `curl -sI https://<site>/ | grep -i -E "content-security|x-frame|cross-origin|permissions|referrer"`
-(on a protected preview use `vercel curl`). After a release, sign in with Google once and view the home film.
-
-**Firestore rules.** `firestore.rules` denies all browser access to Firestore (the app uses the Admin SDK, which ignores
-rules). It must be published once by the owner: see "Firestore security rules" in `docs/going-live.md`.
