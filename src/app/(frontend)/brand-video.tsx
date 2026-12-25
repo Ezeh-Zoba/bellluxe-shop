@@ -1,24 +1,30 @@
 'use client'
 
 // Home-page film, shown after the "In the field" gallery.
-// The link comes from Admin → Settings → Home page video (settings.homeVideoUrl). With no link the film that ships with the site
-// (public/video/belluxe-film.mp4) is shown instead; the placeholder below only appears if that is ever unavailable.
+// The link comes from Admin → Settings → Home page video (settings.homeVideoUrl); with none set, the film that ships
+// with the site (public/video/belluxe-film.mp4) plays.
 //
-// The page shows a wide cinematic tile (a poster with a play button), never the embed itself: embeds from YouTube,
-// Vimeo and Instagram carry their own bars, names and scrollbars that cannot be styled. Pressing the tile opens the
-// film in a theatre view sized to fit the screen, and only then is anything from the video host loaded.
-// A video file shows a silent preview of the film itself on the tile; YouTube shows its own thumbnail; Instagram and
-// Vimeo hide their pictures from us, so they get a branded poster.
+// The film plays right here on the page, in a frame with the same shape as the video itself (a 9:16 clip gets a tall
+// frame, a 16:9 clip a wide one), never stretched or letterboxed and never opened in a bigger view. Until it is played
+// the frame shows the first picture of the film with a play button and a gentle hover zoom, like the gallery. A video
+// file plays in place with its own controls. YouTube, Vimeo and Instagram links show a poster first and only load the
+// host's player once someone presses play.
 import Link from 'next/link'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useRef, useState } from 'react'
 import { BrandMark } from '@/components/brand-logo'
 import { outline, pageWidth } from '@/components/ui'
 import { useSession } from '@/components/use-session'
-import { parseVideoUrl, type VideoEmbed } from '@/lib/video-embed'
+import { DEFAULT_HOME_VIDEO, DEFAULT_HOME_VIDEO_RATIO, parseVideoUrl, type VideoEmbed } from '@/lib/video-embed'
 import { SectionHead } from './section-head'
 
 const youtubeId = (src: string) => /\/embed\/([\w-]{11})/.exec(src)?.[1] ?? null
+
+/** Width ÷ height of the picture, known up front for embeds and for the film that ships with the site. */
+function knownRatio(video: VideoEmbed): number | null {
+  if (video.kind === 'file') return video.src === DEFAULT_HOME_VIDEO ? DEFAULT_HOME_VIDEO_RATIO : null // other files report theirs once loaded
+  if (video.host === 'instagram') return 0.46 // the shape of Instagram's reel frame
+  return video.portrait ? 9 / 16 : 16 / 9
+}
 
 export function BrandVideo({ url, id = 'film', eyebrow = 'The Film', title = 'Watch the story', text = 'A short look behind the stripes, from the Belluxe Studios shoot.', index }: {
   index?: string
@@ -31,109 +37,82 @@ export function BrandVideo({ url, id = 'film', eyebrow = 'The Film', title = 'Wa
   const session = useSession()
   const video = parseVideoUrl(url)
   const isAdmin = session?.signedIn === true && session.role === 'admin'
-  const [open, setOpen] = useState(false)
-  const opener = useRef<HTMLButtonElement>(null)
-  const close = useCallback(() => { setOpen(false); opener.current?.focus() }, [])
+  const [measured, setMeasured] = useState<number | null>(null)
   if (!video && !isAdmin) return null
 
+  const ratio = (video && (knownRatio(video) ?? measured)) || 16 / 9
+  const portrait = ratio < 0.9
+
+  const heading = <SectionHead className="max-w-xl" index={index} eyebrow={eyebrow} id={`${id}-title`} title={title}>
+    <p className="mt-4 text-sm leading-relaxed text-muted sm:text-base">{text}</p>
+    {portrait && <Link href="/shop" className={`${outline} mt-7`}>Shop the pieces</Link>}
+  </SectionHead>
+
   return <section id={id} aria-labelledby={`${id}-title`} className={`${pageWidth} py-12 sm:py-20`}>
-    <SectionHead className="mb-6 max-w-xl sm:mb-10" index={index} eyebrow={eyebrow} id={`${id}-title`} title={title}>
-      <p className="mt-4 text-sm leading-relaxed text-muted sm:text-base">{text}</p>
-    </SectionHead>
-
-    {!video && <div className="rounded-3xl border border-dashed border-line bg-panel p-8 text-center sm:p-12">
-      <p className="font-display text-sm uppercase tracking-[.14em]">Video not set yet</p>
-      <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted">Only you can see this note because you are signed in as an admin. Paste a YouTube, Vimeo or Instagram reel link, or an .mp4 link, and the clip shows here for everyone.</p>
-      <Link href="/admin/settings" className={`${outline} mt-6`}>Add the video in Settings</Link>
+    {!video ? <>
+      <div className="mb-6 sm:mb-10">{heading}</div>
+      <div className="rounded-3xl border border-dashed border-line bg-panel p-8 text-center sm:p-12">
+        <p className="font-display text-sm uppercase tracking-[.14em]">Video not set yet</p>
+        <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted">Only you can see this note because you are signed in as an admin. Paste a YouTube, Vimeo or Instagram reel link, or an .mp4 link, and the clip shows here for everyone.</p>
+        <Link href="/admin/settings" className={`${outline} mt-6`}>Add the video in Settings</Link>
+      </div>
+    </> : <div className={portrait ? 'grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-20' : 'grid gap-6 sm:gap-10'}>
+      {heading}
+      <Player video={video} ratio={ratio} title={title} onRatio={setMeasured} center={!portrait} />
     </div>}
-
-    {video && <>
-      <button ref={opener} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`Play the film: ${title}`}
-        className="group relative block aspect-[4/5] w-full overflow-hidden rounded-3xl bg-brand text-left text-white shadow-[0_30px_60px_-30px_rgba(0,0,0,.55)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-ink sm:aspect-[16/9] lg:aspect-[21/9]">
-        <Poster video={video} />
-        {/* Shade for the label, deepening on hover so the play button becomes the focus. */}
-        <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/20 transition-colors duration-500 group-hover:from-black/80 group-hover:via-black/25 group-focus-visible:from-black/80" />
-        <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
-          <span className="grid size-20 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/50 backdrop-blur-md transition-all duration-500 ease-[cubic-bezier(.22,.8,.24,1)] group-hover:scale-110 group-hover:bg-white group-hover:text-brand group-focus-visible:scale-110 group-focus-visible:bg-white group-focus-visible:text-brand motion-reduce:transition-none sm:size-24">
-            <svg viewBox="0 0 24 24" className="ml-1 size-8 sm:size-9" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" /></svg>
-          </span>
-        </span>
-        <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-5 sm:p-8">
-          <span><span className="block font-display text-xs uppercase tracking-[.2em] text-white/75">{eyebrow}</span><span className="mt-1 block font-editorial text-2xl leading-tight sm:text-4xl">{title}</span></span>
-          <span className="hidden shrink-0 rounded-full border border-white/40 px-4 py-2 text-xs uppercase tracking-[.16em] backdrop-blur-sm transition-colors group-hover:bg-white group-hover:text-brand sm:inline-block">Play film</span>
-        </span>
-      </button>
-      {open && <Theatre video={video} title={title} onClose={close} />}
-    </>}
   </section>
 }
 
-/** What fills the tile before anyone presses play. */
-function Poster({ video }: { video: VideoEmbed }) {
-  const zoom = 'absolute inset-0 size-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(.22,.8,.24,1)] group-hover:scale-[1.06] group-focus-visible:scale-[1.06] motion-reduce:transition-none'
-  const ref = useRef<HTMLVideoElement>(null)
-  const [thumb, setThumb] = useState<'maxresdefault' | 'hqdefault'>('maxresdefault')
-
-  if (video.kind === 'file') {
-    // A silent loop of the film itself, on while the pointer is over the tile (touch screens keep the first frame).
-    return <video ref={ref} className={zoom} src={`${video.src}#t=0.1`} muted loop playsInline preload="metadata" aria-hidden="true" tabIndex={-1}
-      onMouseEnter={() => { void ref.current?.play().catch(() => {}) }} onMouseLeave={() => { ref.current?.pause() }} />
-  }
-  const yt = video.host === 'youtube' ? youtubeId(video.src) : null
-  if (yt) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={`https://i.ytimg.com/vi/${yt}/${thumb}.jpg`} alt="" className={zoom} loading="lazy" onError={() => setThumb('hqdefault')} />
-  }
-  // Instagram and Vimeo do not give a picture without an account key, so the tile wears the brand instead.
-  return <span aria-hidden="true" className="absolute inset-0 overflow-hidden bg-[radial-gradient(120%_120%_at_20%_10%,#4a5f9a_0%,#334678_45%,#1c2748_100%)]">
-    <span className="absolute -right-10 top-1/2 -translate-y-1/2 opacity-15 transition-transform duration-[900ms] ease-[cubic-bezier(.22,.8,.24,1)] group-hover:scale-110 motion-reduce:transition-none"><BrandMark className="size-[28rem] max-w-none brightness-0 invert" /></span>
-  </span>
+/** The frame, sized to the video's own shape and never taller than the screen. */
+function Player({ video, ratio, title, onRatio, center }: { video: VideoEmbed; ratio: number; title: string; onRatio: (r: number) => void; center: boolean }) {
+  // The width is worked out from the screen, not from the column (a percentage would collapse inside the auto-width column beside the heading).
+  const frame = { aspectRatio: String(ratio), width: `min(calc(100vw - 2.5rem), calc(84svh * ${ratio}))` }
+  return <div className={`relative overflow-hidden rounded-3xl bg-black shadow-[0_30px_60px_-30px_rgba(0,0,0,.55)] max-w-full max-lg:mx-auto ${center ? 'mx-auto' : 'lg:mx-0'}`} style={frame}>
+    {video.kind === 'file' ? <FilePlayer src={video.src} title={title} onRatio={onRatio} /> : <EmbedPlayer video={video} title={title} />}
+  </div>
 }
 
-/** The film, large, in a dark layer over the page. The video host is only contacted once this is open. */
-function Theatre({ video, title, onClose }: { video: VideoEmbed; title: string; onClose: () => void }) {
-  const panel = useRef<HTMLDivElement>(null)
+const playButton = 'grid size-20 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/50 backdrop-blur-md transition-all duration-500 ease-[cubic-bezier(.22,.8,.24,1)] group-hover:scale-110 group-hover:bg-white group-hover:text-brand group-focus-visible:scale-110 group-focus-visible:bg-white group-focus-visible:text-brand motion-reduce:transition-none sm:size-24'
+const playIcon = <svg viewBox="0 0 24 24" className="ml-1 size-8 sm:size-9" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" /></svg>
 
-  useEffect(() => {
-    const els = () => Array.from(panel.current?.querySelectorAll<HTMLElement>('button, a[href], iframe, video') ?? [])
-    panel.current?.querySelector<HTMLElement>('button')?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); onClose(); return }
-      if (e.key !== 'Tab') return
-      const list = els()
-      if (!list.length) return
-      const first = list[0], last = list[list.length - 1]
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', onKey)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = overflow }
-  }, [onClose])
+/** A video file: its first picture until played, then the file itself with native controls, all in place. */
+function FilePlayer({ src, title, onRatio }: { src: string; title: string; onRatio: (r: number) => void }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const [started, setStarted] = useState(false)
+  const play = () => { setStarted(true); void ref.current?.play().catch(() => setStarted(false)) }
+  return <div className="group absolute inset-0">
+    <video ref={ref} src={`${src}#t=0.1`} playsInline preload="metadata" controls={started} aria-label={title}
+      className={`absolute inset-0 size-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(.22,.8,.24,1)] motion-reduce:transition-none ${started ? '' : 'group-hover:scale-[1.04]'}`}
+      onLoadedMetadata={e => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) onRatio(v.videoWidth / v.videoHeight) }}
+      onEnded={() => { setStarted(false); if (ref.current) ref.current.currentTime = 0.1 }}>
+      <p className="p-6 text-sm text-white">Your browser cannot play this video. <a className="underline" href={src}>Open the video file</a>.</p>
+    </video>
+    {!started && <button type="button" onClick={play} aria-label={`Play the film: ${title}`} className="absolute inset-0 grid place-items-center bg-gradient-to-t from-black/60 via-transparent to-black/10 transition-colors duration-500 hover:from-black/70 focus-visible:outline-2 focus-visible:outline-offset-[-6px] focus-visible:outline-white">
+      <span className={playButton}>{playIcon}</span>
+    </button>}
+  </div>
+}
 
-  const portrait = video.kind === 'iframe' && video.portrait
-  const instagram = video.kind === 'iframe' && video.host === 'instagram'
-  // Autoplay where the host allows it (not Instagram). Opening the film was the shopper's own tap.
-  const src = video.kind === 'iframe' && !instagram ? `${video.src}${video.src.includes('?') ? '&' : '?'}autoplay=1` : video.kind === 'iframe' ? video.src : ''
-
-  return createPortal(
-    <div className="fixed inset-0 z-[80] grid place-items-center bg-black/90 p-3 backdrop-blur-sm sm:p-8" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div ref={panel} role="dialog" aria-modal="true" aria-label={title} className="relative flex max-h-full w-full justify-center">
-        <button type="button" onClick={onClose} aria-label="Close the film" className="fixed right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/30 backdrop-blur-md transition-colors hover:bg-white hover:text-black sm:right-6 sm:top-6 sm:size-12">
-          <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-        </button>
-        {video.kind === 'file' && <video className="max-h-[82vh] w-full max-w-6xl rounded-2xl bg-black shadow-2xl" src={video.src} controls autoPlay playsInline aria-label={title}>
-          <p className="p-6 text-sm text-white">Your browser cannot play this video. <a className="underline" href={video.src}>Open the video file</a>.</p>
-        </video>}
-        {video.kind === 'iframe' && (portrait
-          // Sized by height so the whole embed fits the screen with nothing to scroll (0.46 is the shape of Instagram's reel frame).
-          ? <iframe src={src} title={video.title} allow="encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="block h-[min(86dvh,900px)] max-w-full rounded-2xl border-0 bg-white shadow-2xl" style={{ aspectRatio: '0.46' }} scrolling="no" />
-          : <iframe src={src} title={video.title} allow="accelerometer; autoplay; encrypted-media; fullscreen; gyroscope; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="block aspect-video w-full max-w-6xl rounded-2xl border-0 bg-black shadow-2xl" />)}
-      </div>
-    </div>,
-    document.body,
-  )
+/** YouTube, Vimeo or Instagram: a poster with a play button; the host's player is only loaded on press. */
+function EmbedPlayer({ video, title }: { video: Extract<VideoEmbed, { kind: 'iframe' }>; title: string }) {
+  const [started, setStarted] = useState(false)
+  const [thumb, setThumb] = useState<'maxresdefault' | 'hqdefault'>('maxresdefault')
+  const yt = video.host === 'youtube' ? youtubeId(video.src) : null
+  const zoom = 'absolute inset-0 size-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(.22,.8,.24,1)] group-hover:scale-[1.06] group-focus-visible:scale-[1.06] motion-reduce:transition-none'
+  if (started) {
+    const src = video.host === 'instagram' ? video.src : `${video.src}${video.src.includes('?') ? '&' : '?'}autoplay=1`
+    return <iframe src={src} title={video.title} allow="accelerometer; autoplay; encrypted-media; fullscreen; gyroscope; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" scrolling="no" className="absolute inset-0 size-full border-0 bg-black" />
+  }
+  return <button type="button" onClick={() => setStarted(true)} aria-label={`Play the film: ${title}`} className="group absolute inset-0 block text-left focus-visible:outline-2 focus-visible:outline-offset-[-6px] focus-visible:outline-white">
+    {yt
+      // eslint-disable-next-line @next/next/no-img-element
+      ? <img src={`https://i.ytimg.com/vi/${yt}/${thumb}.jpg`} alt="" className={zoom} loading="lazy" onError={() => setThumb('hqdefault')} />
+      // Instagram and Vimeo give no picture without an account key, so the frame wears the brand instead.
+      : <span aria-hidden="true" className="absolute inset-0 overflow-hidden bg-[radial-gradient(120%_120%_at_20%_10%,#4a5f9a_0%,#334678_45%,#1c2748_100%)]">
+        <span className="absolute -right-10 top-1/2 -translate-y-1/2 opacity-15 transition-transform duration-[900ms] ease-[cubic-bezier(.22,.8,.24,1)] group-hover:scale-110 motion-reduce:transition-none"><BrandMark className="size-[28rem] max-w-none brightness-0 invert" /></span>
+      </span>}
+    <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-gradient-to-t from-black/60 via-transparent to-black/10 transition-colors duration-500 group-hover:from-black/70"><span className={playButton}>{playIcon}</span></span>
+  </button>
 }
 
 export default BrandVideo

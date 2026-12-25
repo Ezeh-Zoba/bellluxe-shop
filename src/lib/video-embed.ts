@@ -4,6 +4,8 @@
 
 /** The Belluxe film shipped with the site (public/video). Used on the home page until a different link is set in Admin > Settings. */
 export const DEFAULT_HOME_VIDEO = '/video/belluxe-film.mp4'
+/** Width ÷ height of that file (720 × 1280, a phone-shaped film), so its frame is the right shape before it has loaded. */
+export const DEFAULT_HOME_VIDEO_RATIO = 720 / 1280
 
 export type VideoEmbed =
   | { kind: 'iframe'; src: string; title: string; portrait: boolean; host: 'youtube' | 'vimeo' | 'instagram' }
