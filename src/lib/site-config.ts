@@ -13,5 +13,5 @@ export const siteConfig = {
    * everything and every page carries `noindex, nofollow`. Set it to `true` (and deploy) when the store is ready to be found
    * on Google. Vercel already keeps preview deployments out of search results on its own.
    */
-  allowSearchIndexing: false,
+  allowSearchIndexing: true,
 } as const
