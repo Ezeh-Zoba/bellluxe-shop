@@ -170,8 +170,9 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-ink' : 'bg-line'}`}><span className={`absolute top-1 left-1 size-5 rounded-full bg-paper transition-transform ${on ? 'translate-x-5' : ''}`} /></button>
 }
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-3xl border border-line bg-paper ${className}`}>{children}</div>
+/** `accent` adds the brand-blue edge along the top that marks a main section (tables, overview panels). */
+export function Card({ children, className = '', accent = false }: { children: ReactNode; className?: string; accent?: boolean }) {
+  return <div className={`${accent ? 'relative ' : ''}rounded-3xl border border-line bg-paper ${className}`}>{accent && <span aria-hidden="true" className="pointer-events-none absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-brand" />}{children}</div>
 }
 /* ---------- Section cards (Settings, Markets) ---------- */
 const GLYPHS = {
@@ -185,6 +186,14 @@ const GLYPHS = {
   globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z" /></>,
   grid: <><rect x="3" y="3" width="7.5" height="7.5" rx="1.5" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" /></>,
   plus: <><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>,
+  home: <><path d="M4 11l8-7 8 7M6 10v10h12V10" /><path d="M10 20v-5h4v5" /></>,
+  box: <><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></>,
+  bag: <><path d="M5 8h14l-1 12H6z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
+  layers: <><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 13l9 5 9-5" /></>,
+  user: <><circle cx="12" cy="8" r="3.6" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" /></>,
+  chat: <><path d="M4 5h16v11H9l-5 4z" /></>,
+  look: <><path d="M12 6a2 2 0 1 1 2 2c-1 .4-2 1-2 2v1" /><path d="M12 11l9 6.5H3z" /></>,
+  cog: <><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" /></>,
 } satisfies Record<string, ReactNode>
 export type GlyphName = keyof typeof GLYPHS
 
@@ -411,8 +420,12 @@ export function FilterSummary({ shown, total, active, onClear }: { shown: number
 }
 
 /* ---------- Layout pieces ---------- */
-export function PageHead({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
-  return <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><h1 className="font-editorial text-3xl leading-none sm:text-5xl">{title}</h1>{sub && <p className="mt-2 text-muted">{sub}</p>}</div><div className="flex flex-wrap gap-2">{children}</div></div>
+/** The icon each admin page shows beside its title, found from the title so every page gets one. */
+const PAGE_ICON: Record<string, GlyphName> = { Products: 'box', Orders: 'bag', Inventory: 'layers', Customers: 'user', Messages: 'chat', Collections: 'grid', Looks: 'look', Markets: 'globe', Newsletter: 'mail', Settings: 'cog', Subscribers: 'user', 'Discount codes': 'tag' }
+
+export function PageHead({ title, sub, icon, children }: { title: string; sub?: string; icon?: GlyphName; children?: ReactNode }) {
+  const glyph = icon ?? PAGE_ICON[title]
+  return <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div className="flex min-w-0 items-center gap-4">{glyph && <span className="max-sm:hidden"><IconTile name={glyph} /></span>}<div className="min-w-0"><h1 className="font-editorial text-3xl leading-none sm:text-5xl">{title}</h1>{sub && <p className="mt-2 text-muted">{sub}</p>}</div></div><div className="flex flex-wrap gap-2">{children}</div></div>
 }
 export function Thumb({ src, alt = '' }: { src?: string; alt?: string }) {
   return <span className="cutout relative block size-12 shrink-0 overflow-hidden rounded-xl bg-[#eeece6]">{src && <img src={src} alt={alt} className="size-full object-contain" />}</span>
@@ -433,7 +446,7 @@ export function DataTable({ head, rows, empty, minWidth = 600, grow = 0 }: { hea
   const hasActions = head.length > 0 && head[head.length - 1] === ''
   // A row may bring its own dense `mobile` layout; then phones get a plain list of those and the table is desktop only.
   const custom = rows.some(r => r.mobile)
-  return <Card className="overflow-hidden">{rows.length === 0 ? (empty ?? <Empty title="Nothing here yet" body="No results match your filters." />) : <>
+  return <Card accent className="overflow-hidden">{rows.length === 0 ? (empty ?? <Empty title="Nothing here yet" body="No results match your filters." />) : <>
     {custom && <ul className="divide-y divide-line sm:hidden">{rows.map(r => <li key={r.key} className={r.className}>{r.mobile}</li>)}</ul>}
     <div className={`overflow-x-auto ${custom ? 'max-sm:hidden' : ''}`}><table className="w-full text-left text-sm max-sm:block sm:min-w-[var(--table-min)]" style={{ '--table-min': `${minWidth}px` } as CSSProperties}>
       <thead className="max-sm:sr-only"><tr className="border-b border-line bg-panel/60 text-xs uppercase tracking-wider text-muted">{head.map(h => <th key={h || 'actions'} scope="col" className="px-3.5 py-3 font-normal whitespace-nowrap">{h || <span className="sr-only">Actions</span>}</th>)}</tr></thead>

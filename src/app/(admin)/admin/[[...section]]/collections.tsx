@@ -8,7 +8,7 @@ import { uniqueSlug, type CollectionInput, type ProductLite } from '../../_lib/s
 import { createCollectionAction, deleteCollectionAction, setCollectionProductsAction, updateCollectionAction } from './actions'
 import { SubmitButton } from '@/components/spinner'
 import ImageUpload from './image-upload'
-import { Badge, btn, btnPrimary, Card, Confirm, Empty, Field, fieldClass, Notice, nm, PageHead, Sheet, Switch, Thumb, useAction, useToast } from './ui'
+import { Badge, btn, btnPrimary, Card, Confirm, Empty, Field, fieldClass, Notice, nm, PageHead, Sheet, Switch, Thumb, useAction, useToast, SummaryStrip } from './ui'
 
 export default function Collections({ campaigns, products }: { campaigns: Campaign[]; products: ProductLite[] }) {
   const { run, pending } = useAction()
@@ -20,6 +20,11 @@ export default function Collections({ campaigns, products }: { campaigns: Campai
     <PageHead title="Collections" sub="Group products into campaigns and edits. Changes show on the store straight away.">
       <button type="button" className={btnPrimary} onClick={() => setForm('new')}>+ New collection</button>
     </PageHead>
+    <SummaryStrip items={[
+      { label: 'Collections', value: String(campaigns.length) },
+      { label: 'On the home page', value: String(campaigns.filter(c => c.hero).length), tone: campaigns.some(c => c.hero) ? 'on' : 'off' },
+      { label: 'Products to group', value: String(products.length) },
+    ]} />
     {campaigns.length === 0
       ? <Card><Empty title="No collections yet" body="Create a collection, give it a title (its link is made automatically) and tick the products to include. You can also set a product’s collection from the product form." action={<button type="button" className={btnPrimary} onClick={() => setForm('new')}>+ New collection</button>} /></Card>
       : <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] sm:gap-4">{campaigns.map(c => {

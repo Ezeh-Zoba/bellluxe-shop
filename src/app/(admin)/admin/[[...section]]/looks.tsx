@@ -9,7 +9,7 @@ import type { Look } from '@/lib/types'
 import { money, uniqueSlug, type LookInput, type ProductLite } from '../../_lib/shared'
 import { createLookAction, deleteLookAction, moveLookAction, updateLookAction } from './actions'
 import ImageUpload from './image-upload'
-import { Badge, btn, btnPrimary, btnSmall, Card, Confirm, Empty, Field, fieldClass, Notice, nm, PageHead, Sheet, Switch, Thumb, useAction, useToast } from './ui'
+import { Badge, btn, btnPrimary, btnSmall, Card, Confirm, Empty, Field, fieldClass, Notice, nm, PageHead, Sheet, Switch, Thumb, useAction, useToast, SummaryStrip } from './ui'
 
 export default function Looks({ looks, products }: { looks: Look[]; products: ProductLite[] }) {
   const { run, pending } = useAction()
@@ -22,6 +22,11 @@ export default function Looks({ looks, products }: { looks: Look[]; products: Pr
     <PageHead title="Looks" sub="Build outfits from your existing products. They appear on the Lookbook page, and customers can shop each piece. Changes show on the store straight away.">
       <button type="button" className={btnPrimary} onClick={() => setForm('new')}>+ New look</button>
     </PageHead>
+    <SummaryStrip items={[
+      { label: 'Looks', value: String(looks.length) },
+      { label: 'Published', value: String(looks.filter(l => l.published).length), tone: 'on' },
+      { label: 'Hidden', value: String(looks.filter(l => !l.published).length), tone: looks.some(l => !l.published) ? 'warn' : 'off' },
+    ]} />
     {looks.length === 0
       ? <Card><Empty title="No looks yet" body="Create a look, give it a title and choose two or more products. Prices, sizes and stock are taken from the product, so there is nothing to keep in sync." action={<button type="button" className={btnPrimary} onClick={() => setForm('new')}>+ New look</button>} /></Card>
       : <div className="grid gap-3 sm:gap-4">{looks.map((l, i) => {

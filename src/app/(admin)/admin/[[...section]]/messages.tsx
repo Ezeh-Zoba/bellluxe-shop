@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import { fmtDate, fmtDateTime, type MessageRow } from '../../_lib/shared'
 import { markAllMessagesReadAction, setMessageReadAction } from './marketing-actions'
-import { Avatar, btn, btnPrimary, Chips, DataTable, Empty, FilterSummary, nm, PageHead, SearchBox, Sheet, Toolbar, useAction } from './ui'
+import { Avatar, btn, btnPrimary, Chips, DataTable, Empty, FilterSummary, nm, PageHead, SearchBox, Sheet, Toolbar, useAction, SummaryStrip } from './ui'
 
 type Filter = 'all' | 'unread'
 const SAFE_EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/
@@ -36,6 +36,11 @@ export default function Messages({ messages, initialQuery }: { messages: Message
     <PageHead title="Messages" sub={unread > 0 ? `${unread} unread. Messages sent from the Contact page appear here.` : 'Messages sent from the Contact page appear here.'}>
       {unread > 0 && <button type="button" className={btn} disabled={pending} onClick={() => run(() => markAllMessagesReadAction(), r => `${r.count} message${r.count === 1 ? '' : 's'} marked as read`)}>Mark all as read</button>}
     </PageHead>
+    <SummaryStrip items={[
+      { label: 'Messages', value: String(messages.length) },
+      { label: 'Unread', value: String(unread), tone: unread > 0 ? 'warn' : 'on' },
+      { label: 'Read', value: String(messages.length - unread) },
+    ]} />
     <Toolbar
       tabs={<Chips label="Filter messages" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: messages.length }, { v: 'unread', n: 'Unread', count: unread }]} />}
       search={<SearchBox value={q} onChange={setQ} label="Search messages" />} />

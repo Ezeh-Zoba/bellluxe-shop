@@ -9,7 +9,7 @@ import { enabledAbroad } from '@/lib/pricing/parse'
 import { DEFAULT_CATEGORIES, money, productStatus, stockState } from '../../_lib/shared'
 import { deleteProductAction, patchProductAction } from './actions'
 import ProductForm from './product-form'
-import { Badge, btnPrimary, Chips, Confirm, DataTable, Empty, FilterSummary, nm, PageHead, SearchBox, Select, Thumb, Toolbar, useAction } from './ui'
+import { Badge, btnPrimary, Chips, Confirm, DataTable, Empty, FilterSummary, nm, PageHead, SearchBox, Select, Thumb, Toolbar, useAction, SummaryStrip } from './ui'
 
 type Filter = 'all' | 'available' | 'archive' | 'featured' | 'missing'
 type Sort = 'newest' | 'name' | 'price-high' | 'price-low' | 'stock-low'
@@ -54,6 +54,12 @@ export default function Products({ products, collections, markets, initialEdit, 
     <PageHead title="Products" sub={`${products.length} product${products.length === 1 ? '' : 's'} in the catalogue. Changes show on the store straight away.`}>
       <button type="button" className={btnPrimary} onClick={() => setForm({ product: null, template: null })}>+ Add product</button>
     </PageHead>
+    <SummaryStrip items={[
+      { label: 'In the catalogue', value: String(products.length) },
+      { label: 'On sale', value: String(products.filter(p => p.availability === 'available').length), tone: 'on' },
+      { label: 'Sold out', value: String(products.filter(p => p.availability === 'available' && stockState(p.stock) === 'sold-out').length), tone: products.some(p => p.availability === 'available' && stockState(p.stock) === 'sold-out') ? 'warn' : 'off' },
+      { label: 'Archived', value: String(products.filter(p => p.availability === 'archive').length) },
+    ]} />
     <Toolbar
       tabs={<Chips label="Filter products" value={filter} onChange={setFilter} options={[{ v: 'all', n: 'All', count: counts.all }, { v: 'available', n: 'On sale', count: counts.available }, { v: 'archive', n: 'Archive', count: counts.archive }, { v: 'featured', n: 'Featured', count: counts.featured }, ...(abroad.length ? [{ v: 'missing' as Filter, n: 'Missing a price abroad', count: counts.missing }] : [])]} />}
       search={<SearchBox value={q} onChange={setQ} label="Search products" />}>

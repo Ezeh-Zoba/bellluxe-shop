@@ -50,7 +50,7 @@ export default function Overview({ stats, recent, drafts, unread, unpaid, editio
   ]
 
   return <>
-    <PageHead title={greeting} sub="Here is what needs you today, and how the store is doing.">
+    <PageHead icon="home" title={greeting} sub="Here is what needs you today, and how the store is doing.">
       <Link href="/admin/products?edit=new" className={btn}>Add product</Link><Link href="/admin/newsletter" className={btnPrimary}>New email blast</Link>
     </PageHead>
 
@@ -69,19 +69,19 @@ export default function Overview({ stats, recent, drafts, unread, unpaid, editio
     </div>
 
     <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <Card className="flex min-w-0 flex-col p-5 sm:p-6"><h2 className="font-editorial text-2xl">Revenue, last 30 days</h2><div className="mt-4 flex flex-1 flex-col"><RevenueBars daily={stats.daily} /></div></Card>
-      <Card className="p-5 sm:p-6"><h2 className="font-editorial text-2xl">Orders by status</h2><div className="mt-4"><StatusMix byStatus={stats.byStatus} /></div></Card>
+      <Card accent className="flex min-w-0 flex-col p-5 sm:p-6"><h2 className="font-editorial text-2xl">Revenue, last 30 days</h2><div className="mt-4 flex flex-1 flex-col"><RevenueBars daily={stats.daily} /></div></Card>
+      <Card accent className="p-5 sm:p-6"><h2 className="font-editorial text-2xl">Orders by status</h2><div className="mt-4"><StatusMix byStatus={stats.byStatus} /></div></Card>
     </div>
 
     <div className={`mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-4 ${stats.lowStock.length > 0 ? 'lg:grid-cols-2' : ''}`}>
-      <Card className="min-w-0 p-5 sm:p-6"><h2 className="font-editorial text-2xl">Top products</h2>
+      <Card accent className="min-w-0 p-5 sm:p-6"><h2 className="font-editorial text-2xl">Top products</h2>
         {stats.topProducts.length === 0 ? <Empty title="No sales yet" body="Best sellers appear here once orders are paid." /> :
           <ol className="mt-3 divide-y divide-line">{stats.topProducts.map((p, i) => <li key={p.slug} className="flex items-center gap-3 py-3">
             <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-panel text-xs">{i + 1}</span>
             <div className="min-w-0 flex-1"><Link href={`/admin/products?edit=${encodeURIComponent(p.slug)}`} className="block truncate font-semibold underline-offset-4 hover:underline" style={nm}>{p.name}</Link><p className="text-sm text-muted" style={nm}>{editions[p.slug] ? `${editions[p.slug]} · ` : ''}{p.units} unit{p.units === 1 ? '' : 's'} sold</p></div>
             <span className="text-sm">{money(p.revenue)}</span></li>)}</ol>}
       </Card>
-      {stats.lowStock.length > 0 && <Card className="min-w-0 p-5 sm:p-6"><div className="flex items-center justify-between gap-3"><h2 className="font-editorial text-2xl">Low stock</h2><Link href="/admin/inventory" className="text-sm underline underline-offset-4">Open inventory</Link></div>
+      {stats.lowStock.length > 0 && <Card accent className="min-w-0 p-5 sm:p-6"><div className="flex items-center justify-between gap-3"><h2 className="font-editorial text-2xl">Low stock</h2><Link href="/admin/inventory" className="text-sm underline underline-offset-4">Open inventory</Link></div>
         <ul className="mt-2 divide-y divide-line">{stats.lowStock.map(p => <li key={p.slug} className="flex items-center gap-3 py-2.5">
           <span className="min-w-0 flex-1 font-semibold" style={nm}>{p.name}{editions[p.slug] && <span className="block text-sm font-normal text-muted">{editions[p.slug]}</span>}</span>
           <span className="flex shrink-0 flex-col items-end gap-1"><Badge>{p.stock <= 0 ? 'Sold out' : 'Low stock'}</Badge><span className="text-xs text-muted" style={nm}>{p.stock <= 0 ? '0 left' : `${p.stock} left`}</span></span></li>)}</ul>
@@ -89,7 +89,7 @@ export default function Overview({ stats, recent, drafts, unread, unpaid, editio
       </Card>}
     </div>
 
-    <Card className="mt-4 overflow-hidden"><div className="flex items-center justify-between px-5 py-4 sm:px-6"><h2 className="font-editorial text-2xl">Recent orders</h2><Link href="/admin/orders" className="text-sm underline underline-offset-4">View all</Link></div>
+    <Card accent className="mt-4 overflow-hidden"><div className="flex items-center justify-between px-5 py-4 sm:px-6"><h2 className="font-editorial text-2xl">Recent orders</h2><Link href="/admin/orders" className="text-sm underline underline-offset-4">View all</Link></div>
       {recent.length === 0 ? <div className="border-t border-line"><Empty title="No orders yet" body="Orders show up here as soon as a customer starts checking out." /></div> :
         <ul className="divide-y divide-line border-t border-line">{recent.map(o => <li key={o.id}><Link href={`/admin/orders?open=${encodeURIComponent(o.id)}`} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-panel/60 sm:gap-4 sm:px-6">
           <Avatar name={o.name} />

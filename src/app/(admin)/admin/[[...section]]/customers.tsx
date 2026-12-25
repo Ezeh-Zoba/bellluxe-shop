@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import ActionMenu from '@/components/action-menu'
 import { fmtDate, money, statusLabel, type CustomerRow } from '../../_lib/shared'
-import { Avatar, Badge, Block, btnPrimary, DataTable, Empty, nm, PageHead, Row, FilterSummary, SearchBox, Sheet, Toolbar, useCopy } from './ui'
+import { Avatar, Badge, Block, btnPrimary, DataTable, Empty, nm, PageHead, Row, FilterSummary, SearchBox, Sheet, Toolbar, useCopy, SummaryStrip } from './ui'
 
 export default function Customers({ customers, initialQuery }: { customers: CustomerRow[]; initialQuery?: string }) {
   const copy = useCopy()
@@ -20,6 +20,12 @@ export default function Customers({ customers, initialQuery }: { customers: Cust
 
   return <>
     <PageHead title="Customers" sub={`${customers.length} customer${customers.length === 1 ? '' : 's'} with an account, biggest spenders first.`} />
+    <SummaryStrip items={[
+      { label: 'Customers', value: String(customers.length) },
+      { label: 'Have ordered', value: String(customers.filter(c => c.orderCount > 0).length), tone: 'on' },
+      { label: 'Lifetime spend', value: money(customers.reduce((n, c) => n + c.lifetimeSpend, 0)) },
+      { label: 'Friends referred', value: String(customers.reduce((n, c) => n + c.referred, 0)) },
+    ]} />
     <Toolbar search={<SearchBox value={q} onChange={setQ} label="Search customers" />} />
     <FilterSummary shown={shown.length} total={customers.length} active={!!q.trim()} onClear={() => setQ('')} />
     <DataTable head={['Customer', 'Orders', 'Lifetime spend', 'Referrals', 'Offers and credit', '']} minWidth={640}

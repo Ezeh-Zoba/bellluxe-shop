@@ -9,7 +9,7 @@ import type { Fulfilment, Order, OrderStatus } from '@/lib/types'
 import { fmtDate, fmtDateTime, isAbandoned, money, ORDER_STATUSES, statusLabel } from '../../_lib/shared'
 import { SubmitButton } from '@/components/spinner'
 import { updateOrderStatusAction, updateTrackingAction } from './actions'
-import { Avatar, Badge, Block, btn, btnPrimary, btnSmall, Chips, Confirm, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, PageHead, Row, SearchBox, Select, Sheet, Thumb, Toolbar, useAction, useCopy, useToast } from './ui'
+import { Avatar, Badge, Block, btn, btnPrimary, btnSmall, Chips, Confirm, DataTable, Empty, Field, fieldClass, FilterSummary, Notice, nm, PageHead, Row, SearchBox, Select, Sheet, Thumb, Toolbar, useAction, useCopy, useToast, SummaryStrip } from './ui'
 
 const PAGE = 50
 type Range = 'all' | 'today' | '7d' | '30d'
@@ -75,6 +75,12 @@ export default function Orders({ orders, initialQuery, initialStatus, initialOpe
 
   return <>
     <PageHead title="Orders" sub="Open an order to see its items and move it from paid to shipped to delivered." />
+    <SummaryStrip items={[
+      { label: 'To pack', value: String(count('paid') + count('processing')), tone: count('paid') + count('processing') > 0 ? 'warn' : 'off' },
+      { label: 'On the way', value: String(count('shipped') + count('ready')) },
+      { label: 'Delivered', value: String(count('delivered')), tone: 'on' },
+      { label: 'Sales (paid orders)', value: money(orders.filter(o => !['pending', 'cancelled', 'refunded'].includes(o.status)).reduce((n, o) => n + o.total, 0)) },
+    ]} />
     {openId && !open && <div className="mb-4"><Notice tone="error">There is no order numbered {openId}. <button type="button" className="underline underline-offset-4" onClick={() => setOpenId(null)}>Dismiss</button></Notice></div>}
     <Toolbar
       tabs={<Chips label="Order status" value={filter} onChange={v => { setFilter(v); setLimit(PAGE) }}

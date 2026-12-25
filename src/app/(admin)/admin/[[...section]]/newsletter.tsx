@@ -8,7 +8,7 @@ import Discounts from './discounts'
 import Editor, { blankDraft, draftFrom, SentView, type Draft } from './newsletter-editor'
 import { deleteNewsletterAction } from './marketing-actions'
 import Subscribers from './subscribers'
-import { Badge, btnPrimary, Card, Confirm, Empty, nm, PageHead, useAction } from './ui'
+import { Badge, btnPrimary, Card, Confirm, Empty, nm, PageHead, useAction, SummaryStrip } from './ui'
 
 type Tab = 'campaigns' | 'compose' | 'subscribers' | 'discounts'
 
@@ -41,6 +41,12 @@ export default function Newsletter({ subscribers, newsletters, discounts, produc
 
   return <>
     <PageHead title="Newsletter" sub="Write emails, send them to your subscribers, and manage who is on the list." />
+    <SummaryStrip items={[
+      { label: 'Subscribed', value: String(subscribers.filter(s => !s.unsubscribed).length), tone: 'on' },
+      { label: 'Unsubscribed', value: String(subscribers.filter(s => s.unsubscribed).length) },
+      { label: 'Emails written', value: String(newsletters.length) },
+      { label: 'Unused discount codes', value: String(discounts.filter(d => !d.redeemed).length) },
+    ]} />
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Newsletter sections" onKeyDown={onKey} className="inline-flex max-w-full overflow-x-auto rounded-full bg-panel p-1">{tabs.map(t => <button key={t.v} id={`${uid}-${t.v}`} role="tab" type="button" aria-selected={tab === t.v} aria-controls={`${uid}-panel`} tabIndex={tab === t.v ? 0 : -1} onClick={() => setTab(t.v)}
