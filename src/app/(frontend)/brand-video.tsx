@@ -56,8 +56,8 @@ export function BrandVideo({ url, id = 'film', eyebrow = 'The Film', title = 'Wa
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted">Only you can see this note because you are signed in as an admin. Paste a YouTube, Vimeo or Instagram reel link, or an .mp4 link, and the clip shows here for everyone.</p>
         <Link href="/admin/settings" className={`${outline} mt-6`}>Add the video in Settings</Link>
       </div>
-    </> : <div className={portrait ? 'grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-20' : 'grid gap-6 sm:gap-10'}>
-      {heading}
+    </> : <div className={portrait ? 'grid items-center gap-8 lg:flex lg:gap-14' : 'grid gap-6 sm:gap-10'}>
+      {portrait ? <div className="lg:min-w-0 lg:flex-1">{heading}</div> : heading}
       <Player video={video} ratio={ratio} title={title} onRatio={setMeasured} center={!portrait} />
     </div>}
   </section>
@@ -65,14 +65,17 @@ export function BrandVideo({ url, id = 'film', eyebrow = 'The Film', title = 'Wa
 
 /**
  * The frame, sized to the video's own shape and never taller than the screen. A tall (portrait) video file is shown in full on
- * phones and tablets; on large screens its frame turns 4:5, wider and shorter, so it does not sit small in a wide page. The
- * picture is then trimmed a little at the top and bottom (kept toward the top, where faces are), and fullscreen shows all of it.
+ * phones and tablets; on large screens its frame turns shorter and wider (about 4:5 at rest) and slides open on hover, like the gallery pictures, so it
+ * does not sit small in a wide page. The picture is then trimmed a little at the top and bottom (kept toward the top, where faces are), and fullscreen shows all of it.
  */
 function Player({ video, ratio, title, onRatio, center }: { video: VideoEmbed; ratio: number; title: string; onRatio: (r: number) => void; center: boolean }) {
   // The width is worked out from the screen, not from the column (a percentage would collapse inside the auto-width column beside the heading).
   const frame = { aspectRatio: String(ratio), width: `min(calc(100vw - 2.5rem), calc(84svh * ${ratio}))` }
-  const wide = video.kind === 'file' && ratio < 0.9 // the large-screen 4:5 frame (classes below beat the inline shape on lg and up)
-  return <div className={`relative overflow-hidden rounded-3xl bg-black shadow-[0_30px_60px_-30px_rgba(0,0,0,.55)] max-w-full max-lg:mx-auto ${center ? 'mx-auto' : 'lg:mx-0'} ${wide ? 'lg:!aspect-[4/5] lg:!w-[min(46vw,calc(88svh*.8))]' : ''}`} style={frame}>
+  // A tall video file, on large screens: a frame of fixed height whose width slides open on hover, like the gallery pictures
+  // (the heading beside it gives way). It stays open while the film plays. The classes beat the inline shape on lg and up.
+  const wide = video.kind === 'file' && ratio < 0.9
+  const slide = 'lg:!aspect-auto lg:!w-auto lg:h-[min(80svh,680px)] lg:flex-[.8_1_0%] lg:min-w-0 lg:transition-[flex-grow] lg:duration-700 lg:ease-[cubic-bezier(.22,.8,.24,1)] lg:hover:grow-[1.9] lg:focus-within:grow-[1.9] lg:has-[video[controls]]:grow-[1.9] motion-reduce:lg:transition-none'
+  return <div className={`relative overflow-hidden rounded-3xl bg-black shadow-[0_30px_60px_-30px_rgba(0,0,0,.55)] max-w-full max-lg:mx-auto ${center ? 'mx-auto' : 'lg:mx-0'} ${wide ? slide : 'lg:shrink-0'}`} style={frame}>
     {video.kind === 'file' ? <FilePlayer src={video.src} title={title} onRatio={onRatio} /> : <EmbedPlayer video={video} title={title} />}
   </div>
 }

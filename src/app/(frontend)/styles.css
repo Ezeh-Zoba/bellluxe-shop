@@ -1,10 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Metal+Mania&family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&display=swap');
 @import "tailwindcss";
 
 @theme {
   --font-sans: 'Cormorant Garamond', Georgia, serif;
-  --font-display: 'Metal Mania', system-ui, sans-serif;
-  --font-editorial: 'Metal Mania', system-ui, sans-serif;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-editorial: 'Cormorant Garamond', Georgia, serif;
   --color-paper: var(--paper);
   --color-panel: var(--panel);
   --color-ink: var(--ink);
@@ -153,12 +153,13 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 [data-theme='dark'] .cutout { background-color: #eeece6; border-radius: 1rem; }
 @keyframes hero-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-/* Typography: Metal Mania for titles and labels (UPPERCASE), Cormorant Garamond for reading text. */
+/* Typography: Cormorant Garamond throughout (the face of the "Beyond the garment." headline). Titles, labels, buttons and product names are
+   UPPERCASE, set heavier and a little more open so the thin strokes stay readable; reading text keeps normal case at medium weight. */
 html { font-size: 112.5%; }
 body { font-family: var(--font-sans); font-weight: 500; }
 h1, h2, h3, h4, h5, h6, .font-editorial, .font-display, [class*='font-bold'], [class*='font-semibold'], button, summary, th, legend, label, caption,
 header nav a, nav[aria-label='Mobile navigation'] a, nav[aria-label='Admin'] a {
-  font-family: var(--font-display); font-weight: 400; font-synthesis: none; text-transform: uppercase; letter-spacing: .04em;
+  font-family: var(--font-display); font-weight: 600; font-synthesis: none; text-transform: uppercase; letter-spacing: .06em;
 }
 input, textarea, select, option { font-family: var(--font-sans); font-weight: 500; text-transform: none; letter-spacing: normal; }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }

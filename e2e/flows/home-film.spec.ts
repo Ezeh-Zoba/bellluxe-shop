@@ -23,11 +23,11 @@ test('with no link set, the film that ships with the site plays in place, in a f
   const video = film.locator('video')
   await expect.poll(() => video.evaluate(v => (v as HTMLVideoElement).readyState)).toBeGreaterThan(0)
 
-  // Phones and tablets get the video's own shape (720 x 1280, so 9:16); large screens get a wider 4:5 frame. Either way it fits the screen.
+  // Phones and tablets get the video's own shape (720 x 1280, so 9:16); large screens get a wider, shorter frame that slides open on hover. Either way it fits the screen.
   const box = (await video.boundingBox())!
   const large = page.viewportSize()!.width >= 1024
-  expect(box.width / box.height).toBeCloseTo(large ? 0.8 : 720 / 1280, 1)
-  if (large) expect(box.width).toBeGreaterThan(520) // not the narrow 9:16 strip
+  if (large) { expect(box.width / box.height).toBeGreaterThan(0.65); expect(box.width).toBeGreaterThan(420) } // not the narrow 9:16 strip
+  else expect(box.width / box.height).toBeCloseTo(720 / 1280, 1)
   expect(box.height).toBeLessThanOrEqual(page.viewportSize()!.height)
   await page.waitForTimeout(600)
   await film.screenshot({ path: `test-results/film-${info.project.name}-default.png` })
@@ -37,9 +37,11 @@ test('with no link set, the film that ships with the site plays in place, in a f
   await expect(page.getByRole('dialog', { name: /watch the story/i })).toHaveCount(0)
   expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true)
   await expect(video).toHaveJSProperty('controls', true)
+  await page.waitForTimeout(900) // let the frame finish sliding
   const after = (await video.boundingBox())!
-  expect(Math.abs(after.width - box.width)).toBeLessThan(2) // the frame did not change size
-  expect(Math.abs(after.height - box.height)).toBeLessThan(2)
+  expect(Math.abs(after.height - box.height)).toBeLessThan(2) // never taller or shorter
+  if (large) expect(after.width).toBeGreaterThan(box.width + 40) // slid open and stays open while it plays
+  else expect(Math.abs(after.width - box.width)).toBeLessThan(2)
 })
 
 test('a YouTube or Instagram link also plays in place, loading the host only when played', async ({ page, browser, baseURL }) => {
