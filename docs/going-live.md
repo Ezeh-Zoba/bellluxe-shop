@@ -129,6 +129,20 @@ Firebase project and same `firebase-admin` install as the database:
 
 Photos already uploaded in mock mode are not copied: re-upload them after going live.
 
+## Firestore security rules (owner action, once)
+
+`firestore.rules` in the repo root denies every browser read and write. The app only reaches Firestore through the
+Firebase Admin SDK, which ignores rules, so nothing in the app changes. Without published rules, a new Firestore
+database can sit in "test mode" (open to anyone with the project's public web config), so do this before launch:
+
+- [ ] Firebase console -> **Firestore Database** -> **Rules** -> paste the contents of `firestore.rules` -> **Publish**
+      (or, with the Firebase CLI logged in: `firebase deploy --only firestore:rules`).
+- [ ] Check it: in the Rules tab, open the **Rules playground**, simulate a `get` on `/orders/anything` as an
+      unauthenticated and as an authenticated user: both must be **denied**. Then place a test order and open the
+      admin: both must still work (the Admin SDK is unaffected).
+
+There is no `storage.rules` yet (Firebase Storage is not set up); when it is, publish rules that deny browser writes.
+
 ## Build guard (production builds fail until you are live)
 
 `pnpm build` first runs `scripts/check-services.mjs` (the `prebuild` script). **Only when

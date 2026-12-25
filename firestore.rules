@@ -1,0 +1,23 @@
+rules_version = '2';
+
+// Belluxe Studios: Firestore security rules.
+//
+// Every read and write from a browser or mobile client is DENIED, for every document in every collection.
+//
+// Why this is safe for the app: the storefront and the admin reach Firestore only through server code that uses the
+// Firebase Admin SDK (src/lib/services/db/firestore.ts). The Admin SDK authenticates as a service account and bypasses
+// these rules entirely, so denying all client access does not affect it.
+//
+// The browser Firebase SDK (src/lib/firebase-client.ts) is used for Firebase Auth only (Google sign-in). It never
+// opens a Firestore connection. Orders, customers, messages and subscribers are private records and must never be
+// readable or writable from a client.
+//
+// To publish: Firebase console -> Firestore Database -> Rules -> paste this file -> Publish
+// (or `firebase deploy --only firestore:rules`). See docs/going-live.md and docs/security.md.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
